@@ -1,6 +1,19 @@
 # Current Status
 
-**Updated:** 2026-11-11 · **Branch:** `master` · **Release:** `v0.67.0`
+**Updated:** 2026-11-18 · **Branch:** `master` · **Release:** `v0.69.0`
+
+## Digger crowding fix — 2026-11-18, v0.69.0
+
+- Only one ant digs a front at a time, but every dig-focus ant used to walk to
+  its nearest front and wait there. On `probe-a`, 13–17 ants per colony stood
+  idle behind about 2 busy fronts while about 7 fronts went undug.
+- `DigSystem` now records on each front whether it is being dug this tick
+  (`staffed`) and by whom (`diggerId`), and saves both. Recruits skip fronts
+  that are not being dug or that another ant is digging. Spare diggers wander
+  in the tunnels.
+- 24 seeds × 9,000 ticks against v0.68.0: excavation 91,584 → 149,943 tiles
+  (+64%), total population 6,081 → 6,125, colonies wiped out 4 → 1. Idle ants
+  queued at a front: 0.0 per tick (was 13–17). Replay baseline hash re-captured.
 
 ## Behavior and UI review — 2026-11-11, v0.66.0 → v0.67.0
 

@@ -528,8 +528,8 @@ export class SimulationCore {
     this.#rebuildDigSystem();
     this.digSystem.loadFromSerialized(data.digSystem);
     this.rivalDigSystem.loadFromSerialized(data.rivalDigSystem);
-    this.colony.setDigFronts(this.digSystem.fronts.map(({ x, y }) => ({ x, y })));
-    this.rivalColony.setDigFronts(this.rivalDigSystem.fronts.map(({ x, y }) => ({ x, y })));
+    this.digSystem.publishFronts();
+    this.rivalDigSystem.publishFronts();
     this.macroEngine = new MacroEngine(this.world);
     this.macroEngine.loadFromSerialized(data.macro);
     this.combatSystem = new CombatSystem(this.rng);
@@ -689,8 +689,8 @@ export class SimulationCore {
     this.digSystem = new DigSystem(this.world, this.colony, this.rng);
     this.digSystem.onNewEntrance = (x, y) => this.#registerNewEntrance(x, y);
     this.rivalDigSystem = new DigSystem(this.world, this.rivalColony, this.rng);
-    this.colony.setDigFronts(this.digSystem.fronts.map(({ x, y }) => ({ x, y })));
-    this.rivalColony.setDigFronts(this.rivalDigSystem.fronts.map(({ x, y }) => ({ x, y })));
+    this.digSystem.publishFronts();
+    this.rivalDigSystem.publishFronts();
     this.rivalDigSystem.onNewEntrance = (x, y) =>
       this.#registerNewEntrance(x, y, this.rivalNestEntrances, 'entrance-red');
     this.rivalColony.onExcavate = (volume, x, y) =>

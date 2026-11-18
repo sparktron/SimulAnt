@@ -98,7 +98,11 @@ this is one seed. The UI items were checked in code only, not in the browser.
 
 ### Still open
 
-1. **Digger crowding (new).** `colony.getActiveDigFrontPosition` sends every
+1. **Digger crowding (new) — fixed in v0.69.0.** Recruits now skip fronts
+   that are not being dug or that another ant is digging. Over 24 seeds at 9,000
+   ticks, excavation rose 64%, population was flat (6,081 → 6,125), and 1 colony
+   was wiped out instead of 4. Queued ants: 0.0 per tick. Original finding:
+   `colony.getActiveDigFrontPosition` sends every
    dig-focus ant to its *nearest* front, but `DigSystem` lets only one worker
    dig each front. Measured per tick after tick 1,000:
 

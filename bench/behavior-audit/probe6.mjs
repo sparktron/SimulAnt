@@ -21,4 +21,4 @@ for (let t=1;t<=TICKS;t++){ sim.update(config);
   for (const a of at){ let best=-1; for (let i=0;i<fronts.length;i++){ if (Math.hypot(a.x-fronts[i].x,a.y-fronts[i].y)<=Math.SQRT2+1e-9){best=i;break;} } if(best<0){r.ticksAtFrontNoFront++;continue;} if(occupied.has(best)) extra++; else occupied.add(best);}
   r.frontsWithAnt+=occupied.size; r.idleAtFront+=extra;
  }}
-for (const [id,r] of Object.entries(R)){ const n=r.samples; console.log(id, Object.fromEntries(Object.entries(r).map(([k,v])=>[k,k==='samples'?v:(v/n).toFixed(2)]))); }
+for (const [id,r] of Object.entries(R)){ const n=r.samples; console.log(id, 'excavated', (id===sim.colony.id?sim.colony:sim.rivalColony).excavatedTiles, 'alive', (id===sim.colony.id?sim.colony:sim.rivalColony).ants.filter(a=>a.alive).length, Object.fromEntries(Object.entries(r).map(([k,v])=>[k,k==='samples'?v:(v/n).toFixed(2)]))); }
