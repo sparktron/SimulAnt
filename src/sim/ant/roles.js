@@ -196,7 +196,7 @@ export function runDiggerBehavior(ant, world, colony, rng, config, context) {
   }
 
   // Move toward the nearest active dig front
-  const digTarget = colony.getActiveDigFrontPosition(ant.x, ant.y, config.digRecruitRadius ?? 16);
+  const digTarget = colony.getActiveDigFrontPosition(ant.x, ant.y, config.digRecruitRadius ?? 16, ant.id);
   if (digTarget) {
     const distToFront = Math.hypot(ant.x - digTarget.x, ant.y - digTarget.y);
     if (distToFront > Math.SQRT2) {

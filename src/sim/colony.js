@@ -869,15 +869,24 @@ export class Colony {
   }
 
   /**
-   * Returns the position of the nearest active dig front, if any.
+   * Returns the position of the nearest dig front an ant can work, if any.
    * Used by dig-focus workers to navigate toward excavation sites.
+   *
+   * When `antId` is given, fronts DigSystem is not staffing this tick, and
+   * fronts already dug by another ant, are skipped: only one ant digs a front,
+   * so queueing behind a busy digger is idle time. Fronts published without
+   * staffing info (e.g. right after load) count as open.
    */
-  getActiveDigFrontPosition(antX, antY, radius = Infinity) {
+  getActiveDigFrontPosition(antX, antY, radius = Infinity, antId = null) {
     if (!this._digFronts || this._digFronts.length === 0) return null;
     let nearest = null;
     let bestDist = radius;
     for (let i = 0; i < this._digFronts.length; i += 1) {
       const front = this._digFronts[i];
+      if (antId !== null) {
+        if (front.staffed === false) continue;
+        if (front.diggerId != null && front.diggerId !== antId) continue;
+      }
       const d = Math.hypot(front.x - antX, front.y - antY);
       if (d <= bestDist && (!nearest || d < bestDist)) {
         bestDist = d;

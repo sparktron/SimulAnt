@@ -658,3 +658,42 @@ test('dig-focus workers are preferred over closer non-dig workers', () => {
   assert.equal(digger.carryingType, 'dirt', 'dig-focus worker should be recruited');
   assert.equal(nonDig.carryingType, 'none', 'closer non-dig worker should be skipped in favor of the dig-focus one');
 });
+
+test('recruits skip a front another ant is digging and head for a free one', () => {
+  const world = new World(96, 96);
+  const rng = new SeededRng('dig-crowding');
+  const colony = new Colony(world, rng, 0);
+  const dig = new DigSystem(world, colony, rng);
+  dig.autoDig = true;
+
+  // Near front A and far front B are staffed (two dig workers, one per front);
+  // front C is beyond the staffed count and is never dug this tick.
+  const fy = world.nestY + 10;
+  const mk = (x) => ({ x, y: fy, dir: 1, progress: 0, age: 0, stepsSinceChamber: 0, lastAdvanceTick: 0 });
+  dig.fronts = [mk(world.nestX - 10), mk(world.nestX + 2), mk(world.nestX - 6)];
+  const ax = dig.fronts[0].x;
+  const worker = (x) => {
+    const w = new Ant(x, fy + 1, rng, 'worker');
+    Object.assign(w, { workFocus: 'dig', health: w.healthMax, hunger: w.hungerMax, carrying: null, carryingType: 'none' });
+    colony.ants.push(w);
+    return w;
+  };
+  const digger = worker(ax);
+  const queued = worker(ax + 1);
+
+  dig.update({ ...createTestConfig(), digWorkersPerFront: 1 });
+
+  const fronts = colony._digFronts;
+  const frontA = fronts.find((f) => f.diggerId === digger.id);
+  assert.ok(frontA, 'the adjacent digger is recorded on front A');
+  const free = fronts.filter((f) => f.staffed && f.diggerId === null);
+  assert.equal(free.length, 1, 'front B is staffed but nobody reached it yet');
+  assert.equal(fronts.filter((f) => !f.staffed).length, 1, 'front C is not being dug');
+
+  // Legacy callers (no ant id) still get the nearest front.
+  assert.equal(colony.getActiveDigFrontPosition(queued.x, queued.y, 32), frontA);
+  // The digger keeps its own front; the second ant is sent to the free one,
+  // not to the closer front C that nobody is digging.
+  assert.equal(colony.getActiveDigFrontPosition(digger.x, digger.y, 32, digger.id), frontA);
+  assert.equal(colony.getActiveDigFrontPosition(queued.x, queued.y, 32, queued.id), free[0]);
+});

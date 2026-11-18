@@ -60,7 +60,7 @@ export class DigSystem {
     const workerCount = this.colony._aliveWorkerCount || 0;
     if (!this.autoDig && workerCount === 0) {
       this.#updateUpwardShafts(config);
-      this.colony.setDigFronts(this.fronts.map((f) => ({ x: f.x, y: f.y })));
+      this.publishFronts();
       return;
     }
     if (this.fronts.length === 0) this.#seedInitialFronts();
@@ -84,11 +84,20 @@ export class DigSystem {
     const supplyFronts = Math.ceil(digFocusAvailable / digWorkersPerFront);
     const assignedFronts = Math.min(this.fronts.length, Math.max(baselineFronts, supplyFronts));
     const activeDiggerIds = new Set();
+    // Record which fronts are dug this tick and by whom (`staffed`,
+    // `diggerId`). Published to the colony so recruits head for a free front
+    // instead of queueing behind a busy one (only one ant digs a front at a
+    // time). Kept on the front so it survives save/load.
+    for (let i = 0; i < this.fronts.length; i += 1) {
+      this.fronts[i].staffed = i < assignedFronts;
+      this.fronts[i].diggerId = null;
+    }
 
     for (let i = 0; i < assignedFronts; i += 1) {
       const front = this.fronts[i];
       const digger = this.#findNearestAvailableWorker(front, activeDiggerIds);
       if (!digger) continue;
+      front.diggerId = digger.id;
 
       activeDiggerIds.add(digger.id);
 
@@ -125,8 +134,21 @@ export class DigSystem {
     this.#updateDirtCarriers();
     this.#updateUpwardShafts(config);
 
-    // Expose active front positions so dig-focus workers can navigate toward them
-    this.colony.setDigFronts(this.fronts.map((f) => ({ x: f.x, y: f.y })));
+    this.publishFronts();
+  }
+
+  /**
+   * Expose front positions so dig-focus workers can navigate toward them.
+   * `staffed`: the front is among those worked last update (fronts never
+   * updated count as staffed); `diggerId`: who dug it, or null.
+   */
+  publishFronts() {
+    this.colony.setDigFronts(this.fronts.map((f) => ({
+      x: f.x,
+      y: f.y,
+      staffed: f.staffed !== false,
+      diggerId: typeof f.diggerId === 'string' ? f.diggerId : null,
+    })));
   }
 
 
@@ -212,6 +234,8 @@ export class DigSystem {
             age: this.#sanitizeCounter(front.age),
             stepsSinceChamber: this.#sanitizeCounter(front.stepsSinceChamber),
             lastAdvanceTick: this.#sanitizeCounter(front.lastAdvanceTick),
+            staffed: front.staffed !== false,
+            diggerId: typeof front.diggerId === 'string' ? front.diggerId : null,
           }))
       : [];
     if (this.fronts.length === 0) this.#seedInitialFronts();
