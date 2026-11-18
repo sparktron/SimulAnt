@@ -137,6 +137,27 @@ removes a magic number.
 and its hunger rises. Assert it never alternates `RETURN_NEST_TO_EAT` ↔
 `EXIT_NEST` more than once.
 
+**Status (re-checked 2026-11-18 on v0.68.0).** Resolved by v0.66.0, which
+uses a single meal threshold (`nestMealFraction`, 0.25) for both the return and
+the eat decisions. `probe3.mjs` still reports only 18–45% of trips "ended with
+a meal", but it counts only nest-store meals. `probe5.mjs` classifies every
+unfed trip end (seeds `probe-a`, `review-03` and `review-07`, 9,000 ticks):
+
+- **No ant reached the nest interior and was refused a meal**, in any seed or colony.
+- **Most unfed trips are diversions to surface food:** the hungry, hurt ant
+  spots a pellet on the way home, walks to it, and eats it. 93–95% of these ants
+  ate within 200 ticks, with a median of 16 ticks.
+- **The rest are famine turn-backs**, and only on `probe-a`. The store held
+  less than one meal when the trip began (median 0, p90 34 nutrition, against a
+  25-nutrition meal). It emptied, and the ant went back to foraging. These trips
+  used 1.1% (black) and 5.5% (red) of all trip time. 30 red ants repeated the
+  short trip up to 29 times during the famine.
+
+Counting surface meals, 75% (black) and 44% (red) of `probe-a` trips ended
+fed, and the remainder is the famine window. The open-items "famine bounce"
+entry covers that remainder. It is cheap enough to leave unless famines become
+longer.
+
 ### 3. Ant-lion deaths miscounted, and ants never learn to avoid pits
 
 **What happens.** `AntLionSystem.js:71` records `'predation'`, which is not a
