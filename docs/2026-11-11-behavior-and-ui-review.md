@@ -70,6 +70,58 @@ Items 1–9 are independent of each other and safe to land one at a time. Do 1 a
 distortion. Items 10–14 change colony balance, so each needs a 12-seed A/B in the
 style of `docs/pheromone-strategy.md`.
 
+## Re-check on v0.68.0 (2026-11-18)
+
+Checked by reading the v0.68.0 code and running probes on `probe-a` for 9,000
+ticks (`bench/behavior-audit/probe.mjs`, `probe5.mjs`, `probe6.mjs`). As before,
+this is one seed. The UI items were checked in code only, not in the browser.
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | Fixed (v0.66.0) | Aged ants ate ~2% of red's food (was 82%); age at death p90 ≈ 1.07 × maxAge |
+| 2 | Not a bug | No ant reaches the interior and is refused; see the status note under item 2 |
+| 3 | Fixed | `predation` cause in `deathsByCause`, HUD `P:` label, saved; pits deposit danger. Probe: 30 black / 41 red predation deaths |
+| 4 | Fixed | `setWorkAllocation(DEFAULT_WORK_ALLOCATION)` on both colonies in every `main.js` reset path |
+| 5 | Fixed | `ant.pursuit` commits per target and is serialized. Pursuits of ≤2 ticks: 10/290 black, 19/459 red (was 693/901) |
+| 6 | Fixed | Legend shows Soldier `#8b1a1a` and Duel `#b44cff` |
+| 7 | Fixed | `centerNestOnQueen()` plus a minimap home button |
+| 8 | Fixed | Deposit snack is subtracted; the dead `isCriticalHealth` branch is gone |
+| 9 | Partly verified | Title, Classic footer rule, Danger tooltip are present; version-label overlap, BREEDERS row and Modern PAUSE label not checked |
+| 10 | **Partial** | Brood now costs 24 nutrition delivered by nurses and laying stops at an empty store, but `queenEggFoodCost` is still 0.02 and the laying rate follows only the queen's own hunger: 31–48 eggs per 1,000 ticks, still 21–29 during the tick-3,000 famine |
+| 11 | Fixed | The queen is fed only by couriers (4 feeds in 9,000 ticks, health 0.88–0.98); nurses carry `brood-food` to larvae. Nurse idle time 27% (was 78% wander) |
+| 12 | Fixed | Food goes to chamber storage stacks; 0 tunnel deposits in the probe |
+| 13 | Fixed | `getNestDestinationField` drives underground steering |
+| 14 | Fixed | `workerFocusFor` is age-based; focus flips 0.32 per 1,000 ant-ticks |
+| 15–16 | Not verified | STATUS.md lists two stats cards, an ant inspector, overlay controls, a parameter filter and an 820px drawer |
+| 17 | Fixed, with a new problem | Remote digging is gone (the digger must be adjacent). But see "Digger crowding" below |
+| 18 | Fixed | Per-colony trails, saved combat alarms with `RESPOND_ALARM`, corpses with `HAUL_CORPSE`, walls block food sight |
+
+### Still open
+
+1. **Digger crowding (new).** `colony.getActiveDigFrontPosition` sends every
+   dig-focus ant to its *nearest* front, but `DigSystem` lets only one worker
+   dig each front. Measured per tick after tick 1,000:
+
+   | | Black | Red |
+   |---|---|---|
+   | Dig-focus workers | 24.3 | 24.3 |
+   | In `DIG_AT_FRONT` | 16.1 | 19.3 |
+   | Fronts that exist | 9.6 | 9.4 |
+   | Fronts with an ant at them | 2.3 | 1.7 |
+   | Idle in `DIG_AT_FRONT` (a second or later ant at a front) | 13.0 | 17.0 |
+
+   So 53–70% of the dig workforce stands still behind one digger while ~7
+   fronts are unstaffed. Fix: have `getActiveDigFrontPosition` skip fronts that
+   already have an assigned digger (or have `DigSystem` publish per-front
+   occupancy), and have surplus diggers wander or switch to hauling dirt.
+   `bench/behavior-audit/probe6.mjs` reproduces the numbers.
+2. **Item 10, laying is weakly food-linked.** See the table.
+3. **Store saturation.** The store sits ~10× its target (6,425 vs 645); this is
+   already listed in `docs/open-items-todo.md`.
+4. **Soldiers underground ~41% of the time.** This may be intended (nest
+   defense), but no part of the design says so.
+5. **UI items 9, 15 and 16** need a look in the browser.
+
 ---
 
 ## Phase 1 — bugs
