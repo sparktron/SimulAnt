@@ -87,7 +87,7 @@ this is one seed. The UI items were checked in code only, not in the browser.
 | 7 | Fixed | `centerNestOnQueen()` plus a minimap home button |
 | 8 | Fixed | Deposit snack is subtracted; the dead `isCriticalHealth` branch is gone |
 | 9 | Partly verified | Title, Classic footer rule, Danger tooltip are present; version-label overlap, BREEDERS row and Modern PAUSE label not checked |
-| 10 | **Partial** | Brood now costs 24 nutrition delivered by nurses and laying stops at an empty store, but `queenEggFoodCost` is still 0.02 and the laying rate follows only the queen's own hunger: 31–48 eggs per 1,000 ticks, still 21–29 during the tick-3,000 famine |
+| 10 | Fixed in v0.70.0 | Was partial: brood cost 24 nutrition but laying followed only the queen's hunger (21–29 eggs per 1,000 ticks during the tick-3,000 famine). Laying now scales with `foodStored / foodStoreTarget`; at 10–30% of target `probe-a` lays 1–4 eggs per 250 ticks (was 9–12). 24-seed A/B: population −2.9%, within noise |
 | 11 | Fixed | The queen is fed only by couriers (4 feeds in 9,000 ticks, health 0.88–0.98); nurses carry `brood-food` to larvae. Nurse idle time 27% (was 78% wander) |
 | 12 | Fixed | Food goes to chamber storage stacks; 0 tunnel deposits in the probe |
 | 13 | Fixed | `getNestDestinationField` drives underground steering |
@@ -119,7 +119,8 @@ this is one seed. The UI items were checked in code only, not in the browser.
    already have an assigned digger (or have `DigSystem` publish per-front
    occupancy), and have surplus diggers wander or switch to hauling dirt.
    `bench/behavior-audit/probe6.mjs` reproduces the numbers.
-2. **Item 10, laying is weakly food-linked.** See the table.
+2. **Item 10, laying is weakly food-linked — fixed in v0.70.0.** Laying now
+   tapers linearly as the store falls below target (`queenLayingStoreRatio`).
 3. **Store saturation.** The store sits ~10× its target (6,425 vs 645); this is
    already listed in `docs/open-items-todo.md`.
 4. **Soldiers underground ~41% of the time.** This may be intended (nest

@@ -370,3 +370,16 @@ between, without re-checking the actual adjacent output) produced a false
 Re-running both conditions explicitly side-by-side in one command caught it.
 Worth remembering: always diff two outputs you can see in the same place,
 not one fresh run against a remembered number.
+
+## Store-linked laying re-evaluated (v0.70.0, 2026-11-20)
+
+v0.53.0 retired colony-wide store tapers on laying because a queen cannot know
+colony reserves and the 20-seed A/B showed no population effect. v0.70.0
+reintroduces one, framed as attendant provisioning: attendants feed the queen
+less when the store is low. Laying is multiplied by
+`foodStored / (foodStoreTarget × queenLayingStoreRatio)`, capped at 1. The goal
+is famine response, not population control: during the `probe-a` famine laying
+drops from 9–12 to 1–4 eggs per 250 ticks. A 24-seed × 9,000-tick A/B against
+v0.69.0 again showed no significant population effect (6,125 → 5,948).
+Set `queenLayingStoreRatio` to 0 to restore the v0.53–v0.69 rule.
+

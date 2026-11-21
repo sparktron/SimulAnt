@@ -129,6 +129,7 @@ export function sanitizeTickConfig(config = {}) {
     queenEggFoodCost: clampNonNegativeNumber(config.queenEggFoodCost, 0),
     queenEggHealthCost: clampNonNegativeNumber(config.queenEggHealthCost, 0),
     queenLayingMinHealth: clamp01(config.queenLayingMinHealth, 0.2),
+    queenLayingStoreRatio: clampFiniteRangeNumber(config.queenLayingStoreRatio, 1, 0, 10),
     oophagyDelayTicks: Math.floor(clampFiniteRangeNumber(config.oophagyDelayTicks, 120, 1, 600)),
     oophagyRecycleNutrition: clampNonNegativeNumber(config.oophagyRecycleNutrition, 5),
     nestSpaceBaseCapacity: clampNonNegativeNumber(config.nestSpaceBaseCapacity, 300),
