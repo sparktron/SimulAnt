@@ -466,20 +466,16 @@ export class Colony {
   }
 
   #updateQueenReproduction(config) {
-    // Egg laying depends ONLY on the queen's own physiological condition, not
-    // on any colony-wide food statistic — a real queen has no awareness of
-    // total nest reserves; she just responds to how well-fed SHE personally
-    // is (mirrors real ant/bee fecundity being driven by her fat-body/nutrition
-    // status via attendant trophallaxis, not a colony census). Food scarcity
-    // still reaches her, just indirectly and locally: if foraging fails,
-    // couriers feed her less (feedQueen/#updateQueenFoodRequest), her health
-    // drops, and eggProgress slows and eventually stops on its own.
+    // Egg laying follows the queen's own condition (health, how well-fed she
+    // is) and how well her attendants can provision her from the nest stores
+    // (#queenProvisioningFactor). Her own hunger drains far too slowly to
+    // register a famine, so before v0.70.0 she kept laying at full rate until
+    // the store was exactly empty.
     //
     // A colony-wide stock-ratio taper (foodStored/foodStoreTarget) was tried
     // here through v0.52.x (including a "growth brake" income-trend variant)
     // and A/B'd out: a 20-seed confirmation found no effect on population or
-    // extinction (see docs/starvation-collapse-rca-2026-06-02.md). Replaced
-    // with this simpler, locally-grounded, and unambiguously biological rule.
+    // extinction (see docs/starvation-collapse-rca-2026-06-02.md).
     const healthFraction = this.queen.healthMax > 0
       ? Math.max(0, Math.min(1, this.queen.health / this.queen.healthMax))
       : 0;
@@ -504,7 +500,8 @@ export class Colony {
 
     if (canLay) {
       const fedFraction = this.queen.hunger / this.queen.hungerMax;
-      this.queen.eggProgress += healthFraction * Math.min(1, fedFraction / 0.65) * nestCrowdingBrake;
+      this.queen.eggProgress += healthFraction * Math.min(1, fedFraction / 0.65)
+        * nestCrowdingBrake * this.#queenProvisioningFactor(config);
       if (this.queen.eggProgress >= config.queenEggTicks) {
         this.queen.eggProgress = 0;
         // Keep physical pellet markers stable: they drive _nestFoodTiles and
@@ -520,6 +517,27 @@ export class Colony {
         this.larvae.push({ stage: 1, progress: 0, eggNutrition: config.queenEggFoodCost });
       }
     }
+  }
+
+  /**
+   * Attendant provisioning of the queen, 0–1. Her attendants work beside the
+   * nest stores and feed her the protein-rich secretions that drive egg
+   * production, so their provisioning tracks what they can reach: full while
+   * the store is at least `queenLayingStoreRatio` × foodStoreTarget, falling
+   * linearly to 0 at an empty store. Without it the queen laid at her full rate
+   * until the store hit exactly zero, then stopped dead (review item 10).
+   * `queenLayingStoreRatio` 0 disables the factor.
+   *
+   * Note: a colony-wide stock taper was retired in v0.53.0 after a 20-seed A/B
+   * found no population or extinction effect. This one exists for a different
+   * goal — laying should slow as a famine sets in — and was re-evaluated in
+   * v0.70.0 (see docs/starvation-collapse-rca-2026-06-02.md).
+   */
+  #queenProvisioningFactor(config) {
+    const fullRatio = config.queenLayingStoreRatio ?? 1;
+    if (!(fullRatio > 0)) return 1;
+    const target = Math.max(1, this.foodStoreTarget);
+    return Math.max(0, Math.min(1, this.foodStored / (target * fullRatio)));
   }
 
   /*

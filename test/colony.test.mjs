@@ -282,21 +282,17 @@ test('queen stops laying entirely below queenLayingMinHealth', () => {
   assert.equal(colony.queen.eggsLaid, eggsBefore, 'Queen below min-health floor should not lay');
 });
 
-test('queen egg-laying rate is invariant to colony food-reserve level', () => {
-  // A colony-wide foodStored/foodStoreTarget taper existed through v0.52.x
-  // (including a "growth brake" income-trend variant) but was A/B'd out at
-  // n=20 seeds with no effect on population/extinction (see
-  // docs/starvation-collapse-rca-2026-06-02.md). It was removed by design:
-  // a real queen has no awareness of colony-wide reserves, only of her own
-  // fed condition (queen health, driven by actual courier/trophallaxis
-  // feeding). This test locks in that laying rate depends ONLY on health,
-  // not on the stockpile level, as long as the minimal per-egg food cost is
-  // affordable.
-  function countEggsAtFoodFraction(foodFraction) {
+test('queen laying slows as the food store falls below target', () => {
+  // v0.70.0 (review item 10): attendant provisioning scales laying by
+  // foodStored / (foodStoreTarget × queenLayingStoreRatio), capped at 1.
+  // Before this the queen laid at full rate until the store was exactly empty.
+  // queenLayingStoreRatio 0 restores the store-independent v0.53–v0.69 rule.
+  function countEggsAtFoodFraction(foodFraction, storeRatio = 1) {
     const world = new World(64, 64);
-    const rng = new SeededRng(`food-lay-rate-${foodFraction}`);
+    const rng = new SeededRng('food-lay-rate');
     const colony = new Colony(world, rng, 0);
     const config = createTestConfig();
+    config.queenLayingStoreRatio = storeRatio;
     config.queenEggTicks = 4;
     config.queenEggFoodCost = 0;       // free eggs so foodStored stays stable
     config.queenEggHealthCost = 0;
@@ -319,13 +315,25 @@ test('queen egg-laying rate is invariant to colony food-reserve level', () => {
     return colony.queen.eggsLaid - eggsBefore;
   }
 
-  const fullStoreEggs = countEggsAtFoodFraction(1.0);
+  const fullStoreEggs = countEggsAtFoodFraction(50.0);
   const lowStoreEggs = countEggsAtFoodFraction(0.3);
 
-  assert.ok(fullStoreEggs > 0, 'Queen with full stores should lay eggs');
+  assert.ok(fullStoreEggs > 0, 'Queen with stores above target should lay eggs');
   assert.equal(
-    lowStoreEggs, fullStoreEggs,
-    `Laying rate should not depend on stock level (full=${fullStoreEggs}, low=${lowStoreEggs})`,
+    fullStoreEggs, countEggsAtFoodFraction(50.0, 0),
+    'Above target the store factor is 1, so laying matches the store-independent rule',
+  );
+  assert.ok(lowStoreEggs > 0, 'A low but non-empty store still allows some laying');
+  assert.ok(
+    lowStoreEggs <= Math.ceil(fullStoreEggs * 0.4),
+    // update() resets the target to max(100, ants × 5), so 30 food is ≤ 30% of it.
+    `A store of 30 food (≤ 30% of target) should cut laying to ≤ 40% (full=${fullStoreEggs}, low=${lowStoreEggs})`,
+  );
+
+  // The factor can be switched off.
+  assert.equal(
+    countEggsAtFoodFraction(0.3, 0), countEggsAtFoodFraction(1.0, 0),
+    'queenLayingStoreRatio 0 makes laying independent of the store',
   );
 });
 
@@ -1251,6 +1259,7 @@ test('egg costs balance the food ledger without changing physical nest markers',
   config.queenEggTicks = 1;
   config.queenEggFoodCost = 2;
   config.queenHungerDrain = 0;
+  config.queenLayingStoreRatio = 0; // a 10-nutrition store would otherwise slow laying
 
   colony.foodStored = 0;
   colony._virtualFoodStored = 0;

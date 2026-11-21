@@ -450,6 +450,15 @@ export const parameterDefinitions = {
     step: 0.05,
     advanced: true,
   },
+  queenLayingStoreRatio: {
+    label: 'Queen Full-Laying Store',
+    description: 'Food store (as a multiple of the colony store target) at which the queen lays at full speed. Below it laying slows linearly to zero at an empty store. 0 = ignore the store.',
+    group: 'Queen',
+    min: 0,
+    max: 5,
+    step: 0.1,
+    advanced: true,
+  },
   oophagyDelayTicks: {
     label: 'Oophagy Delay',
     description: 'Ticks of sustained severe brood underfeeding before nurses cull stage-1 larvae to recycle nutrients. Lower = culls sooner.',
@@ -676,6 +685,7 @@ export function getDefaultConfig() {
     queenEggFoodCost: 0.02,
     queenEggHealthCost: 0.05,
     queenLayingMinHealth: 0.2,
+    queenLayingStoreRatio: 1,
     oophagyDelayTicks: 120,
     oophagyRecycleNutrition: 5,
     nestSpaceBaseCapacity: 300,

@@ -1,6 +1,23 @@
 # Current Status
 
-**Updated:** 2026-11-18 · **Branch:** `master` · **Release:** `v0.69.0`
+**Updated:** 2026-11-20 · **Branch:** `master` · **Release:** `v0.70.0`
+
+## Queen laying follows the food store — 2026-11-20, v0.70.0
+
+- Review item 10: the laying rate used to follow only the queen's own hunger,
+  so she laid at full rate until the store was exactly empty, then stopped.
+- Laying is now also scaled by attendant provisioning:
+  `foodStored / (foodStoreTarget × queenLayingStoreRatio)`, capped at 1. It is
+  full rate at or above target and falls linearly to zero at an empty store.
+  New advanced parameter **Queen Full-Laying Store** (`queenLayingStoreRatio`,
+  default 1; 0 restores the store-independent rule).
+- `probe-a` famine: at 10–30% of target the queen now lays 1–4 eggs per 250
+  ticks (was 9–12), so the colony stops adding mouths while it starves.
+- 24 seeds × 9,000 ticks against v0.69.0: population 6,125 → 5,948 (−2.9%,
+  within seed noise), excavation flat (149,943 → 149,540), colonies with no
+  workers 1 → 2, no queen deaths in either arm. Replay baseline hash unchanged.
+- This reverses part of the v0.53.0 decision to drop store-based laying
+  tapers; see `docs/starvation-collapse-rca-2026-06-02.md`.
 
 ## Digger crowding fix — 2026-11-18, v0.69.0
 
