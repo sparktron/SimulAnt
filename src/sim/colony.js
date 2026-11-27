@@ -238,8 +238,8 @@ export class Colony {
     // so a larger colony keeps more reserves without over-hoarding.
     this.foodStoreTarget = Math.max(100, this.ants.length * 5);
     this.#rebuildDropReservations();
-    // Experimental lagged exit scent (default off; see NestExitField.stepScent).
-    this._exitScentMode = config?.exitScentField === true;
+    // Lagged exit scent (default on since v0.74.0; see NestExitField.stepScent).
+    this._exitScentMode = config?.exitScentField !== false;
     if (this._exitScentMode) this.#nestExitFieldInstance().stepScent(this.nestEntrances);
     // Deposit entrance pheromone every 5 ticks to prevent saturation flooding
     if (this._updateCounter % 5 === 0) this.#depositEntrancePheromone(config);
@@ -1294,8 +1294,9 @@ export class Colony {
   }
 
   /**
-   * Tunnel walking-distance field to this colony's nearest entrance mouth,
-   * rebuilt lazily when terrain or entrances change. Derived, not serialized.
+   * Tunnel walking-distance field to this colony's nearest entrance mouth.
+   * Instant mode rebuilds lazily when terrain or entrances change; scent mode
+   * steps once per tick and is saved with the colony.
    */
   getNestExitField() {
     const field = this.#nestExitFieldInstance();
@@ -1476,6 +1477,8 @@ export class Colony {
       excavatedTiles: this.excavatedTiles,
       nestFoodPellets: this.nestFoodPellets,
       ...(this.corpses.length ? { corpses: this.corpses.map(corpse => ({ ...corpse })) } : {}),
+      ...(this._exitScentMode && this._nestExitField?.scentSeeded
+        ? { exitScent: this._nestExitField.serializeScent() } : {}),
       workAllocation: this.workAllocation,
       casteAllocation: this.casteAllocation,
       ants: this.ants.map((ant) => ({
@@ -1673,6 +1676,11 @@ export class Colony {
       if (Number.isFinite(a.recruitBudget)) ant._recruitBudget = a.recruitBudget;
       return ant;
     });
+    // Lagged exit scent carries history, so restore it rather than re-seeding
+    // the steady state; older saves (or malformed data) re-seed on first step.
+    if (data.exitScent !== undefined && colony.#nestExitFieldInstance().loadScent(data.exitScent)) {
+      colony._exitScentMode = true;
+    }
     return colony;
   }
 }

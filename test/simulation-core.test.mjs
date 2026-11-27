@@ -707,7 +707,7 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.67.0: nurse-fed brood, chamber routes, age-based jobs and colony trails.
   // v0.68.0: nurses only respond to hungry brood inside their sensing radius.
   // v0.69.0: diggers skip fronts another ant is digging (no queueing).
-  assert.equal(replayHash, 243160714);
+  assert.equal(replayHash, 3764991731);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

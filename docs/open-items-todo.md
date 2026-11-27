@@ -128,11 +128,10 @@ Status checked against landed `master` at **v0.58.1** on 2026-08-23.
 
 ## Active work
 
-- **Adopt the lagged exit scent?** `exitScentField` (v0.64.2, default off) was
-  A/B-tested against the instant exit field over 24 seeds and was no worse on
-  any metric (`docs/exit-field-experiment.md`), and it satisfies the local-AI
-  rule. To make it the default: serialize the scent array in saves, then
-  re-capture the replay hash.
+- **Adopt the lagged exit scent — done in v0.74.0.** `exitScentField` defaults
+  on, each colony saves its scent array (`exitScent`), and the replay hash was
+  re-captured. Re-check on current code: population −2.8/colony (SE 3.6), no
+  worse.
 - **Famine bounce for hurt foragers — fixed in v0.66.0.** The surface
   low-health rule only sends a hurt forager home when the store has food or the
   ant is still fed above 50% (`canHealAtHome` in `src/sim/ant.js`). Re-checked
