@@ -1,6 +1,20 @@
 # Current Status
 
-**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.72.0`
+**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.73.0`
+
+## Older workers revert to nursing — 2026-11-27, v0.73.0
+
+- Open item "nurse deadlock": nursing was purely age-based, so after a famine
+  killed all brood there were no young workers, no nurses, and every new egg
+  was culled by oophagy. Seed ab7 aged out with a full store (population 19/2).
+- An older worker in the nest now switches to nursing when it senses a larva
+  within `nurseBroodSensingRadius` that has been underfed for
+  `nurseReversionUnderfedTicks` (default 40; 0 disables) while the store has
+  food. It keeps nursing while brood is within range and goes back to its age
+  job when none is. The flag is saved (`broodReversion`).
+- 24 seeds × 9,000 ticks, reversion on vs off: ab7 19/2 → 109/83; population
+  +4.5/colony (SE 3.2); colonies under 10 ants 1 → 0. 15 seeds never trigger it
+  and are bit-identical. ab19 ends lower (97/145 → 77/92).
 
 ## Carriers claim a stable drop tile — 2026-11-27, v0.72.0
 

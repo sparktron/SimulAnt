@@ -90,6 +90,9 @@ const state = {
     // Unladen foragers rest in the nest while the store is at least this
     // multiple of foodStoreTarget; each tick one may leave to scout anyway.
     foragerRestStoreRatio: 2,
+    // Behavioral reversion: older workers go back to nursing when brood starves
+    // nearby, so a colony whose young cohort died out can still raise brood.
+    nurseReversionUnderfedTicks: 40,
     foragerScoutChance: 0.001,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the

@@ -220,6 +220,8 @@ export class Ant {
     this.raiding = false;
     // Set while a hurt forager is recovering in the nest (HEAL_IN_NEST).
     this._recoveringInNest = false;
+    // Set while an older worker has reverted to nursing for starving brood.
+    this._broodReversion = false;
     this.fieldMeal = null;
     this.pursuit = null;
   }
