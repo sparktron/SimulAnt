@@ -1416,3 +1416,13 @@ test('a reverted nurse keeps its flag across a save round-trip', () => {
   assert.equal(ant._broodReversion, true);
   assert.ok(restored.ants.filter((a) => a._broodReversion).length === 1);
 });
+
+test('a reverted nurse returns to its job once nearby brood is fed', () => {
+  const { colony, config, workers, larva } = agedBroodColony('nurse-reversion-release', 40);
+  const ant = workers[0];
+  ant._broodReversion = true;
+  larva.nutrition = 10;  // brood in range, but it has food to eat this tick
+  colony.update(config);
+  assert.equal(ant._broodReversion, false);
+  assert.notEqual(ant.workFocus, 'nurse');
+});
