@@ -238,11 +238,12 @@ export function carryFood(ant, world, colony, rng, config, context) {
 
   ant.state = 'RETURN_HOME';
   if (context.inNest) {
+    // Keep one claimed drop tile for the whole trip; pick (and claim) a new
+    // one only when the old tile has no room left or can no longer be reached.
     let dropPoint = ant.carrying.dropPoint;
-    if (!dropPoint || !colony.isFoodStorageAvailable?.(dropPoint.x, dropPoint.y)
+    if (!dropPoint || !colony.isDropTargetValid(ant, dropPoint)
         || colony.getNestDestinationField(dropPoint.x, dropPoint.y).distanceAt(ant.x, ant.y) < 0) {
-      dropPoint = colony.findNestFoodDropPoint(context.entrance, null, null, ant);
-      ant.carrying.dropPoint = dropPoint;
+      dropPoint = colony.claimNestFoodDropPoint(ant, context.entrance);
     }
     if (dropPoint) {
       if (ant.x === dropPoint.x && ant.y === dropPoint.y) {

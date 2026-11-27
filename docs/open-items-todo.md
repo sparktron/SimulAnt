@@ -133,20 +133,28 @@ Status checked against landed `master` at **v0.58.1** on 2026-08-23.
   any metric (`docs/exit-field-experiment.md`), and it satisfies the local-AI
   rule. To make it the default: serialize the scent array in saves, then
   re-capture the replay hash.
-- **Famine bounce for hurt foragers.** With the food store empty, a hungry,
-  hurt forager is sent out of the nest to forage, then the surface low-health
-  rule sends it straight home again (seed q: up to ~4,000 mouth crossings per
-  500 ticks). The surface rule should not send it home when it cannot eat there.
+- **Famine bounce for hurt foragers — fixed in v0.66.0.** The surface
+  low-health rule only sends a hurt forager home when the store has food or the
+  ant is still fed above 50% (`canHealAtHome` in `src/sim/ant.js`). Re-checked
+  on v0.72.0: seed q peaks at 20 such mouth crossings per 500 ticks (was
+  ~4,000). `test/nest-exit.test.mjs` now also checks that the ant stays out.
 
-- **Nest food-storage saturation (partly fixed in v0.71.0).** Foragers now
-  rest in the nest when the store is ≥2× target, so late-game stores sit ~3×
-  target instead of ~7×. Still open: the drop-tile jitter below.
-  Original: food stores run 4–20× `foodStoreTarget`
-  (`max(100, ants × 5)`), and each deposit occupies its own tunnel tile.
-  `findNestFoodDropPoint` re-rolls a random drop tile every tick, so in a
-  saturated nest `STORE_FOOD_IN_NEST` carriers jitter between random targets
-  (up to ~100 stuck samples per 4-seed run for red after v0.62.1). Needs a
-  storage-capacity / stacking rule and a stable per-carrier drop target.
+- **Nest food-storage saturation — fixed (v0.71.0 rest rule, v0.72.0 drop
+  claims).** Foragers rest in the nest when the store is ≥2× target, so
+  late-game stores sit ~3× target instead of ~7×. Since v0.72.0 each
+  `STORE_FOOD_IN_NEST` carrier claims one slot on its drop tile and keeps it for
+  the trip. (The old note said carriers re-rolled a random tile every tick; by
+  v0.71.0 the target was cached and the search was deterministic. The real
+  problem was that several carriers raced for the same nearest tile: ~12,000
+  retargets per 6,000 ticks on probe-a.)
+
+- **Nurse deadlock after a brood wipe-out.** Nursing is purely age-based (the
+  first `workAllocation.nurse`% of a worker's life). If a famine kills all
+  brood, no young workers hatch, so there are no nurses; every new egg is then
+  culled by oophagy and the colony ages out with a full store (seed ab7 on
+  v0.72.0: nurses 44 → 0 by tick 4,000, store 3,000+, population 100 → 19/2).
+  Present in v0.71.0 too. Fix idea: older workers revert to nursing when there
+  is brood and no nurse nearby.
 
 The remaining planned work is the experiment-driven environmental foraging
 program below.
