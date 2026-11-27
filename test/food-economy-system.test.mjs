@@ -326,3 +326,15 @@ test('surface cap defaults, parameter metadata and sanitization agree', () => {
   assert.equal(sanitizeTickConfig({ maxSurfacePellets: 0 }).maxSurfacePellets, 0);
   assert.equal(sanitizeTickConfig({ maxSurfacePellets: 42.9 }).maxSurfacePellets, 42);
 });
+
+test('the respawn cooldown clock survives save and load', () => {
+  const sys = new FoodEconomySystem({ world: { nestX: 0, nestY: 0 }, colonies: [], rng: new SeededRng('cooldown-save'), spawnFoodCluster: () => {} });
+  assert.deepEqual(sys.serialize(), { lastDropTick: null }, 'no drop yet saves as null (JSON-safe)');
+  sys._lastDropTick = 1234;
+  const saved = JSON.parse(JSON.stringify(sys.serialize()));
+  const restored = new FoodEconomySystem({ world: { nestX: 0, nestY: 0 }, colonies: [], rng: new SeededRng('x'), spawnFoodCluster: () => {} });
+  restored.loadFromSerialized(saved);
+  assert.equal(restored._lastDropTick, 1234);
+  restored.loadFromSerialized(undefined);
+  assert.equal(restored._lastDropTick, -Infinity, 'older saves without the field keep the old default');
+});

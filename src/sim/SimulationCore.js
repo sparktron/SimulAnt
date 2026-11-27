@@ -471,6 +471,7 @@ export class SimulationCore {
       combat: this.combatSystem.serialize(),
       antLions: this.antLionSystem.serialize(),
       bootFoodTotal: this.bootFoodTotal,
+      foodEconomy: this.foodEconomySystem.serialize(),
       state,
     };
   }
@@ -542,6 +543,7 @@ export class SimulationCore {
       spawnFoodCluster: (...args) => this.spawnFoodCluster(...args),
       bootFoodTotal: this.bootFoodTotal,
     });
+    this.foodEconomySystem.loadFromSerialized(data.foodEconomy);
     this.stats = new ColonyStats();
     this.stats.loadFromSerialized(data.stats);
     this.#syncMacroHomeTerritory();

@@ -123,6 +123,10 @@ export class Colony {
     this._antGrid = new Int16Array(world.size);
     this._digFronts = [];  // active dig front positions, set by DigSystem each tick
     this._nestFoodTiles = new Map();  // pellet count per storage tile
+    // Storage slots claimed by carriers on their way (tile index -> count).
+    // Derived from ants' carrying.dropPoint and rebuilt each update, so it is
+    // never serialized and a reloaded game matches a live one.
+    this._dropReservations = new Map();
     this._nestDestinationFields = new Map();
     this._virtualFoodStored = 0;  // bootstrap food not backed by physical pellets
     this._aliveWorkerCount = 0;  // cache of alive worker count, updated each tick
@@ -233,6 +237,7 @@ export class Colony {
     // rolling buffer. Foragers work until the store reaches 90% of this,
     // so a larger colony keeps more reserves without over-hoarding.
     this.foodStoreTarget = Math.max(100, this.ants.length * 5);
+    this.#rebuildDropReservations();
     // Experimental lagged exit scent (default off; see NestExitField.stepScent).
     this._exitScentMode = config?.exitScentField === true;
     if (this._exitScentMode) this.#nestExitFieldInstance().stepScent(this.nestEntrances);
@@ -1092,6 +1097,59 @@ export class Colony {
     else this._nestFoodTiles.delete(index);
   }
 
+  #reservedSlots(x, y) {
+    return this._dropReservations.get(this.world.index(x, y)) ?? 0;
+  }
+
+  #changeDropReservation(point, amount) {
+    if (!point || !Number.isInteger(point.x) || !Number.isInteger(point.y)
+        || !this.world.inBounds(point.x, point.y)) return;
+    const index = this.world.index(point.x, point.y);
+    const count = (this._dropReservations.get(index) ?? 0) + amount;
+    if (count > 0) this._dropReservations.set(index, count);
+    else this._dropReservations.delete(index);
+  }
+
+  #rebuildDropReservations() {
+    this._dropReservations.clear();
+    for (const ant of this.ants) {
+      if (ant.alive && ant.carrying?.type === 'food') this.#changeDropReservation(ant.carrying.dropPoint, 1);
+    }
+  }
+
+  /**
+   * Slots still free at a storage tile once pellets already there and other
+   * carriers' claims are counted. A carrier's own claim does not count against it.
+   */
+  #freeDropSlots(x, y, ant = null) {
+    if (!this.isChamberTile(x, y)) return 0;
+    const own = ant?.carrying?.dropPoint;
+    const mine = own && own.x === x && own.y === y ? 1 : 0;
+    return 4 - this.#storageStack(x, y) - this.#reservedSlots(x, y) + mine;
+  }
+
+  /**
+   * Whether a carrier should keep heading for its claimed drop tile: true while
+   * the pellets there plus other carriers' claims leave room for its load.
+   */
+  isDropTargetValid(ant, point) {
+    return !!point && this.#freeDropSlots(point.x, point.y, ant) > 0;
+  }
+
+  /**
+   * Picks a drop tile for a carrier and claims one slot on it, releasing the
+   * carrier's previous claim. Claims stop several carriers from heading for
+   * the same nearest tile and finding it full on arrival.
+   */
+  claimNestFoodDropPoint(ant, entrance = null) {
+    const previous = ant?.carrying?.dropPoint ?? null;
+    const point = this.findNestFoodDropPoint(entrance, null, null, ant);
+    this.#changeDropReservation(previous, -1);
+    this.#changeDropReservation(point, 1);
+    if (ant?.carrying) ant.carrying.dropPoint = point;
+    return point;
+  }
+
   findNestFoodDropPoint(entrance = null, preferredX = null, preferredY = null, from = null) {
     if (this.isFoodStorageAvailable(preferredX, preferredY)
         && (!entrance || Math.hypot(preferredX - entrance.x, preferredY - entrance.y) >= Math.max(4, (entrance.radius ?? 2) + 3))) {
@@ -1099,8 +1157,15 @@ export class Colony {
     }
     const x = this.homeX - 4;
     const y = this.homeY + 7;
-    return this.findChamberTile(x, y, (tx, ty) => this.#storageStack(tx, ty) === 0, entrance, from)
-      ?? this.findChamberTile(x, y, (tx, ty) => this.isFoodStorageAvailable(tx, ty), entrance, from);
+    const ant = from?.carrying ? from : null;
+    if (ant) {
+      // A claiming carrier packs the nearest tile with room (claims included).
+      // Spreading carriers one per empty tile made the store drain much faster
+      // (24-seed A/B: 3 seeds collapsed in famine).
+      return this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty, ant) > 0, entrance, from);
+    }
+    return this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty) === 4, entrance, from)
+      ?? this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty) > 0, entrance, from);
   }
 
   depositFoodFromAnt(ant, entrance = null, dropPoint = null) {
@@ -1120,6 +1185,7 @@ export class Colony {
     const snack = Math.max(0, Math.min(nutrition * 0.15, ant.hungerMax - ant.hunger));
     const deposited = this.depositPellet(nutrition - snack, targetDropPoint.x, targetDropPoint.y, entrance);
     if (deposited <= 0) return false;
+    this.#changeDropReservation(ant.carrying.dropPoint, -1);
     ant.carrying = null;
     ant.carryingType = 'none';
     ant.baseColor = ant.originalBaseColor || ant.baseColor;

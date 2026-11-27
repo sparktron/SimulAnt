@@ -1071,6 +1071,63 @@ test('chamber storage caps the stack on each tile', () => {
   assert.equal(restored.isFoodStorageAvailable(point.x, point.y), false);
 });
 
+function storageCarrier(colony, rng, id) {
+  const ant = new Ant(colony.homeX, colony.homeY + 4, rng, 'worker');
+  ant.id = id;
+  ant.carrying = { type: 'food', pelletId: id, pelletNutrition: 10 };
+  ant.carryingType = 'food';
+  colony.ants.push(ant);
+  return ant;
+}
+
+test('carriers claim drop slots instead of racing for one tile', () => {
+  const world = new World(64, 64);
+  const rng = new SeededRng('drop-claims');
+  const colony = new Colony(world, rng, 0);
+  const carriers = [0, 1, 2, 3, 4, 5].map((i) => storageCarrier(colony, rng, `c${i}`));
+  const points = carriers.map((ant) => colony.claimNestFoodDropPoint(ant));
+  assert.ok(points.every(Boolean));
+  const perTile = new Map();
+  for (const p of points) perTile.set(`${p.x},${p.y}`, (perTile.get(`${p.x},${p.y}`) ?? 0) + 1);
+  assert.equal(perTile.size, 2, 'the nearest tile is packed first, then the next');
+  assert.equal(Math.max(...perTile.values()), 4, 'no tile gets more claims than its 4 slots');
+  carriers.forEach((ant, i) => assert.deepEqual(ant.carrying.dropPoint, points[i]));
+});
+
+test('a drop claim stays valid for its carrier and blocks a full tile for others', () => {
+  const world = new World(64, 64);
+  const rng = new SeededRng('drop-claim-room');
+  const colony = new Colony(world, rng, 0);
+  const owner = storageCarrier(colony, rng, 'owner');
+  const other = storageCarrier(colony, rng, 'other');
+  const point = colony.claimNestFoodDropPoint(owner);
+  for (let i = 0; i < 3; i += 1) colony.depositPellet(1, point.x, point.y);
+
+  assert.equal(colony.isDropTargetValid(owner, point), true, '3 pellets + own claim still fits');
+  assert.equal(colony.isDropTargetValid(other, point), false, '3 pellets + another claim is full');
+  const otherPoint = colony.claimNestFoodDropPoint(other);
+  assert.notDeepEqual(otherPoint, point);
+
+  // Delivering releases the claim, so the last slot opens up again.
+  assert.equal(colony.depositFoodFromAnt(owner, null, point), false, 'owner is not on the tile yet');
+  owner.x = point.x; owner.y = point.y;
+  assert.equal(colony.depositFoodFromAnt(owner, null, point), true);
+  assert.equal(colony.isFoodStorageAvailable(point.x, point.y), false, 'tile is now at the 4-pellet cap');
+});
+
+test('a drop claim is saved with the cargo', () => {
+  const world = new World(64, 64);
+  const rng = new SeededRng('drop-claim-save');
+  const colony = new Colony(world, rng, 0);
+  const ant = storageCarrier(colony, rng, 'keeper');
+  const point = colony.claimNestFoodDropPoint(ant);
+  const restored = Colony.fromSerialized(world, new SeededRng('drop-claim-reload'),
+    JSON.parse(JSON.stringify(colony.serialize())));
+  const carrier = restored.ants.find((a) => a.id === 'keeper');
+  assert.deepEqual(carrier.carrying.dropPoint, point);
+  assert.equal(restored.isDropTargetValid(carrier, point), true);
+});
+
 // --- Queen Safe Tile Search ---
 
 test('queen safe tile is within search radius of nest', () => {

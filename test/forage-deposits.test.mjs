@@ -38,7 +38,11 @@ function trappedCarrier(world, ax, ay) {
   return { ant, rng };
 }
 
-const colonyStub = { findNestFoodDropPoint: () => null };
+const colonyStub = {
+  findNestFoodDropPoint: () => null,
+  claimNestFoodDropPoint: () => null,
+  isDropTargetValid: () => false,
+};
 
 function context(world, ax, ay, inNest) {
   return {

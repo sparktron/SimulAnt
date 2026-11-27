@@ -1,6 +1,24 @@
 # Current Status
 
-**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.71.0`
+**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.72.0`
+
+## Carriers claim a stable drop tile — 2026-11-27, v0.72.0
+
+- Open item "nest food-storage saturation": several `STORE_FOOD_IN_NEST`
+  carriers headed for the same nearest storage tile, found it full and picked
+  again (probe-a, 6,000 ticks: 12,482 / 10,512 retargets).
+- A carrier now claims one slot on its drop tile (`claimNestFoodDropPoint`) and
+  keeps it until it delivers. A tile's free slots count pellets plus other
+  carriers' claims. Claims are rebuilt from `carrying.dropPoint` every tick, so
+  they are never serialized. Carriers pack the nearest tile with room; spreading
+  them one per empty tile drained the store and collapsed 3 of 24 seeds.
+- probe-a: retargets → 0, ticks per delivery 13.5 → 7.1 (black) and
+  11.5 → 6.6 (red). 24 seeds × 9,000 ticks against v0.71.0: population
+  −2.1/colony (SE 4.1, median 140 → 145), store/target unchanged. One seed (ab7)
+  hits a pre-existing nurse deadlock after a famine (see open items).
+- Save/load fix: `FoodEconomySystem`'s food-drop cooldown (`_lastDropTick`) was
+  not saved, so a reloaded game could respawn food early and diverge. It is now
+  saved; older saves load with the old default. Replay baseline hash re-captured.
 
 ## Foragers rest when the store is full — 2026-11-27, v0.71.0
 

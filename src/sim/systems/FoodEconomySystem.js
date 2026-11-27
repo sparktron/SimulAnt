@@ -67,6 +67,16 @@ export class FoodEconomySystem {
     this._lastDropTick = -Infinity;
   }
 
+  /** Saves the respawn cooldown clock; without it a reloaded game could drop food early. */
+  serialize() {
+    return { lastDropTick: Number.isFinite(this._lastDropTick) ? this._lastDropTick : null };
+  }
+
+  loadFromSerialized(data) {
+    const tick = Number(data?.lastDropTick);
+    this._lastDropTick = data?.lastDropTick != null && Number.isFinite(tick) ? tick : -Infinity;
+  }
+
   update({ foodPellets = [], config, tick }) {
     const livingColonies = this.colonies.filter((candidate) => candidate?.ants?.length > 0);
     if (livingColonies.length === 0) return;
