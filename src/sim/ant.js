@@ -84,6 +84,10 @@ export class Ant {
       case 'HEAL_IN_NEST':
         return '#ff9eb5';
 
+      // Forager waiting out a full store - slate
+      case 'REST_IN_NEST':
+        return '#8fa3b8';
+
       // Hauling/storing - orange
       case 'HAUL_DIRT':
       case 'HAUL_CORPSE':
