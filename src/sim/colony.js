@@ -343,9 +343,11 @@ export class Colony {
    *
    * Local trigger: a worker underground senses a larva within its brood
    * sensing radius that has gone nurseReversionUnderfedTicks underfed, and the
-   * store has food. It keeps nursing while any brood is within that radius and
-   * the store has food, then returns to its age-based job. Returns 'nurse'
-   * while reverted, or null to use the age-based focus.
+   * store has food. It keeps nursing only while some larva within that radius
+   * is still underfed, then returns to its age-based job. (Releasing only when
+   * no brood at all was in range kept reverted workers nursing for good in a
+   * healthy nest, pulling 20-30 ants off foraging until the store drained.)
+   * Returns 'nurse' while reverted, or null to use the age-based focus.
    */
   #broodReversionFocus(ant, config) {
     const triggerTicks = config.nurseReversionUnderfedTicks ?? 40;
@@ -360,7 +362,7 @@ export class Colony {
     }
     const radius = config.nurseBroodSensingRadius ?? 20;
     if (ant._broodReversion) {
-      ant._broodReversion = this.#broodWithin(ant.x, ant.y, radius, 0);
+      ant._broodReversion = this.#broodWithin(ant.x, ant.y, radius, 1);
     } else if (this.larvae.some((larva) => (larva.malnourishmentTicks ?? 0) >= triggerTicks)) {
       ant._broodReversion = this.#broodWithin(ant.x, ant.y, radius, triggerTicks);
     }

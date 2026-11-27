@@ -461,7 +461,7 @@ export const parameterDefinitions = {
   },
   nurseReversionUnderfedTicks: {
     label: 'Nurse Reversion Trigger (ticks)',
-    description: 'An older worker in the nest switches back to nursing when it senses a larva that has gone this many ticks underfed while the store has food. It returns to its own job once no brood is within sensing range. 0 = off.',
+    description: 'An older worker in the nest switches back to nursing when it senses a larva that has gone this many ticks underfed while the store has food. It returns to its own job once no larva in sensing range is underfed. 0 = off.',
     group: 'Decision-Making',
     min: 0,
     max: 300,

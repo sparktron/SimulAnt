@@ -1,6 +1,22 @@
 # Current Status
 
-**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.74.0`
+**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.74.1`
+
+## Reverted nurses go back to work once brood is fed — 2026-11-27, v0.74.1
+
+- Seed ab19 ended lower with nurse reversion on (v0.73.0, instant exit field:
+  97/145 → 77/92). Cause: a reverted worker kept nursing while *any* brood was
+  in range, which in a healthy nest is always, so 15–29 reverted workers per
+  colony sat on top of 30+ age nurses, foragers fell (89 → 43 in red) and the
+  store drained into repeat famines.
+- A reverted worker now keeps nursing only while some larva in range is still
+  underfed. On ab19 reverted ant-ticks fall 27,244 / 67,869 → 3,125 / 5,290 and
+  the instant-field run ends 84/120.
+- 24 seeds × 9,000 ticks on current defaults: new rule vs reversion off
+  +1.1/colony (SE 3.2), vs the v0.74.0 rule −0.3 (SE 2.5); colonies under
+  10 ants 1 → 0. ab24, which collapses without reversion (5/71), ends 108/132
+  (old rule 65/120). With exit scent on, ab7 no longer collapses even without
+  reversion; with the instant field the new rule still rescues it (138/103).
 
 ## Lagged exit scent is the default — 2026-11-27, v0.74.0
 
