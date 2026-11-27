@@ -361,19 +361,47 @@ export function shouldHealInNest(ant, colony) {
 }
 
 export function healInNest(ant, world, colony, rng) {
-  // Stagger the cadence per ant so a group of healers doesn't step in unison.
+  return restOnNestGround(ant, world, colony, rng, 'HEAL_IN_NEST');
+}
+
+// Slow drift on resting ground away from the mouth. Returns null when no
+// resting ground is reachable from here.
+function restOnNestGround(ant, world, colony, rng, state) {
+  // Stagger the cadence per ant so a group of resters doesn't step in unison.
   const phase = Number.parseInt(String(ant.id ?? '').slice(4), 10) || 0;
   const field = colony.getNestExitField?.();
   const here = field ? field.distanceAt(ant.x, ant.y) : -1;
   const onRestingGround = here >= NEST_HEAL_MIN_MOUTH_DISTANCE;
   if (onRestingGround && (ant.stepCounter + phase) % NEST_HEAL_STEP_INTERVAL_TICKS !== 0) {
-    ant.state = 'HEAL_IN_NEST';
+    ant.state = state;
     return STAY_ACTION;
   }
   const drift = steering.driftWhileHealing(ant, world, colony, rng, NEST_HEAL_MIN_MOUTH_DISTANCE);
   if (drift === null) return null;
-  ant.state = 'HEAL_IN_NEST';
+  ant.state = state;
   return drift ? movementAction(true) : STAY_ACTION;
+}
+
+/**
+ * Forager restraint when the nest is full (v0.71.0, review "store saturation").
+ *
+ * Real foragers slow down when returning loads are hard to unload: nest
+ * workers with full crops stop accepting food, so a forager inside a well
+ * stocked nest stays in. Here an unladen forager in the nest interior rests
+ * while foodStored ≥ foragerRestStoreRatio × foodStoreTarget. Each tick a
+ * resting forager leaves with chance foragerScoutChance, so a trickle of
+ * scouts keeps finding food. Once it heads out (EXIT_NEST) it is committed and
+ * does not roll again. Ratio 0 disables the rule.
+ */
+export function shouldRestForFullStore(ant, colony, rng, config) {
+  const ratio = config.foragerRestStoreRatio ?? 2;
+  if (!(ratio > 0)) return false;
+  if (ant.carrying?.type) return false;
+  if (ant.state === 'EXIT_NEST') return false;
+  const target = Math.max(1, colony.foodStoreTarget);
+  if (colony.foodStored < target * ratio) return false;
+  if (ant.state === 'REST_IN_NEST' && rng.chance(config.foragerScoutChance ?? 0.001)) return false;
+  return true;
 }
 
 export function foragerExitNest(ant, world, colony, rng, config, context) {
@@ -399,6 +427,11 @@ export function foragerExitNest(ant, world, colony, rng, config, context) {
     const healAction = healInNest(ant, world, colony, rng);
     if (healAction) return healAction;
     ant._recoveringInNest = false; // no resting ground reachable from here
+  }
+
+  if (context.inNestInterior && shouldRestForFullStore(ant, colony, rng, config)) {
+    const restAction = restOnNestGround(ant, world, colony, rng, 'REST_IN_NEST');
+    if (restAction) return restAction;
   }
 
   // Stagger departures: after eating, wait a random delay before leaving

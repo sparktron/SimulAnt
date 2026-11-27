@@ -138,7 +138,10 @@ Status checked against landed `master` at **v0.58.1** on 2026-08-23.
   rule sends it straight home again (seed q: up to ~4,000 mouth crossings per
   500 ticks). The surface rule should not send it home when it cannot eat there.
 
-- **Nest food-storage saturation.** Food stores run 4–20× `foodStoreTarget`
+- **Nest food-storage saturation (partly fixed in v0.71.0).** Foragers now
+  rest in the nest when the store is ≥2× target, so late-game stores sit ~3×
+  target instead of ~7×. Still open: the drop-tile jitter below.
+  Original: food stores run 4–20× `foodStoreTarget`
   (`max(100, ants × 5)`), and each deposit occupies its own tunnel tile.
   `findNestFoodDropPoint` re-rolls a random drop tile every tick, so in a
   saturated nest `STORE_FOOD_IN_NEST` carriers jitter between random targets

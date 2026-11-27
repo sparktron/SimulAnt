@@ -242,6 +242,8 @@ test('nest departure delay is intentional inactivity and does not trigger fallba
   ant.hunger = ant.hungerMax;
   ant._nestDepartureDelay = 3;
   colony.ants.push(ant);
+  // Keep the store below the forager-rest threshold so the ant is departing.
+  colony.foodStored = 0;
   const start = { x: ant.x, y: ant.y };
 
   ant.update(world, colony, rng, config);

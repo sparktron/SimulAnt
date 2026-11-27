@@ -1,6 +1,24 @@
 # Current Status
 
-**Updated:** 2026-11-20 · **Branch:** `master` · **Release:** `v0.70.0`
+**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.71.0`
+
+## Foragers rest when the store is full — 2026-11-27, v0.71.0
+
+- Review "Still open" item 3: the store sat ~10× target because only nurses and
+  diggers checked it; foragers always went out.
+- An unladen forager in the nest interior now stays in (`REST_IN_NEST`, slate
+  color) while `foodStored ≥ foodStoreTarget × foragerRestStoreRatio`
+  (default 2; 0 disables). Each tick a resting forager has a
+  `foragerScoutChance` (default 0.001) to go out anyway. Once in `EXIT_NEST` it
+  is committed.
+- 24 seeds × 9,000 ticks against v0.70.0: late-game store/target median
+  6.84 → 3.22, p90 10.3 → 3.9, max 40.7 → 5.6; population 5,948 → 6,873
+  (paired +38.5/seed, SE 9.9); excavation 149,540 → 152,385; colonies with no
+  workers 2 → 0.
+- Latent save/load bug exposed: `DigSystem` banked front progress above the
+  cap of 4 that `serialize()` applies, so a reloaded game diverged. Live
+  progress is now capped the same way, and a non-dig-focus worker only claims a
+  front when it is already adjacent. Replay baseline hash re-captured.
 
 ## Queen laying follows the food store — 2026-11-20, v0.70.0
 

@@ -269,6 +269,42 @@ test('a recovering healer that eats mid-recovery keeps healing instead of leavin
   assert.equal(ant.state, 'HEAL_IN_NEST');
 });
 
+// --- Foragers rest in the nest while the store is full (v0.71.0) ---
+
+function ticksToSurface(storeMultiple, configOverrides, seed) {
+  const { sim, colony, workers, entrance, field } = healSetup(seed, 1, { health: 1 });
+  const [ant] = workers;
+  ant.state = 'FORAGE_SEARCH'; // what depositFoodFromAnt leaves behind
+  const config = { ...NO_REGEN, ...configOverrides };
+  for (let i = 0; i < 300; i += 1) {
+    colony.foodStored = colony.foodStoreTarget * storeMultiple;
+    ant.update(sim.world, colony, sim.rng, config);
+    if (ant.y <= entrance.y) return { tick: i, ant, field };
+  }
+  return { tick: null, ant, field };
+}
+
+test('an unladen forager rests in the nest while the store is above the rest threshold', () => {
+  const { tick, ant, field } = ticksToSurface(5, { foragerRestStoreRatio: 2, foragerScoutChance: 0 }, 'rest-full');
+  assert.equal(tick, null, `forager surfaced at tick ${tick} with a full store`);
+  assert.equal(ant.state, 'REST_IN_NEST');
+  assert.ok(field.distanceAt(ant.x, ant.y) >= 5, 'rester should leave the entrance shaft');
+});
+
+test('foragers head out when the store is below the rest threshold or the rule is off', () => {
+  const low = ticksToSurface(1.5, { foragerRestStoreRatio: 2, foragerScoutChance: 0 }, 'rest-low');
+  assert.notEqual(low.tick, null, `below threshold the forager should surface (state ${low.ant.state})`);
+  const off = ticksToSurface(5, { foragerRestStoreRatio: 0, foragerScoutChance: 0 }, 'rest-off');
+  assert.notEqual(off.tick, null, 'ratio 0 disables resting');
+});
+
+test('a resting forager that rolls a scout departure stays committed and surfaces', () => {
+  // Scout chance 1: the first resting tick rolls a departure. The ant must not
+  // re-roll on the way out (a re-roll would park it again almost every tick).
+  const { tick, ant } = ticksToSurface(5, { foragerRestStoreRatio: 2, foragerScoutChance: 1 }, 'rest-scout');
+  assert.notEqual(tick, null, `scout should surface (state ${ant.state})`);
+});
+
 test('recovery intent survives save and load', () => {
   const { sim, colony, workers } = healSetup('heal-save', 1);
   const [ant] = workers;

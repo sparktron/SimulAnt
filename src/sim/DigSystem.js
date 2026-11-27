@@ -124,6 +124,9 @@ export class DigSystem {
       if (!Number.isFinite(front.progress) || front.progress < 0 || safetySteps >= 8) {
         front.progress = 0;
       }
+      // Work banks while the digger walks over; cap it at the same limit
+      // serialize() applies, or a reloaded game diverges from a live one.
+      front.progress = this.#sanitizeProgress(front.progress);
     }
 
     if (this.fronts.length < this.maxFronts && this.rng.chance(0.005 + activeWorkers / 90000)) {
@@ -192,7 +195,10 @@ export class DigSystem {
           nearestDiggerDist2 = d2;
           nearestDigger = ant;
         }
-      } else if (d2 < nearestAnyDist2) {
+      } else if (d2 <= 2 && d2 < nearestAnyDist2) {
+        // Only dig-focus workers walk to a front, so any other worker counts
+        // only when it is already adjacent. Otherwise a non-digger resting in
+        // the nest would claim the front (diggerId) without ever digging it.
         nearestAnyDist2 = d2;
         nearestAny = ant;
       }

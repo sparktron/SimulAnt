@@ -87,6 +87,10 @@ const state = {
     // Laying runs at full speed while the food store is at least this multiple
     // of foodStoreTarget, and slows linearly to zero as the store empties.
     queenLayingStoreRatio: 1,
+    // Unladen foragers rest in the nest while the store is at least this
+    // multiple of foodStoreTarget; each tick one may leave to scout anyway.
+    foragerRestStoreRatio: 2,
+    foragerScoutChance: 0.001,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow

@@ -121,8 +121,12 @@ this is one seed. The UI items were checked in code only, not in the browser.
    `bench/behavior-audit/probe6.mjs` reproduces the numbers.
 2. **Item 10, laying is weakly food-linked — fixed in v0.70.0.** Laying now
    tapers linearly as the store falls below target (`queenLayingStoreRatio`).
-3. **Store saturation.** The store sits ~10× its target (6,425 vs 645); this is
-   already listed in `docs/open-items-todo.md`.
+3. **Store saturation — reduced in v0.71.0.** Foragers ignored the store and
+   always went out. Now an unladen forager in the nest stays in when the store
+   is at least 2× target (`foragerRestStoreRatio`), with a 0.1% per-tick scout
+   chance. Over 24 seeds at 9,000 ticks, the late-game store/target median fell
+   6.84 → 3.22 (max 40.7 → 5.6), population rose 5,948 → 6,873, and no colony
+   lost all its workers (was 2). The residual ~3× comes from nurse deposits.
 4. **Soldiers underground ~41% of the time.** This may be intended (nest
    defense), but no part of the design says so.
 5. **UI items 9, 15 and 16** need a look in the browser.
