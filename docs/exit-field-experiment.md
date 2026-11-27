@@ -72,3 +72,10 @@ population within ±5%, mean exit latency (consecutive underground ticks in
   run diverges after load) and (2) a replay-hash re-capture.
 - Fix the famine bounce: the surface low-health rule should not send a hungry,
   hurt ant home when the store is empty.
+
+## Adopted — v0.74.0 (2026-11-27)
+
+Both blockers above are done: each colony saves its scent array (`exitScent`)
+and the replay hash was re-captured. `exitScentField` now defaults on. A
+re-check on v0.73.0 code (24 seeds × 9,000 ticks, scent vs instant) gave
+population −2.8/colony (SE 3.6) and excavation +0.7%, so it is still no worse.

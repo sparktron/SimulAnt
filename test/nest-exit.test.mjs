@@ -362,13 +362,38 @@ test('exit scent in a cut-off pocket fades instead of vanishing at once', () => 
   assert.equal(scent.distanceAt(10, 20), 4, 'the connected shaft is unaffected');
 });
 
-test('exitScentField defaults off and leaves a full sim deterministic', () => {
-  assert.equal(CONFIG.exitScentField, false);
+test('exitScentField defaults on and leaves a full sim deterministic', () => {
+  assert.equal(CONFIG.exitScentField, true);
   const run = () => {
     const sim = new SimulationCore('exit-scent-det');
-    const cfg = { ...CONFIG, exitScentField: true };
-    for (let t = 0; t < 300; t += 1) sim.update(cfg);
+    for (let t = 0; t < 300; t += 1) sim.update(CONFIG);
     return sim.colony.ants.map((a) => `${a.x},${a.y},${a.state}`).join('|');
   };
   assert.equal(run(), run());
+});
+
+test('exit scent survives a save round-trip mid-run, so a reload continues identically', () => {
+  const sim = new SimulationCore('exit-scent-save');
+  // Diggers change the terrain, so the scent is mid-wave, not at steady state.
+  for (let t = 0; t < 400; t += 1) sim.update(CONFIG);
+  const saved = JSON.parse(JSON.stringify(sim.serialize()));
+  assert.ok(Array.isArray(saved.colony.exitScent) && saved.colony.exitScent.length > 0);
+  const reloaded = new SimulationCore('exit-scent-save');
+  reloaded.loadFromSerialized(saved);
+  const field = (s) => Array.from(s.colony.getNestExitField().distance).join(',');
+  assert.equal(field(reloaded), field(sim), 'scent restored exactly');
+  for (let t = 0; t < 300; t += 1) { sim.update(CONFIG); reloaded.update(CONFIG); }
+  assert.equal(field(reloaded), field(sim));
+  const ants = (s) => s.colony.ants.map((a) => `${a.x},${a.y},${a.state}`).join('|');
+  assert.equal(ants(reloaded), ants(sim));
+});
+
+test('a save without exit scent, or with malformed scent, re-seeds instead of failing', () => {
+  const world = new World(64, 64);
+  const field = new NestExitField(world);
+  assert.equal(field.loadScent([[0, -5]]), false);
+  assert.equal(field.loadScent([[world.size, 1]]), false);
+  assert.equal(field.loadScent('bad'), false);
+  assert.equal(field.scentSeeded, false);
+  assert.equal(field.serializeScent(), null);
 });

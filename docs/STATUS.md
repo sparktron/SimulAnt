@@ -1,6 +1,21 @@
 # Current Status
 
-**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.73.0`
+**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.74.0`
+
+## Lagged exit scent is the default — 2026-11-27, v0.74.0
+
+- Open item "adopt the lagged exit scent": `exitScentField` now defaults on.
+  Nest-exit routing follows a scent that spreads one tile per tick (a purely
+  local signal) instead of an instantly rebuilt walking-distance field.
+  `exitScentField: false` restores the instant field.
+- The scent carries history (a new tunnel is still spreading, a cut-off pocket
+  is still fading), so each colony now saves it as sparse `[index, distance]`
+  pairs (`exitScent`, ~130 KB of a 1.9 MB save at tick 6,000). Older saves and
+  malformed data re-seed the steady state. No schema bump: the field is
+  optional. Replay baseline hash re-captured.
+- Re-checked on current code, 24 seeds × 9,000 ticks, scent vs instant:
+  population −2.8/colony (SE 3.6), excavation +0.7%, colonies under 10 ants
+  0 → 0.
 
 ## Older workers revert to nursing — 2026-11-27, v0.73.0
 

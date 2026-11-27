@@ -14,9 +14,11 @@ import { DIRS } from '../ant/constants.js';
     themselves, 8-connected to match ant movement. Surface tiles are excluded so
     the field never routes through another colony's nest via the surface.
 
-    The field is derived state (never serialized): it is a pure function of the
-    current terrain and entrance list, rebuilt lazily whenever either changes,
-    so save/load and continuous runs see identical values.
+    Instant mode is derived state (never serialized): a pure function of the
+    current terrain and entrance list, rebuilt lazily whenever either changes.
+    Lagged-scent mode (the default) carries history (a change is still
+    spreading, a cut-off pocket is still fading), so its distances are saved
+    with the colony (serializeScent / loadScent) to keep reloads identical.
 */
 export const UNREACHABLE = -1;
 // Lagged-scent mode: a cut-off pocket's values climb one step per tick and
@@ -87,6 +89,42 @@ export class NestExitField {
     }
     this.distance = next;
     this._scentNext = prev;
+  }
+
+  /**
+   * Sparse save form of the scent: [index, distance] pairs for every reachable
+   * tile, ascending by index. Null until the scent is seeded.
+   */
+  serializeScent() {
+    if (!this._scentSeeded) return null;
+    const pairs = [];
+    const distance = this.distance;
+    for (let idx = 0; idx < distance.length; idx += 1) {
+      if (distance[idx] !== UNREACHABLE) pairs.push([idx, distance[idx]]);
+    }
+    return pairs;
+  }
+
+  /**
+   * Restores a saved scent. Returns false (leaving the field unseeded, so the
+   * next step re-seeds the steady state) if the data is malformed.
+   */
+  loadScent(pairs) {
+    if (!Array.isArray(pairs)) return false;
+    const size = this.world.size;
+    const distance = new Int32Array(size).fill(UNREACHABLE);
+    for (const pair of pairs) {
+      if (!Array.isArray(pair) || pair.length !== 2) return false;
+      const [idx, value] = pair;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= size) return false;
+      if (!Number.isInteger(value) || value < 0 || value > SCENT_DISTANCE_CAP) return false;
+      distance[idx] = value;
+    }
+    this.distance = distance;
+    this._scentNext = new Int32Array(size);
+    this._scentSeeded = true;
+    this._scentTerrainVersion = -1;  // re-collect scent tiles on the next step
+    return true;
   }
 
   #collectScentTiles() {

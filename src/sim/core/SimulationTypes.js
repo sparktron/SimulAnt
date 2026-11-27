@@ -257,7 +257,7 @@ export function sanitizeTickConfig(config = {}) {
     // getDefaultConfig() (Phase 0 rule: no silent physics drift).
     dualPheromone: Boolean(config.dualPheromone),
     // Experimental lagged nest-exit scent (default off = instant exit field).
-    exitScentField: Boolean(config.exitScentField),
+    exitScentField: config.exitScentField !== false,
     evapRecruit: clampNonNegativeNumber(config.evapRecruit, 0.6),
     diffRecruit: clamp01(config.diffRecruit, 0.08),
     depositRecruit: clampNonNegativeNumber(config.depositRecruit, 2.0),
