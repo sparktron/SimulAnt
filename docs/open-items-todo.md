@@ -148,13 +148,10 @@ Status checked against landed `master` at **v0.58.1** on 2026-08-23.
   problem was that several carriers raced for the same nearest tile: ~12,000
   retargets per 6,000 ticks on probe-a.)
 
-- **Nurse deadlock after a brood wipe-out.** Nursing is purely age-based (the
-  first `workAllocation.nurse`% of a worker's life). If a famine kills all
-  brood, no young workers hatch, so there are no nurses; every new egg is then
-  culled by oophagy and the colony ages out with a full store (seed ab7 on
-  v0.72.0: nurses 44 → 0 by tick 4,000, store 3,000+, population 100 → 19/2).
-  Present in v0.71.0 too. Fix idea: older workers revert to nursing when there
-  is brood and no nurse nearby.
+- **Nurse deadlock after a brood wipe-out — fixed in v0.73.0.** Older workers
+  in the nest revert to nursing when they sense a larva underfed for
+  `nurseReversionUnderfedTicks` and the store has food (seed ab7: 19/2 → 109/83
+  ants at tick 9,000).
 
 The remaining planned work is the experiment-driven environmental foraging
 program below.

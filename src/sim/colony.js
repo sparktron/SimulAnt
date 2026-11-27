@@ -260,7 +260,7 @@ export class Colony {
       const ant = this.ants[i];
       if (ant.alive && ant.role === 'worker' && !ant.carrying?.type
           && (this.world.isUndergroundTile(ant.x, ant.y) || ant.workFocus !== 'forage')) {
-        ant.workFocus = this.workerFocusFor(ant);
+        ant.workFocus = this.#broodReversionFocus(ant, config) ?? this.workerFocusFor(ant);
       }
       ant.update(this.world, this, this.rng, config);
     }
@@ -333,6 +333,50 @@ export class Colony {
     if (agePercent < this.workAllocation.nurse) return 'nurse';
     if (agePercent < this.workAllocation.nurse + this.workAllocation.dig) return 'dig';
     return 'forage';
+  }
+
+  /**
+   * Behavioral reversion (real ants: older foragers revert to brood care when
+   * the nurse cohort is lost). Nursing is otherwise purely age-based, so a
+   * famine that killed all brood left no young workers, no nurses, and every
+   * new egg culled by oophagy: the colony aged out with a full store.
+   *
+   * Local trigger: a worker underground senses a larva within its brood
+   * sensing radius that has gone nurseReversionUnderfedTicks underfed, and the
+   * store has food. It keeps nursing while any brood is within that radius and
+   * the store has food, then returns to its age-based job. Returns 'nurse'
+   * while reverted, or null to use the age-based focus.
+   */
+  #broodReversionFocus(ant, config) {
+    const triggerTicks = config.nurseReversionUnderfedTicks ?? 40;
+    if (!(triggerTicks > 0) || this.foodStored <= 0 || this.larvae.length === 0
+        || !this.world.isUndergroundTile(ant.x, ant.y)) {
+      ant._broodReversion = false;
+      return null;
+    }
+    if (this.workerFocusFor(ant) === 'nurse') {
+      ant._broodReversion = false;
+      return null;
+    }
+    const radius = config.nurseBroodSensingRadius ?? 20;
+    if (ant._broodReversion) {
+      ant._broodReversion = this.#broodWithin(ant.x, ant.y, radius, 0);
+    } else if (this.larvae.some((larva) => (larva.malnourishmentTicks ?? 0) >= triggerTicks)) {
+      ant._broodReversion = this.#broodWithin(ant.x, ant.y, radius, triggerTicks);
+    }
+    return ant._broodReversion ? 'nurse' : null;
+  }
+
+  // Any developing larva within walking distance `radius`, optionally only
+  // ones underfed for at least `minUnderfedTicks`.
+  #broodWithin(x, y, radius, minUnderfedTicks) {
+    for (const larva of this.larvae) {
+      if (larva.stage > 4 || (larva.malnourishmentTicks ?? 0) < minUnderfedTicks) continue;
+      if (!this.isChamberTile(larva.x, larva.y)) continue;
+      const distance = this.getNestDestinationField(larva.x, larva.y).distanceAt(x, y);
+      if (distance >= 0 && distance <= radius) return true;
+    }
+    return false;
   }
 
   selectHatchRole(_config) {
@@ -1471,6 +1515,7 @@ export class Colony {
         lastNestEatTick: ant._lastNestEatTick,
         ...(ant.raiding ? { raiding: true } : {}),
         ...(ant._recoveringInNest ? { recoveringInNest: true } : {}),
+        ...(ant._broodReversion ? { broodReversion: true } : {}),
         ...(ant.fieldMeal ? { fieldMeal: ant.fieldMeal } : {}),
         ...(ant.pursuit ? { pursuit: { ...ant.pursuit } } : {}),
         ...(Number.isFinite(ant._recruitBudget) ? { recruitBudget: ant._recruitBudget } : {}),
@@ -1596,6 +1641,7 @@ export class Colony {
       ant.state = a.state || ant.state;
       ant.raiding = a.raiding === true;
       ant._recoveringInNest = a.recoveringInNest === true;
+      ant._broodReversion = a.broodReversion === true;
       ant.fieldMeal = a.fieldMeal === 'recover' || a.fieldMeal === 'pickup' ? a.fieldMeal : null;
       if (typeof a.pursuit?.targetId === 'string' && Number.isFinite(a.pursuit.until)) {
         ant.pursuit = { ...a.pursuit };

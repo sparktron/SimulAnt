@@ -459,6 +459,15 @@ export const parameterDefinitions = {
     step: 0.1,
     advanced: true,
   },
+  nurseReversionUnderfedTicks: {
+    label: 'Nurse Reversion Trigger (ticks)',
+    description: 'An older worker in the nest switches back to nursing when it senses a larva that has gone this many ticks underfed while the store has food. It returns to its own job once no brood is within sensing range. 0 = off.',
+    group: 'Decision-Making',
+    min: 0,
+    max: 300,
+    step: 5,
+    advanced: true,
+  },
   foragerRestStoreRatio: {
     label: 'Forager Rest Store',
     description: 'Food store (as a multiple of the colony store target) above which unladen foragers rest in the nest instead of heading out. 0 = always forage.',
@@ -705,6 +714,7 @@ export function getDefaultConfig() {
     queenLayingMinHealth: 0.2,
     queenLayingStoreRatio: 1,
     foragerRestStoreRatio: 2,
+    nurseReversionUnderfedTicks: 40,
     foragerScoutChance: 0.001,
     oophagyDelayTicks: 120,
     oophagyRecycleNutrition: 5,

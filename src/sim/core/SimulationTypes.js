@@ -131,6 +131,7 @@ export function sanitizeTickConfig(config = {}) {
     queenLayingMinHealth: clamp01(config.queenLayingMinHealth, 0.2),
     queenLayingStoreRatio: clampFiniteRangeNumber(config.queenLayingStoreRatio, 1, 0, 10),
     foragerRestStoreRatio: clampFiniteRangeNumber(config.foragerRestStoreRatio, 2, 0, 20),
+    nurseReversionUnderfedTicks: Math.floor(clampFiniteRangeNumber(config.nurseReversionUnderfedTicks, 40, 0, 600)),
     foragerScoutChance: clampFiniteRangeNumber(config.foragerScoutChance, 0.001, 0, 1),
     oophagyDelayTicks: Math.floor(clampFiniteRangeNumber(config.oophagyDelayTicks, 120, 1, 600)),
     oophagyRecycleNutrition: clampNonNegativeNumber(config.oophagyRecycleNutrition, 5),

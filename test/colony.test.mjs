@@ -5,6 +5,7 @@ import { World, TERRAIN } from '../src/sim/world.js';
 import { SeededRng } from '../src/sim/rng.js';
 import { Ant } from '../src/sim/ant.js';
 import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
+import { getDefaultConfig } from '../src/ui/params.js';
 
 function createTestConfig() {
   return {
@@ -1345,4 +1346,73 @@ test('surface food vision respects walls without shortening the radius', () => {
   world.setTerrain(world.index(15, 10), TERRAIN.WALL);
   assert.equal(colony.findVisiblePellet(10, 10, 18), null);
   assert.equal(colony.countVisiblePellets(10, 10, 18), 0);
+});
+
+// Nurse reversion: nursing is age-based, so a colony whose young cohort died
+// out had no nurses and every new egg was culled. Older workers in the nest
+// now revert to nursing when they sense underfed brood and the store has food.
+function agedBroodColony(seed, reversionTicks) {
+  const world = new World(256, 256);
+  const colony = new Colony(world, new SeededRng(seed), 12);
+  const config = sanitizeTickConfig({
+    ...getDefaultConfig(), nurseReversionUnderfedTicks: reversionTicks, queenEggTicks: 100,
+  });
+  colony.syncQueenPositionToNest();
+  const tile = colony.findChamberTile(colony.queen.x, colony.queen.y);
+  const workers = colony.ants.filter((ant) => ant.role === 'worker');
+  for (const ant of workers) {
+    ant.age = ant.maxAge * 0.7;  // past the nurse window: age focus is forage
+    ant.x = tile.x;
+    ant.y = tile.y;
+  }
+  colony.foodStored = 200;
+  colony.queen.brood = 1;
+  const larva = { stage: 1, progress: 0, x: tile.x, y: tile.y, eggNutrition: 0.8 };
+  colony.larvae = [larva];
+  return { colony, config, workers, larva };
+}
+
+test('older workers revert to nursing when brood starves with food in the store', () => {
+  const { colony, config, workers, larva } = agedBroodColony('nurse-reversion', 40);
+  assert.ok(workers.every((ant) => colony.workerFocusFor(ant) !== 'nurse'));
+  let reverted = 0;
+  for (let i = 0; i < 300; i += 1) {
+    colony.update(config);
+    reverted = Math.max(reverted, workers.filter((ant) => ant.alive && ant.workFocus === 'nurse').length);
+  }
+  assert.ok(reverted > 0, 'some older worker should take up nursing');
+  assert.ok(colony.larvae.includes(larva), 'the larva should be fed and survive past the oophagy delay');
+});
+
+test('nurse reversion is off at 0 and the unfed larva is culled', () => {
+  const { colony, config, workers, larva } = agedBroodColony('nurse-reversion', 0);
+  for (let i = 0; i < 300; i += 1) {
+    colony.update(config);
+    assert.ok(workers.every((ant) => !ant.alive || ant.workFocus !== 'nurse'));
+  }
+  assert.ok(!colony.larvae.includes(larva), 'without reversion nobody feeds the larva');
+});
+
+test('no nurse reversion without food in the store or without brood', () => {
+  for (const variant of ['empty-store', 'no-brood']) {
+    const { colony, config, workers } = agedBroodColony(`nurse-reversion-${variant}`, 40);
+    config.queenEggTicks = 100;
+    if (variant === 'empty-store') colony.foodStored = 0;
+    else { colony.larvae = []; colony.queen.brood = 0; colony.queen.hunger = 0; }
+    for (let i = 0; i < 90; i += 1) {
+      if (variant === 'empty-store') colony.foodStored = 0;
+      colony.update(config);
+      assert.ok(workers.every((ant) => !ant.alive || ant.workFocus !== 'nurse'), variant);
+    }
+  }
+});
+
+test('a reverted nurse keeps its flag across a save round-trip', () => {
+  const { colony, workers } = agedBroodColony('nurse-reversion-save', 40);
+  workers[0]._broodReversion = true;
+  const saved = JSON.parse(JSON.stringify(colony.serialize()));
+  const restored = Colony.fromSerialized(new World(256, 256), new SeededRng('nurse-reversion-save'), saved);
+  const ant = restored.ants.find((a) => a.id === workers[0].id);
+  assert.equal(ant._broodReversion, true);
+  assert.ok(restored.ants.filter((a) => a._broodReversion).length === 1);
 });
