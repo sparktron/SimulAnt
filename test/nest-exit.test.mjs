@@ -249,6 +249,14 @@ test('a hurt forager with an empty store and an empty stomach goes foraging', ()
     surfaced = ant.y <= entrance.y;
   }
   assert.ok(surfaced, 'with nothing to eat, resting cannot heal; the ant should forage');
+
+  // The other half of the old famine bounce: once out, the surface low-health
+  // rule must not send it straight back in while the store is still empty.
+  for (let i = 0; i < 300; i += 1) {
+    ant.update(sim.world, colony, sim.rng, NO_REGEN);
+    assert.notEqual(ant.state, 'RETURN_TO_NEST_HEAL', `sent home to heal at tick ${i} with an empty store`);
+    assert.ok(ant.y <= entrance.y + 1, `hurt forager went back underground at tick ${i} (${ant.state})`);
+  }
 });
 
 test('a recovering healer that eats mid-recovery keeps healing instead of leaving', () => {
