@@ -1,6 +1,25 @@
 # Current Status
 
-**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.76.0`
+**Updated:** 2026-11-28 · **Branch:** `master` · **Release:** `v0.76.0`
+
+## Combat losses are the designed duel, not a flaw — 2026-11-28 (no release)
+
+- Combat is now the biggest killer (~7,150 deaths over 24 seeds × 9,000
+  ticks, ~149 per colony), but every duel is fight-to-the-death by design
+  (v0.57.0), so combat deaths equal duels fought. Losses are symmetric:
+  black and red lose about the same on every seed.
+- Profiled duels on ab3/ab5/ab13: about two-thirds of the dead are soldiers.
+  Most duels pair two hunters (soldier, SEEK_FIGHT or RAID). 75–85% of the
+  dead started at ≥50% health, and the loser usually started less healthy
+  than its opponent. Only 10–15% were already wounded, and ~15% were winners
+  re-engaged in the tick their last duel ended.
+- Tested the one real inconsistency: `CombatSystem` treats every soldier as
+  a hunter and skips the engage roll, even below the 50% health gate that
+  stops it seeking fights. A cutoff that drops wounded soldiers and seekers
+  from hunting scored +0.1 ants per colony (SE 1.7) and combat deaths
+  7,148 → 7,116 over the same 24 seeds. No effect, so it was reverted.
+- Cutting combat losses would mean changing the design itself (non-lethal
+  duels, retreats, fewer soldiers), not fixing a bug.
 
 ## Ants steer around antlion pits — 2026-11-28, v0.76.0
 
