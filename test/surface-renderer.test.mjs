@@ -142,6 +142,49 @@ test('SurfaceRenderer only draws surface ants and pellets', () => {
 });
 
 
+test('centerOn brings an off-centre nest entrance into a narrow view', () => {
+  const oldDocument = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => createOffscreenContext() }) };
+  try {
+    const canvas = { clientWidth: 430, clientHeight: 560, getContext: () => createFakeCanvasContext() };
+    const renderer = new SurfaceRenderer(canvas, { width: 256, height: 256, nestY: 128 });
+    const visibleColumns = () => [
+      renderer.screenToWorld(0, 280).x,
+      renderer.screenToWorld(429, 280).x,
+    ];
+
+    const [left] = visibleColumns();
+    assert.ok(left > 64, 'a map-centred view starts to the right of the entrance');
+
+    renderer.centerOn({ x: 64, y: 128 });
+    const [newLeft, newRight] = visibleColumns();
+    assert.ok(newLeft < 64 && newRight > 64);
+    assert.equal(renderer.screenToWorld(215, 559).y, 128, 'entrance row is on screen');
+
+    // With 50px of HUD along the bottom, the entrance row must sit above it.
+    renderer.bottomInset = 50;
+    renderer.centerOn({ x: 64, y: 128 });
+    const rowAboveHud = renderer.screenToWorld(215, 560 - 50 - 1);
+    assert.ok(rowAboveHud === null || rowAboveHud.y === 128, 'no surface row is left under the HUD');
+
+    // A taller HUD (theme switch) must not swallow a bottom-aligned view.
+    const oldWindow = globalThis.window;
+    globalThis.window = { devicePixelRatio: 1 };
+    canvas.getBoundingClientRect = () => ({ width: 430, height: 560 });
+    renderer.ctx.setTransform = () => {};
+    renderer.measureBottomInset = () => 100;
+    try {
+      renderer.resize();
+      const row = renderer.screenToWorld(215, 560 - 100 - 1);
+      assert.ok(row === null || row.y === 128);
+    } finally {
+      globalThis.window = oldWindow;
+    }
+  } finally {
+    globalThis.document = oldDocument;
+  }
+});
+
 test('SurfaceRenderer recomputes nearest entrance as ants move between draws', () => {
   const world = {
     width: 24,
