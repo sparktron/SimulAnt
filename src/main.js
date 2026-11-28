@@ -369,6 +369,7 @@ const surfaceRenderer = new SurfaceRenderer(canvas, simCore.world);
 const nestRenderer = new NestRenderer(canvas, simCore.world);
 const miniMap = new MiniMap(mustById('minimapCanvas'));
 centerNestOnQueen();
+centerSurfaceOnEntrance();
 mustById('minimapHomeBtn').addEventListener('click', showNestHome);
 
 const themeSelect = mustById('themeSelect');
@@ -395,6 +396,14 @@ const canvasResizeObserver = new ResizeObserver(() => {
   nestRenderer.resize();
 });
 canvasResizeObserver.observe(canvas);
+surfaceRenderer.measureBottomInset = () => {
+  const tools = document.querySelector('.canvas-tools');
+  if (!tools) return 0;
+  const view = canvas.getBoundingClientRect();
+  const { top } = tools.getBoundingClientRect();
+  // Only a toolbar along the bottom edge hides the entrance row.
+  return top > view.top + view.height / 2 ? Math.max(0, view.bottom - top) : 0;
+};
 
 
 surfaceRenderer.resize();
@@ -446,6 +455,7 @@ const controls = createControls(state, {
     state.selectedAntId = null;
     syncRenderWorld();
     centerNestOnQueen();
+    centerSurfaceOnEntrance();
     simCore.colony.setWorkAllocation(state.colonyStatus.workAllocation);
     simCore.rivalColony.setWorkAllocation(state.colonyStatus.workAllocation);
     applyColonyStatusToConfig();
@@ -1186,6 +1196,13 @@ function centerNestOnQueen() {
   const queen = simCore.colony.queen;
   nestRenderer.cameraX = queen.x;
   nestRenderer.cameraY = queen.y;
+}
+
+// The black entrance is well left of the map's middle, so a view centred on the
+// map hides it and the home trail around it.
+function centerSurfaceOnEntrance() {
+  const entrance = simCore.nestEntrances[0];
+  if (entrance) surfaceRenderer.centerOn(entrance);
 }
 
 function showNestHome() {

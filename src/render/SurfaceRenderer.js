@@ -51,6 +51,10 @@ export class SurfaceRenderer {
     this.cameraX = world.width * 0.5;
     this.cameraY = world.nestY;
     this.zoom = 3;
+    // CSS pixels at the bottom of the canvas hidden under HUD overlays. The
+    // camera may travel that far past the surface band so nothing stays hidden.
+    this.bottomInset = 0;
+    this.measureBottomInset = () => 0;
 
     this._off = document.createElement('canvas');
     this._offCtx = this._off.getContext('2d');
@@ -78,17 +82,27 @@ export class SurfaceRenderer {
     return angle;
   }
 
+  // The view bounds clamp this on the next draw, once the canvas has a size.
+  centerOn({ x, y }) {
+    this.cameraX = x;
+    this.cameraY = y;
+  }
+
   setWorld(world) {
     this.world = world;
     this._terrainCacheKey = '';
   }
 
   resize() {
+    // A view resting on the bottom edge stays there when the layout changes.
+    const atBottom = this.cameraY >= (this._maxCameraY ?? Infinity) - 0.01;
     const dpr = window.devicePixelRatio || 1;
     const rect = this.canvas.getBoundingClientRect();
     this.canvas.width = Math.floor(rect.width * dpr);
     this.canvas.height = Math.floor(rect.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.bottomInset = this.measureBottomInset();
+    if (atBottom) this.cameraY = this.world.height;
   }
 
   screenToWorld(sx, sy) {
@@ -335,7 +349,10 @@ export class SurfaceRenderer {
     // Clamp camera to the surface band so the full canvas shows usable surface.
     // At minZoom, the entire surface (rows 0..nestY) fills the canvas.
     const minY = viewH * 0.5;
-    const maxY = this.world.nestY + 1 - viewH * 0.5;
+    // The extra rows keep the whole entrance mound clear of the overlays.
+    const overscan = this.bottomInset > 0 ? this.bottomInset / this.zoom + 3 : 0;
+    const maxY = this.world.nestY + 1 - viewH * 0.5 + overscan;
     this.cameraY = minY > maxY ? (this.world.nestY + 1) * 0.5 : clamp(this.cameraY, minY, maxY);
+    this._maxCameraY = maxY;
   }
 }
