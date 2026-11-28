@@ -229,6 +229,7 @@ export function sanitizeTickConfig(config = {}) {
     // steering weight; an undefined value from a partial config would NaN-poison
     // movement, so guard it at the boundary (fallback mirrors steering.js).
     dangerAvoidanceWeight: clampNonNegativeNumber(config.dangerAvoidanceWeight, 1.25),
+    dangerSteerScale: clampFiniteRangeNumber(config.dangerSteerScale, 5, 0, 50),
     nestEatCooldownTicks: clampPositiveInt(config.nestEatCooldownTicks, 30),
     trailGravitationGain: clampNonNegativeNumber(config.trailGravitationGain, 0.4),
     trailGravitationRadius: clampNonNegativeNumber(config.trailGravitationRadius, 3),

@@ -1,6 +1,18 @@
 # Current Status
 
-**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.75.0`
+**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.76.0`
+
+## Ants steer around antlion pits — 2026-11-28, v0.76.0
+
+- One pit could eat 60–95 ants from one colony. Most victims were food
+  carriers walking home on their own trail across tiles with strong danger
+  scent: the fixed danger penalty (~1–2) is tiny next to a carrier's steering
+  signal (tens).
+- New param `dangerSteerScale` (default 5, 0 = old behavior) divides each
+  step's weight by `1 + danger × scale`.
+- 24 seeds × 9,000 ticks vs 0: +8.9 ants per colony (SE 3.0), predation
+  2,537 → 2,186, weakest colony 78 → 115 (ab24 black 78 → back above 100),
+  combat deaths unchanged. Details in `docs/pheromone-strategy.md` §5.
 
 ## Diggers forage during famines — 2026-11-27, v0.75.0
 

@@ -206,6 +206,9 @@ const state = {
     reversePenalty: 0.9,
     // Promoted from a code-only `?? 1.25` fallback in steering.js.
     dangerAvoidanceWeight: 1.25,
+    // Divides each steering weight by (1 + danger × this) so pit warnings bite
+    // even against strong carrier trails. 0 = subtractive penalty only.
+    dangerSteerScale: 5,
     homeDepositIntervalTicks: 3,
     homeDepositMinDistance: 20,
     innerScatterRadius: 6,

@@ -135,6 +135,7 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     // Danger avoidance: reduce weight for tiles with danger pheromone.
     // Configurable so tuning can be tightened without altering steering math.
     const dangerAvoidanceWeight = config.dangerAvoidanceWeight ?? 1.25;
+    const dangerSteerScale = config.dangerSteerScale ?? 5;
     const dangerPenalty = world.danger[nidx] * dangerAvoidanceWeight;
 
     // Exploration / dispersion repulsion (config.explorationField): searchers AVOID
@@ -256,7 +257,12 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
       gravContribution = Math.max(0, gdot) * gravStrength;
     }
     const steerSignal = (boostedPherContribution + recruitContribution + tieBias + reacquireBias + headingContrib + gravContribution) * directionalMult * trailBoost;
-    const weight = Math.max(0, steerSignal + noise - reversePenalty - dangerPenalty - crowdingPenalty - exploredPenalty);
+    let weight = Math.max(0, steerSignal + noise - reversePenalty - dangerPenalty - crowdingPenalty - exploredPenalty);
+    // Proportional danger: the subtractive penalty above is a fixed ~1-2
+    // against carrier signals in the tens, so food carriers walked straight
+    // through antlion pits on their own trail. Scaling the whole weight makes
+    // the warning bite at any signal strength.
+    if (dangerSteerScale > 0) weight /= 1 + world.danger[nidx] * dangerSteerScale;
     weights.push({
       d,
       w: weight,
