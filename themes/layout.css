@@ -108,7 +108,7 @@
 }
 
 :root[data-theme='realistic'] .canvas-tools {
-  inset-inline: calc(var(--left-w) + 24px) calc(var(--stats-panel-width) + 24px);
+  inset-inline: calc(var(--left-w) + 24px) calc(var(--active-panel-width) + 24px);
   bottom: 52px;
 }
 
@@ -267,8 +267,9 @@
     display: none;
   }
 
-  :root[data-theme='realistic'] .canvas-tools {
-    inset-inline-end: 12px;
+  /* Keep the overlay buttons clear of the Stats / Params toggle. */
+  :root:not([data-theme='nineties']) .canvas-tools {
+    inset-inline-end: 140px;
   }
 }
 

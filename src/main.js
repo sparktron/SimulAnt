@@ -447,10 +447,16 @@ const controls = createControls(state, {
     simCore.colony.setWorkAllocation(state.colonyStatus.workAllocation);
     simCore.rivalColony.setWorkAllocation(state.colonyStatus.workAllocation);
     applyColonyStatusToConfig();
+    state.debug.digStatus = 'AUTO-DIG: OFF';
+    controls.sync();
   },
   save: () => saveState(),
   load: () => loadState(),
-  clearWorld: () => simCore.clearWorld(),
+  clearWorld: () => {
+    simCore.clearWorld();
+    state.debug.digStatus = 'AUTO-DIG: OFF';
+    controls.sync();
+  },
   toggleView: () => viewManager.toggle(),
   showNestHome,
   getView: () => viewManager.getCurrent(),
@@ -897,6 +903,7 @@ function selectAntNear(x, y) {
   const ant = simCore.findAntNear(x, y, 2);
   if (!ant) return false;
   state.selectedAntId = ant.id;
+  controls.sync();
   return true;
 }
 
