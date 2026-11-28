@@ -124,6 +124,20 @@ times faster than baseline, retracting from the dead tip inward. Code:
     `boost 0.3 / protectRef 0.2` choice was not luck. (6-seed ranking was noise:
     protectRef 0.5 looked best at 6 seeds, −0.9% at 12 — trust 12-seed only.)
 
+### 5. Proportional danger steering — `dangerSteerScale` (v0.76.0, default 5)
+- **Problem:** antlion victims were mostly food carriers on their way home
+  (ab24: 148 of 227), dying on tiles with strong danger scent (median 1.2–1.5).
+  The danger penalty is *subtracted* (`danger × dangerAvoidanceWeight`, ~1–2),
+  while a carrier's home-channel signal runs into the tens (scent boost up to
+  4×, carrier 2×, trail lock up to 4×, forward 1.6×). Carriers lay food trail
+  on the way home and then lock onto it, so a pit on the corridor kept eating
+  (one pit took 60–95 ants from one colony).
+- **Fix:** each step weight is also divided by `1 + danger × dangerSteerScale`.
+- **Evidence:** 24 seeds × 9,000 ticks vs 0: scale 3 → +6.1 ants/colony
+  (SE 3.3), predation 2,537 → 2,193; scale 5 → +8.9 (SE 3.0), predation
+  → 2,186, weakest colony 78 → 115, combat deaths unchanged. A 3-seed probe at
+  10 was mixed (ab13 black 154 → 105), so don't push it much higher untested.
+
 ### Other settled facts that help
 - **Wider vision helps trails, narrow vision hurts them.** trailGain (ON vs OFF)
   rose monotonically with `foodVisionRadius`: 8→−16%, 12→−7%, 16→−4%, 24→+9%.
@@ -266,4 +280,5 @@ trailLockThreshold: 1.0
 | v0.44.1 | `foodVisionRadius` 24 → 18 (user preference). |
 | v0.45.0 | Carrier trail-gravitation → corridor convergence (PR −68%). Introduced rare death spirals. |
 | v0.45.1 | Homeward filter on gravitation → kills spirals (circling below baseline); convergence settles at PR ~726. |
+| v0.76.0 | `dangerSteerScale` 5: danger divides step weights so carriers leave pit-crossing trails; +8.9 ants/colony over 24 seeds, predation −14%. |
 | v0.64.2 | Not a foraging change: nest-exit routing A/B, instant field vs lagged exit scent (`exitScentField`, off). Scent no worse over 24 seeds. See `docs/exit-field-experiment.md`. |

@@ -141,3 +141,34 @@ test('carrier gravitation ignores a trail behind it but follows one ahead (no de
   // A trail ahead should make homing measurably stronger.
   assert.ok(ahead < base - 0.005, `ahead-trail should strengthen homing (base ${base.toFixed(4)}, ahead ${ahead.toFixed(4)})`);
 });
+
+// Proportional danger (dangerSteerScale). The subtractive danger penalty is a
+// fixed ~1-2, while a food carrier's home-channel signal runs into the tens, so
+// carriers walked straight through antlion pits that sat on their own trail.
+// Scaling the whole weight by 1 / (1 + danger × scale) makes the warning bite.
+function pCarrierStepsIntoDanger(scale, samples) {
+  const world = groundWorld();
+  const rng = new SeededRng('danger-scale');
+  const config = sanitizeTickConfig({ ...getDefaultConfig(), dangerSteerScale: scale });
+  const cx = 16; const cy = 16;
+  for (let x = 0; x < 32; x += 1) {
+    for (let y = cy - 1; y <= cy + 1; y += 1) world.toHome[world.index(x, y)] = 4;
+  }
+  world.danger[world.index(cx + 1, cy)] = 1.5;  // pit warning straight ahead
+  const ant = new Ant(cx, cy, rng, 'worker');
+  let intoDanger = 0;
+  for (let i = 0; i < samples; i += 1) {
+    ant.x = cx; ant.y = cy; ant.dir = EAST; ant.theta = 0;
+    ant.carrying = { type: 'food', pelletNutrition: 1 };
+    moveByPheromone(ant, world, rng, config, 'home', null);
+    if (ant.x === cx + 1 && ant.y === cy) intoDanger += 1;
+  }
+  return intoDanger / samples;
+}
+
+test('proportional danger steers food carriers off a marked tile on a strong trail', () => {
+  const legacy = pCarrierStepsIntoDanger(0, 400);
+  const scaled = pCarrierStepsIntoDanger(3, 400);
+  assert.ok(legacy > 0.25, `with only the subtractive penalty the carrier mostly walks on (${legacy})`);
+  assert.ok(scaled < legacy / 2, `scaled danger should at least halve steps onto the tile (${scaled} vs ${legacy})`);
+});

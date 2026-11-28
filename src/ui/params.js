@@ -338,6 +338,15 @@ export const parameterDefinitions = {
     step: 0.005,
     advanced: true,
   },
+  dangerSteerScale: {
+    label: 'Danger Steering Scale',
+    description: 'Divides each step choice by (1 + danger × this), so ants avoid marked pits even on a strong trail. 0 = only a small fixed penalty, which food carriers ignore.',
+    group: 'Pheromone',
+    min: 0,
+    max: 20,
+    step: 0.5,
+    advanced: true,
+  },
   evapDanger: {
     label: 'Danger Pheromone Evaporation',
     description: 'How fast danger warnings fade. Higher = hazards quickly forgotten. Lower = ants remember dangers long-term.',
@@ -798,6 +807,7 @@ export function getDefaultConfig() {
     // Promoted from a code-only `?? 1.25` fallback in steering.js. Multiplies
     // danger-pheromone into a per-step steering penalty; now tunable/sweepable.
     dangerAvoidanceWeight: 1.25,
+    dangerSteerScale: 5,
     homeDepositIntervalTicks: 3,
     homeDepositMinDistance: 20,
     innerScatterRadius: 6,
