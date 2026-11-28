@@ -311,6 +311,25 @@ function syncPauseButton(button, paused) {
   button.setAttribute('aria-pressed', String(paused));
 }
 
+// SCENT is a shortcut for the food and home trail layers, not a third layer:
+// while it was one, it drew both and made their buttons appear to do nothing.
+function isScentOn(overlays) {
+  return Boolean(overlays.showToFood && overlays.showToHome);
+}
+
+export function toggleScent(overlays) {
+  const on = !isScentOn(overlays);
+  overlays.showToFood = on;
+  overlays.showToHome = on;
+}
+
+/** Maps the `showScent` flag in older saves onto the two trail layers. */
+export function upgradeScentOverlay(saved = {}) {
+  const { showScent, ...overlays } = saved;
+  if (showScent) Object.assign(overlays, { showToFood: true, showToHome: true });
+  return overlays;
+}
+
 /**
  * Reconciles persistent controls with the canonical UI state.
  * Save restoration and duplicated config inputs call this explicitly so the
@@ -326,7 +345,7 @@ export function syncControlState(state, view) {
   const selected = document.querySelector(`input[name="tool"][value="${state.selectedTool}"]`);
   if (selected) selected.checked = true;
 
-  syncToggleButton(byId('scentBtn'), 'SCENT', Boolean(state.overlays.showScent));
+  syncToggleButton(byId('scentBtn'), 'SCENT', isScentOn(state.overlays));
   syncToggleButton(byId('jobsBtn'), 'JOBS', Boolean(state.overlays.showAntJobs));
   syncToggleButton(byId('pheromoneBtn'), 'PHERO', state.config.enablePheromones !== false);
   byId('jobLegend').classList.toggle('active', Boolean(state.overlays.showAntJobs));

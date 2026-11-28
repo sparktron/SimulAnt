@@ -1,5 +1,5 @@
 import { getTheme, setTheme, onThemeChange } from './ui/ThemeManager.js';
-import { createControls } from './ui/controls.js';
+import { createControls, toggleScent, upgradeScentOverlay } from './ui/controls.js';
 import { updateHud } from './ui/hud.js';
 import { SurfaceRenderer } from './render/SurfaceRenderer.js';
 import { NestRenderer } from './render/NestRenderer.js';
@@ -30,10 +30,9 @@ const state = {
   selectedAntId: null,
   cursor: { surface: null, nest: null },
   overlays: {
-    showToFood: false,
-    showToHome: false,
+    showToFood: true,
+    showToHome: true,
     showDanger: false,
-    showScent: true,
     showAntJobs: false,
   },
   debug: {
@@ -466,7 +465,7 @@ const controls = createControls(state, {
     state.debug.showEntranceInfo = state.debug.showStats;
   },
   toggleScentOverlay: () => {
-    state.overlays.showScent = !state.overlays.showScent;
+    toggleScent(state.overlays);
   },
   spawnFoodAtCursor: () => {
     if (viewManager.getCurrent() !== VIEW.SURFACE) return;
@@ -1116,7 +1115,7 @@ function loadState() {
 
   Object.assign(state.config, data.state?.config || {});
   Object.assign(state.config, sanitizeTickConfig(state.config));
-  Object.assign(state.overlays, data.state?.overlays || {});
+  Object.assign(state.overlays, upgradeScentOverlay(data.state?.overlays));
   if (data.state?.colonyStatus) {
     Object.assign(state.colonyStatus.workAllocation, data.state.colonyStatus.workAllocation || {});
     Object.assign(state.colonyStatus.casteAllocation, data.state.colonyStatus.casteAllocation || {});
