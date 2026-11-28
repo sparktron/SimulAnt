@@ -1,6 +1,6 @@
 # Open Items / TODO Plan
 
-Status checked against landed `master` at **v0.58.1** on 2026-08-23.
+Status checked against landed `master` at **v0.76.0** on 2026-11-28.
 
 ## Completed
 
@@ -155,6 +155,18 @@ Status checked against landed `master` at **v0.58.1** on 2026-08-23.
 - **Diggers ignoring famines — fixed in v0.75.0.** Dig-focus workers forage
   while the store is below `diggerFamineStoreRatio` × target (+4.0 ants per
   colony over 24 seeds; zero-store samples 130 → 14).
+
+- **Antlion pits eating whole trails — fixed in v0.76.0.** Food carriers on a
+  strong trail ignored the danger scent around a pit, so one pit could eat
+  60–95 ants. `dangerSteerScale` (default 5) now divides each step's weight
+  by `1 + danger × scale`: +8.9 ants per colony over 24 seeds (SE 3.0),
+  predation deaths 2,537 → 2,186, weakest colony 78 → 115.
+
+- **Combat losses — checked, no flaw (no release).** Combat is now the biggest
+  killer (~149 deaths per colony per 9,000 ticks), but every duel is
+  fight-to-the-death by design and losses are symmetric. Stopping wounded
+  soldiers from auto-engaging scored +0.1 ants per colony (SE 1.7) and was
+  reverted. The combat design stays as it is.
 
 The remaining planned work is the experiment-driven environmental foraging
 program below.
