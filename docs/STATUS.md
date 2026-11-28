@@ -12,8 +12,17 @@
   system does not assign them to fronts. Nurses keep their job.
 - 24 seeds × 9,000 ticks, on vs off: +4.0 ants per colony (SE 2.6), totals
   3,303/3,423 → 3,359/3,557, zero-store samples 130 → 14, weakest colony
-  40 → 78 (ab7 74/40 → 122/96). ab24 black drops 108 → 78; ab7 and ab24 are
-  chaotic seeds.
+  40 → 78 (ab7 74/40 → 122/96).
+- ab24 black drops 108 → 78. That is chaos plus antlion placement, not the
+  rule. Black ends 103/118/115 at ratio 0.20/0.15/0.22 and 114 at 0.28,
+  but 78/84 at 0.25/0.30. With the rule off, nudging the nurse trigger
+  (35/45) gives 113/130; with it on, 81/92. Every low run loses its foragers
+  to antlions, not hunger: black predation deaths 118–141 vs 55–84. Two pits
+  do most of it: one at (38,115) beside black's trail eats 95 ants vs 60 off,
+  and one at (73,116) next to the nest spawns at tick 4,502 instead of 7,204
+  (pit spawn timing hangs on when other pits starve) and eats 56. With fewer
+  foragers living to old age, black's age-based mix tilts toward
+  nurses and diggers.
 
 ## Reverted nurses go back to work once brood is fed — 2026-11-27, v0.74.1
 
