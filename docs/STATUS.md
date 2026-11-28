@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-11-28 · **Branch:** `master` · **Release:** `v0.76.0`
+**Updated:** 2026-11-28 · **Branch:** `master` · **Release:** `v0.76.0` · **Commit:** `04a3d7d`
 
 ## Combat losses are the designed duel, not a flaw — 2026-11-28 (no release)
 
@@ -342,10 +342,18 @@ exactly.
 
 ## Active work
 
-The behavior and UI review is implemented on local `master`.
+Nothing half-done. As of 2026-11-28, `master` is at v0.76.0 plus docs commits,
+all pushed. That covers the v0.66–v0.76 behaviour work: famine fixes, nurse
+reversion, exit scent, digger famine foraging and antlion danger steering. The
+combat check (2026-11-28) found no flaw, and the user chose to keep the
+fight-to-the-death design.
 
 ## Next
 
+0. Remaining big killers per colony per 9,000 ticks (24-seed A/B, v0.76.0):
+   combat ~149 (by design; leave it) and predation ~46. Before chasing
+   predation further, rerun `pc.mjs`-style paired A/Bs on ab1..ab24. ab7 and
+   ab24 are chaotic, so judge on the 24-seed mean ± SE, not single seeds.
 1. Implement a fed, nest-resident breeder lifecycle with an explicit role in
    queen succession, before re-enabling breeder allocation and hatching. Breeder
    hatching is currently disabled and legacy saved breeders migrate to workers
@@ -370,7 +378,18 @@ The behavior and UI review is implemented on local `master`.
 
 ## Validation state
 
-Run on 2026-11-08 with Node v24.16.0:
+Run on 2026-11-28 with Node v24.16.0 at `04a3d7d`:
+
+- `node --test test/*.mjs` → 511 passed, 0 failed.
+- `node scripts/check-determinism.mjs` → passed.
+- `git diff --check HEAD~3` → passed.
+- Browser preview loaded v0.76.0 with no console errors (version string
+  check only, not a visual audit).
+- Behaviour claims for v0.75.0/v0.76.0 and the combat check come from
+  24-seed × 9,000-tick headless paired runs, i.e. simulation evidence, not
+  interactive play.
+
+Earlier run on 2026-11-08 with Node v24.16.0:
 
 - `node --test --test-reporter=tap test/*.mjs` → 415 passed, zero failures in
   the shared checkout, including concurrent food-replenishment tests.
@@ -397,6 +416,12 @@ Run on 2026-11-08 with Node v24.16.0:
 - The non-master local branches were not examined.
 
 ## Recent decisions
+
+- Combat stays fight-to-the-death; a wounded-hunter gate was measured at
+  +0.1 ants/colony (SE 1.7) and reverted — user decision 2026-11-28, top
+  section of this file.
+- Danger scales steering multiplicatively (`dangerSteerScale` 5) — v0.76.0,
+  `docs/pheromone-strategy.md` §5.
 
 - Pheromone steering is closed as a forward lever — `docs/pheromone-strategy.md`
   ("What FAILED — do NOT retry"), with `docs/open-items-todo.md` items 12 and 13
