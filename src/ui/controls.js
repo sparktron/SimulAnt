@@ -85,6 +85,27 @@ export function syncSurfaceOnlyControls(view) {
   if (scentBtn) scentBtn.disabled = view !== 'SURFACE';
 }
 
+/**
+ * Decides whether a keydown should run a game shortcut. Text fields keep every
+ * key; buttons and other widgets keep only the keys they act on natively, so
+ * letter and number shortcuts still work after one of them has been focused.
+ */
+export function isShortcutEvent(event, helpPanel) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  const target = event.target;
+  const textEntry = 'textarea, select, [contenteditable="true"], '
+    + 'input:not([type="radio"]):not([type="checkbox"]):not([type="range"])';
+  if (target.matches?.(textEntry)) return false;
+  // An open dialog owns the keyboard, apart from H closing the help panel.
+  if (target.closest?.('dialog[open]')) {
+    return event.key.toLowerCase() === 'h' && Boolean(helpPanel?.open);
+  }
+  const widget = 'button, summary, input, [role="slider"]';
+  const nativeKey = event.code === 'Space' || event.key === 'Enter' || event.key === 'Tab'
+    || event.key.startsWith('Arrow');
+  return !(nativeKey && target.matches?.(widget));
+}
+
 export function createControls(state, actions) {
   const startPauseBtn = byId('startPauseBtn');
   const stepBtn = byId('stepBtn');
@@ -175,6 +196,12 @@ export function createControls(state, actions) {
     }
   });
 
+  // A mouse click leaves focus on the button, where Space would re-run it (e.g.
+  // RESET) instead of pausing. Keyboard activation (detail 0) keeps focus.
+  document.addEventListener('click', (event) => {
+    if (event.detail > 0) event.target.closest?.('.palette-btn')?.blur();
+  });
+
   const isSurfaceView = () => !actions.getView || actions.getView() === 'SURFACE';
   const toggleOverlay = (name) => {
     if (isSurfaceView()) state.overlays[name] = !state.overlays[name];
@@ -206,9 +233,7 @@ export function createControls(state, actions) {
       return;
     }
 
-    // Preserve native typing, activation, arrow-key, and Tab behavior whenever
-    // focus is inside an interactive control.
-    if (event.target.matches?.('input, textarea, select, button, [contenteditable="true"]')) return;
+    if (!isShortcutEvent(event, helpPanel)) return;
 
     if (event.code === 'Space') {
       event.preventDefault();
@@ -320,6 +345,8 @@ export function syncControlState(state, view) {
   }
   const foodCluster = document.getElementById('foodClusterBtn');
   if (foodCluster) foodCluster.disabled = view !== 'SURFACE';
+  const starve = document.getElementById('starveAntBtn');
+  if (starve) starve.disabled = state.selectedAntId == null;
   const debug = document.getElementById('debugOverlayBtn');
   if (debug) syncToggleButton(debug, 'Debug overlay', Boolean(state.debug?.showStats));
 }

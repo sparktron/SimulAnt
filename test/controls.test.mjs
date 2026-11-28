@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { syncControlState } from '../src/ui/controls.js';
+import { isShortcutEvent, syncControlState } from '../src/ui/controls.js';
 
 class FakeClassList {
   constructor() {
@@ -89,4 +89,28 @@ test('syncControlState restores sliders, toggles, selected tool, and view availa
   } finally {
     globalThis.document = oldDocument;
   }
+});
+
+function keyEvent(key, focused, extra = {}) {
+  const matches = (selector) => {
+    if (focused === 'text') return selector.includes('textarea');
+    return focused === 'button' && selector.startsWith('button');
+  };
+  const closest = () => (focused === 'dialog' ? {} : null);
+  return { key, code: key === ' ' ? 'Space' : '', target: { matches, closest }, ...extra };
+}
+
+test('letter shortcuts keep working while a button has focus', () => {
+  assert.equal(isShortcutEvent(keyEvent('q', 'button')), true);
+  assert.equal(isShortcutEvent(keyEvent(' ', 'button')), false);
+  assert.equal(isShortcutEvent(keyEvent('Enter', 'button')), false);
+  assert.equal(isShortcutEvent(keyEvent(' ', 'page')), true);
+});
+
+test('shortcuts stay out of text fields, dialogs and browser chords', () => {
+  assert.equal(isShortcutEvent(keyEvent('r', 'text')), false);
+  assert.equal(isShortcutEvent(keyEvent('r', 'dialog'), { open: true }), false);
+  assert.equal(isShortcutEvent(keyEvent('h', 'dialog'), { open: true }), true);
+  assert.equal(isShortcutEvent(keyEvent('h', 'dialog'), { open: false }), false);
+  assert.equal(isShortcutEvent(keyEvent('r', 'page', { ctrlKey: true })), false);
 });
