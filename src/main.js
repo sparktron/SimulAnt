@@ -93,6 +93,8 @@ const state = {
     // Behavioral reversion: older workers go back to nursing when brood starves
     // nearby, so a colony whose young cohort died out can still raise brood.
     nurseReversionUnderfedTicks: 40,
+    // Diggers forage instead while the store is below this × foodStoreTarget.
+    diggerFamineStoreRatio: 0.25,
     foragerScoutChance: 0.001,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the

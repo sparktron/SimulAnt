@@ -468,6 +468,15 @@ export const parameterDefinitions = {
     step: 5,
     advanced: true,
   },
+  diggerFamineStoreRatio: {
+    label: 'Digger Famine Store',
+    description: 'Food store (as a multiple of the colony store target) below which dig-focus workers stop digging and forage. 0 = diggers only forage when personally starving.',
+    group: 'Decision-Making',
+    min: 0,
+    max: 2,
+    step: 0.05,
+    advanced: true,
+  },
   foragerRestStoreRatio: {
     label: 'Forager Rest Store',
     description: 'Food store (as a multiple of the colony store target) above which unladen foragers rest in the nest instead of heading out. 0 = always forage.',
@@ -715,6 +724,7 @@ export function getDefaultConfig() {
     queenLayingStoreRatio: 1,
     foragerRestStoreRatio: 2,
     nurseReversionUnderfedTicks: 40,
+    diggerFamineStoreRatio: 0.25,
     foragerScoutChance: 0.001,
     oophagyDelayTicks: 120,
     oophagyRecycleNutrition: 5,

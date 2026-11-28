@@ -1426,3 +1426,52 @@ test('a reverted nurse returns to its job once nearby brood is fed', () => {
   assert.equal(ant._broodReversion, false);
   assert.notEqual(ant.workFocus, 'nurse');
 });
+
+// Famine foraging: dig-focus workers used to keep digging while the store sat
+// empty, because specialists only foraged when personally starving. Below
+// diggerFamineStoreRatio × store target they now head out to forage.
+function famineDiggerColony(seed, ratio, store) {
+  const world = new World(256, 256);
+  const colony = new Colony(world, new SeededRng(seed), 12);
+  const config = sanitizeTickConfig({ ...getDefaultConfig(), diggerFamineStoreRatio: ratio });
+  colony.syncQueenPositionToNest();
+  const tile = colony.findChamberTile(colony.queen.x, colony.queen.y);
+  const workers = colony.ants.filter((ant) => ant.role === 'worker');
+  const probe = workers[0];
+  let digAge = null;
+  for (let f = 0; f <= 1 && digAge === null; f += 0.01) {
+    probe.age = probe.maxAge * f;
+    if (colony.workerFocusFor(probe) === 'dig') digAge = f;
+  }
+  assert.notEqual(digAge, null, 'some age should map to dig focus');
+  for (const ant of workers) {
+    ant.age = ant.maxAge * digAge;
+    ant.workFocus = 'dig';
+    ant.hunger = ant.hungerMax;
+    ant.x = tile.x;
+    ant.y = tile.y;
+  }
+  colony.foodStored = store;
+  return { colony, config, workers };
+}
+
+function foragingDiggerTicks(seed, ratio, store) {
+  const { colony, config, workers } = famineDiggerColony(seed, ratio, store);
+  let foragingTicks = 0;
+  for (let i = 0; i < 300; i += 1) {
+    colony.update(config);
+    for (const ant of workers) {
+      if (ant.alive && ant.workFocus === 'dig' && ant.state.startsWith('FORAGE')) foragingTicks += 1;
+    }
+  }
+  return foragingTicks;
+}
+
+test('fed diggers go out to forage while the store is empty', () => {
+  assert.ok(foragingDiggerTicks('digger-famine', 0.25, 0) > 0, 'diggers should switch to foraging');
+});
+
+test('diggers keep digging at ratio 0 or with food in the store', () => {
+  assert.equal(foragingDiggerTicks('digger-famine', 0, 0), 0, 'ratio 0 disables famine foraging');
+  assert.equal(foragingDiggerTicks('digger-famine', 0.25, 10000), 0, 'a stocked store keeps diggers digging');
+});

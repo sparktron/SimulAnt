@@ -106,7 +106,21 @@ export function deathCause(ant) {
   return 'other';
 }
 
-export function needsForage(ant, colony) {
+/**
+ * A dig-focus worker drops its digging and forages while the colony store is
+ * below `diggerFamineStoreRatio` × foodStoreTarget (0 = never). Real colonies
+ * shift idle-able labour such as excavation onto foraging when food runs out;
+ * nurses stay with the brood.
+ */
+export function isFamineForagingDigger(ant, colony, config) {
+  if (ant.workFocus !== 'dig') return false;
+  const ratio = config?.diggerFamineStoreRatio ?? 0;
+  if (!(ratio > 0)) return false;
+  return colony.foodStored < Math.max(1, colony.foodStoreTarget * ratio);
+}
+
+export function needsForage(ant, colony, config) {
+  if (isFamineForagingDigger(ant, colony, config)) return true;
   // Role-aware: specialists (nurse/dig) stay on duty unless personally starving.
   const isSpecialist = ant.workFocus === 'nurse' || ant.workFocus === 'dig';
   if (isSpecialist) {

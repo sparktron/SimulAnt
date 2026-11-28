@@ -436,11 +436,11 @@ export class Ant {
       return movementAction(steering.moveByPheromone(this, world, rng, config, 'home', context.entrance));
     }
 
-    if (this.workFocus === 'nurse' && !vitals.needsForage(this, colony)) {
+    if (this.workFocus === 'nurse' && !vitals.needsForage(this, colony, config)) {
       return roles.runNurseBehavior(this, world, colony, rng, config, context);
     }
 
-    if (this.workFocus === 'dig' && !vitals.needsForage(this, colony)) {
+    if (this.workFocus === 'dig' && !vitals.needsForage(this, colony, config)) {
       return roles.runDiggerBehavior(this, world, colony, rng, config, context);
     }
 
