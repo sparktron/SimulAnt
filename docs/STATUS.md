@@ -17,6 +17,11 @@
   10 ants 1 → 0. ab24, which collapses without reversion (5/71), ends 108/132
   (old rule 65/120). With exit scent on, ab7 no longer collapses even without
   reversion; with the instant field the new rule still rescues it (138/103).
+- ab7 with exit scent on ended lower under this rule (137/111 → 74/40). That is
+  chaos, not the rule: ab7 has repeated famines, and changing only the trigger
+  (30–60 ticks) swings it 79/48 … 152/114 under the new rule and 60/21 …
+  128/123 under the old one. Averaged over six triggers the new rule is no
+  worse (black 118 vs 107, red 82 vs 74). Don't judge reversion on one seed.
 
 ## Lagged exit scent is the default — 2026-11-27, v0.74.0
 
