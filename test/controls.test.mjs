@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isShortcutEvent, syncControlState } from '../src/ui/controls.js';
+import { isShortcutEvent, syncControlState, toggleScent, upgradeScentOverlay } from '../src/ui/controls.js';
 
 class FakeClassList {
   constructor() {
@@ -70,7 +70,7 @@ test('syncControlState restores sliders, toggles, selected tool, and view availa
       simSpeed: 2.5,
       brushRadius: 7,
       selectedTool: 'dig',
-      overlays: { showScent: false, showAntJobs: true },
+      overlays: { showToFood: true, showToHome: false, showAntJobs: true },
       config: { antCap: 1400, enablePheromones: false },
     }, 'NEST');
 
@@ -113,4 +113,23 @@ test('shortcuts stay out of text fields, dialogs and browser chords', () => {
   assert.equal(isShortcutEvent(keyEvent('h', 'dialog'), { open: true }), true);
   assert.equal(isShortcutEvent(keyEvent('h', 'dialog'), { open: false }), false);
   assert.equal(isShortcutEvent(keyEvent('r', 'page', { ctrlKey: true })), false);
+});
+
+test('SCENT switches both trail layers so each trail button stays effective', () => {
+  const overlays = { showToFood: true, showToHome: false };
+  toggleScent(overlays);
+  assert.deepEqual(overlays, { showToFood: true, showToHome: true });
+  toggleScent(overlays);
+  assert.deepEqual(overlays, { showToFood: false, showToHome: false });
+});
+
+test('older saves with showScent load as both trail layers', () => {
+  assert.deepEqual(
+    upgradeScentOverlay({ showScent: true, showToFood: false, showToHome: false }),
+    { showToFood: true, showToHome: true },
+  );
+  assert.deepEqual(
+    upgradeScentOverlay({ showScent: false, showToFood: true }),
+    { showToFood: true },
+  );
 });
