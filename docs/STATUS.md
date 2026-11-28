@@ -1,6 +1,19 @@
 # Current Status
 
-**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.74.1`
+**Updated:** 2026-11-27 · **Branch:** `master` · **Release:** `v0.75.0`
+
+## Diggers forage during famines — 2026-11-27, v0.75.0
+
+- Dig-focus workers only foraged when personally starving, so with an empty
+  store a colony kept 17–22 ants digging on average (ab7 red: 29 diggers vs 12
+  foragers over 3,648 famine ticks).
+- New param `diggerFamineStoreRatio` (default 0.25, 0 = off): below that
+  multiple of the store target, dig-focus workers forage instead, and the dig
+  system does not assign them to fronts. Nurses keep their job.
+- 24 seeds × 9,000 ticks, on vs off: +4.0 ants per colony (SE 2.6), totals
+  3,303/3,423 → 3,359/3,557, zero-store samples 130 → 14, weakest colony
+  40 → 78 (ab7 74/40 → 122/96). ab24 black drops 108 → 78; ab7 and ab24 are
+  chaotic seeds.
 
 ## Reverted nurses go back to work once brood is fed — 2026-11-27, v0.74.1
 

@@ -19,6 +19,7 @@
 */
 
 import { TERRAIN } from './world.js';
+import { isFamineForagingDigger } from './ant/vitals.js';
 
 const CARDINAL_DIRS = [
   [1, 0],
@@ -76,7 +77,8 @@ export class DigSystem {
     for (let i = 0; i < this.colony.ants.length; i += 1) {
       const ant = this.colony.ants[i];
       if (ant.alive && ant.role === 'worker' && ant.workFocus === 'dig' && !ant.carrying?.type
-        && ant.health >= ant.healthMax * 0.35 && ant.hunger >= ant.hungerMax * 0.25) {
+        && ant.health >= ant.healthMax * 0.35 && ant.hunger >= ant.hungerMax * 0.25
+        && !isFamineForagingDigger(ant, this.colony, config)) {
         digFocusAvailable += 1;
       }
     }
@@ -95,7 +97,7 @@ export class DigSystem {
 
     for (let i = 0; i < assignedFronts; i += 1) {
       const front = this.fronts[i];
-      const digger = this.#findNearestAvailableWorker(front, activeDiggerIds);
+      const digger = this.#findNearestAvailableWorker(front, activeDiggerIds, config);
       if (!digger) continue;
       front.diggerId = digger.id;
 
@@ -170,7 +172,7 @@ export class DigSystem {
     }
   }
 
-  #findNearestAvailableWorker(front, unavailableIds) {
+  #findNearestAvailableWorker(front, unavailableIds, config) {
     const ants = this.colony.ants;
     let nearestDigger = null;
     // Recruitment guides walking. Work starts only when an ant can reach the front.
@@ -184,6 +186,7 @@ export class DigSystem {
       if (ant.carrying?.type) continue;
       if (ant.health < ant.healthMax * 0.35 || ant.hunger < ant.hungerMax * 0.25) continue;
       if (unavailableIds.has(ant.id)) continue;
+      if (isFamineForagingDigger(ant, this.colony, config)) continue;
 
       const dx = ant.x - front.x;
       const dy = ant.y - front.y;

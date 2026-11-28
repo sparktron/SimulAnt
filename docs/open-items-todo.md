@@ -152,6 +152,10 @@ Status checked against landed `master` at **v0.58.1** on 2026-08-23.
   `nurseReversionUnderfedTicks` and the store has food (seed ab7: 19/2 → 109/83
   ants at tick 9,000).
 
+- **Diggers ignoring famines — fixed in v0.75.0.** Dig-focus workers forage
+  while the store is below `diggerFamineStoreRatio` × target (+4.0 ants per
+  colony over 24 seeds; zero-store samples 130 → 14).
+
 The remaining planned work is the experiment-driven environmental foraging
 program below.
 
