@@ -183,6 +183,10 @@ program below.
   `queenSuccessionBreederFoodCost` (20) and arrives at 90% health; workers
   remain the fallback heir on the original 150-tick / 60-food terms.
   Telemetry: `colony.breederSuccessions`. Old saves keep their breeders.
+  Quick A/B (ab1–ab4, 9,000 ticks, both colonies): 0% breeders 155.1 mean final
+  ants per colony vs 5% breeders 155.0 (8–10 breeders kept per colony). No queen
+  died in any run, so upkeep is affordable but the succession benefit was never
+  exercised. Judge a non-zero default on runs that include queen deaths.
 
 ## Pheromone roadmap (next forward lever)
 
