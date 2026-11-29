@@ -127,3 +127,19 @@ Verdicts against the pre-registered criteria:
   dominates, the worker-heir 70/60% values are the real lever, not breeders.
 - Open: measure the natural queen-death rate on long runs (e.g. 30,000 ticks)
   before reconsidering a non-zero default.
+
+## Follow-up: v0.78.0 breeder heir edge (2026-11-29)
+
+Change: the breeder heir now arrives at 0.9 health / **1.0 hunger**, with
+`eggProgress` primed so she lays on the succession tick. The worker heir is
+unchanged at 0.7 / 0.6. This follows the lever ablation in
+`docs/breeder-heir-ablation-experiment.md`.
+
+Rerun: same harness and seeds, code `7f903d6` (v0.78.0, clean), arm `b5` in
+both conditions. Arm `b0` never takes the breeder path, so its rows are reused
+from the v0.77.0 CSV. Spot check: b0 on ab1 and ab2 in both conditions are
+rerun and must match exactly.
+
+Pre-registered prediction: in `nobrood`, the paired b5 − b0 final ants rises
+above v0.77.0's +13.54 and stays > 2 SE. **Refuted if** the mean is ≤ 13.54 or
+≤ 2 SE. In `brood`, no prediction is made: breeders rarely succeed there.
