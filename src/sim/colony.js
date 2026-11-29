@@ -778,7 +778,7 @@ export class Colony {
       if (heirIdx !== -1) {
         this.consumeFromStore(breederCost);
         this.ants.splice(heirIdx, 1);
-        this.#restoreQueenFromHeir('breeder');
+        this.#restoreQueenFromHeir('breeder', config);
         return;
       }
     }
@@ -797,13 +797,19 @@ export class Colony {
   }
 
   // heirRole: 'brood' (dead queen's own hatchling), 'worker', or 'breeder'.
-  // A breeder was raised for the role and arrives fitter.
-  #restoreQueenFromHeir(heirRole = 'worker') {
+  // A breeder was raised for the role (v0.78.0): she arrives fitter, fully fed
+  // and laying-ready — eggProgress starts at queenEggTicks, so the
+  // #updateQueenReproduction call later this tick lays her first egg at once
+  // (if the store covers queenEggFoodCost). Worker and brood heirs keep
+  // 0.7/0.6 and start their egg cycle from zero. Laying speed scales with
+  // health × fedness, which is what made the fitter heir worth ~10 ants in
+  // docs/breeder-heir-ablation-experiment.md.
+  #restoreQueenFromHeir(heirRole = 'worker', config = null) {
     const breeder = heirRole === 'breeder';
     this.queen.alive = true;
     this.queen.health = this.queen.healthMax * (breeder ? 0.9 : 0.7);
-    this.queen.hunger = this.queen.hungerMax * (breeder ? 0.8 : 0.6);
-    this.queen.eggProgress = 0;
+    this.queen.hunger = this.queen.hungerMax * (breeder ? 1 : 0.6);
+    this.queen.eggProgress = breeder ? (config?.queenEggTicks ?? 0) : 0;
     this._queenDeathCounter = null;
     this.queenSuccessions += 1;
     if (breeder) this.breederSuccessions += 1;
