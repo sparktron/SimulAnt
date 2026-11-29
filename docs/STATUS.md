@@ -356,8 +356,11 @@ fight-to-the-death design.
    ab24 are chaotic, so judge on the 24-seed mean ± SE, not single seeds.
 1. Breeder lifecycle shipped in v0.77.0 (fed, nest-resident, preferred
    succession heir; `docs/open-items-todo.md`, "Future features"). Default
-   breeder allocation stays 0%. Open question: whether a small default share
-   pays for its upkeep in queen recoveries — see the A/B note there.
+   breeder allocation stays 0%. Forced-queen-death A/B
+   (`docs/breeder-succession-experiment.md`): 5% breeders helps clearly only
+   when brood is gone (+13.5 ± 3.3 final ants); with brood kept it is n.s.
+   (+5.1 ± 3.2). Next: ablate which heir difference (delay, food, restored
+   queen health) drives the gain.
 2. Continue the environmental-foraging programme through
    `bench/environmental-foraging-sweep.mjs` and
    `docs/environmental-foraging-tests.md`. Pheromone-behaviour tuning is

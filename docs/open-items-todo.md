@@ -187,6 +187,12 @@ program below.
   ants per colony vs 5% breeders 155.0 (8–10 breeders kept per colony). No queen
   died in any run, so upkeep is affordable but the succession benefit was never
   exercised. Judge a non-zero default on runs that include queen deaths.
+  Forced-death A/B (ab1..ab24, queens killed at t=4,000,
+  `docs/breeder-succession-experiment.md`): with brood cleared, 5% breeders
+  gave +13.5 ± 3.3 final ants (recovery 30 vs 150 ticks). With brood kept,
+  hatchlings usually succeed first and the gain is +5.1 ± 3.2 (n.s.). Default
+  stays 0%. Follow-up: ablate heir delay / food cost / restored queen health to
+  see what drives the brood-less gain.
 
 ## Pheromone roadmap (next forward lever)
 

@@ -68,12 +68,62 @@ difference b5 − b0. Report the mean ± SE (sd/√24) of that difference.
 
 ## Observed
 
-_(filled after the run)_
+All 96 runs completed. Every queen was alive at the kill tick, every colony got
+a new queen, and no second queen death occurred. Values are per-seed means over
+both colonies, ± SE over 24 seeds. "diff" is the paired b5 − b0.
+
+| condition | metric | b0 | b5 | diff (b5 − b0) |
+|---|---|---|---|---|
+| nobrood | final ants @ 9,000 | 140.88 ± 2.57 | 154.42 ± 2.76 | **+13.54 ± 3.33** |
+| nobrood | min ants after kill | 132.63 ± 2.71 | 134.19 ± 2.36 | +1.56 ± 3.21 |
+| nobrood | recovery ticks | 150.00 ± 0 | 30.00 ± 0 | −120.00 ± 0 |
+| brood | final ants @ 9,000 | 150.79 ± 2.68 | 155.90 ± 3.30 | +5.10 ± 3.15 |
+| brood | min ants after kill | 142.35 ± 2.88 | 137.44 ± 2.71 | −4.92 ± 3.45 |
+| brood | recovery ticks | 12.94 ± 1.23 | 15.29 ± 1.38 | +2.35 ± 2.18 |
+| both | ants at kill (t=4,000) | 154.29 ± 3.11 | 146.31 ± 3.10 | −7.98 ± 4.02 |
+
+Heirs (48 colonies per cell): nobrood b0 48 worker; nobrood b5 48 breeder;
+brood b0 48 brood; brood b5 41 brood and 7 breeder.
+
+Verdicts against the pre-registered criteria:
+
+- **H1 (nobrood final ants): supported.** +13.54 ± 3.33 is 4.1 SE above zero.
+- **H2 (nobrood recovery): supported.** It is deterministic: exactly 30 against
+  150 ticks in every colony.
+- **H3 (brood final ants): refuted.** +5.10 ± 3.15 is 1.6 SE, below the 2 SE
+  bar.
+- **Prior expectation that H1 would be refuted: wrong.**
 
 ## Interpretation (inference)
 
-_(filled after the run)_
+- *Inference:* the H1 gain is too large to be explained by the 120-tick shorter
+  interregnum alone. b5 colonies went into the kill about 8 ants behind (−7.98
+  ± 4.02) and finished 13.5 ahead, a swing of about 21 ants over 5,000 ticks.
+  The breeder heir differs from the worker heir in three bundled ways: 120
+  fewer interregnum ticks, 40 less food, and the queen restored at 90/80%
+  instead of 70/60% health/hunger. The restored queen's condition probably
+  governs her laying rate for a long time afterwards, and is likely the main
+  driver. This is unconfirmed: no ablation separated the three.
+- *Inference:* with brood kept, the dead queen's hatchling usually succeeds
+  within about 13 ticks, before the 30-tick breeder delay, so breeders rarely
+  matter (7/48 colonies). Their upkeep is then nearly unreturned, and the
+  remaining +5 ± 3 is not distinguishable from zero.
+- *Inference:* the −8 ± 4 ants at tick 4,000 (≈2 SE) suggests 5% breeders does
+  carry a real early-growth cost. The earlier 4-seed no-death check (155.1
+  against 155.0) was too small to see it.
+- Real queen deaths are rare in default runs (0 in the earlier 4×9,000-tick
+  check). Whether breeders pay off in practice depends on the death rate, which
+  this experiment forced and did not measure.
 
 ## Next
 
-_(filled after the run)_
+- Keep the default breeder allocation at **0%**. In the realistic `brood`
+  condition the benefit is not detectable, there is a ≈2 SE early cost, and
+  natural queen deaths are rare.
+- Breeders are justified as an opt-in insurance caste for brood-less
+  collapses (starvation, raids) — the nobrood case, where they help clearly.
+- Open: ablate the three heir differences (delay, food cost, restored
+  health/hunger) to find which drives the +13.5. If restored queen condition
+  dominates, the worker-heir 70/60% values are the real lever, not breeders.
+- Open: measure the natural queen-death rate on long runs (e.g. 30,000 ticks)
+  before reconsidering a non-zero default.
