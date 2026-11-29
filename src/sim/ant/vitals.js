@@ -36,9 +36,9 @@ export function applyVitals(ant, colony, config, dt, didMove, inNest) {
   ant.age += ant.agingRate ?? 1;
 
   const hungerDrain = didMove ? ant.hungerDrainRates.move : ant.hungerDrainRates.idle;
-  if (ant.role === 'soldier') {
-    // Soldiers pay only the base move/idle hunger cost — no carry surcharge
-    // (they don't haul) and no work-health drain.
+  if (ant.role === 'soldier' || ant.role === 'breeder') {
+    // Soldiers and breeders pay only the base move/idle hunger cost — no carry
+    // surcharge (they don't haul) and no work-health drain.
     ant.hunger = Math.max(0, ant.hunger - hungerDrain * dt);
   } else {
     // Hunger mechanics with work penalties. Carry surcharge is for surface
@@ -148,11 +148,10 @@ export function needsForage(ant, colony, config) {
 
 export function tryEatFromNest(ant, colony, inNest, config) {
   if (!inNest) return false;
-  // Workers and soldiers eat from nest stores. Breeder production is disabled
-  // until that caste has an explicit fed, nest-resident behavior loop.
-  // Excluding soldiers (the earlier policy) guaranteed they starved within
-  // ~30 sec, draining colony births with no return.
-  if (ant.role !== 'worker' && ant.role !== 'soldier') return false;
+  // Every caste eats from nest stores. Excluding soldiers (an earlier policy)
+  // guaranteed they starved within ~30 sec; breeders live in the nest and
+  // depend on the store entirely.
+  if (ant.role !== 'worker' && ant.role !== 'soldier' && ant.role !== 'breeder') return false;
 
   const critical = isCriticalHealth(ant) && !isSenescent(ant);
   if (!critical && ant.stepCounter - ant._lastNestEatTick < (config.nestEatCooldownTicks ?? 30)) {

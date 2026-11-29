@@ -155,6 +155,9 @@ export function sanitizeTickConfig(config = {}) {
     queenSuccessionDelayTicks: clampPositiveInt(config.queenSuccessionDelayTicks, 150, 0),
     queenSuccessionFoodCost: clampNonNegativeNumber(config.queenSuccessionFoodCost, 60),
     queenSuccessionMinHealthFraction: clamp01(config.queenSuccessionMinHealthFraction, 0.5),
+    // Breeders are preferred heirs: shorter wait, cheaper royal jelly.
+    queenSuccessionBreederDelayTicks: clampPositiveInt(config.queenSuccessionBreederDelayTicks, 30, 0),
+    queenSuccessionBreederFoodCost: clampNonNegativeNumber(config.queenSuccessionBreederFoodCost, 20),
     // Food respawn (FoodEconomySystem, v0.50.0 dual-trigger): drop fresh food when
     // EITHER free surface pellets fall below minSurfacePellets OR any colony's
     // larder falls below max(foodMinReserve, ants*foodReservePerAnt). A

@@ -354,10 +354,10 @@ fight-to-the-death design.
    combat ~149 (by design; leave it) and predation ~46. Before chasing
    predation further, rerun `pc.mjs`-style paired A/Bs on ab1..ab24. ab7 and
    ab24 are chaotic, so judge on the 24-seed mean ± SE, not single seeds.
-1. Implement a fed, nest-resident breeder lifecycle with an explicit role in
-   queen succession, before re-enabling breeder allocation and hatching. Breeder
-   hatching is currently disabled and legacy saved breeders migrate to workers
-   (v0.57.5; `docs/open-items-todo.md`, "Future features").
+1. Breeder lifecycle shipped in v0.77.0 (fed, nest-resident, preferred
+   succession heir; `docs/open-items-todo.md`, "Future features"). Default
+   breeder allocation stays 0%. Open question: whether a small default share
+   pays for its upkeep in queen recoveries — see the A/B note there.
 2. Continue the environmental-foraging programme through
    `bench/environmental-foraging-sweep.mjs` and
    `docs/environmental-foraging-tests.md`. Pheromone-behaviour tuning is
@@ -427,7 +427,8 @@ Earlier run on 2026-11-08 with Node v24.16.0:
   ("What FAILED — do NOT retry"), with `docs/open-items-todo.md` items 12 and 13
   recording two-pheromone recruitment (v0.49.1) and the exploration/dispersion
   field (v0.49.3) as measured net-negative across 12 seeds.
-- Breeder caste disabled until it has a viable lifecycle — v0.57.5,
+- Breeder caste re-enabled with a nest-resident lifecycle — v0.77.0 (was
+  disabled in v0.57.5),
   `docs/open-items-todo.md` item 33.
 - Tick order fixed as `MacroEngine → MicroPatchEngine`, and inside Micro
   `colony.update() → digSystem.update() → world.updatePheromones()` —

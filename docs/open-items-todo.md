@@ -173,8 +173,16 @@ program below.
 
 ## Future features
 
-- [ ] Implement a fed, nest-resident breeder lifecycle with an explicit role in
-  queen succession before re-enabling breeder allocation and hatching.
+- [x] Implement a fed, nest-resident breeder lifecycle with an explicit role in
+  queen succession before re-enabling breeder allocation and hatching (v0.77.0).
+  Breeders hatch from the caste triangle (default stays 0%), stay in the nest
+  (`BREEDER_REST`; walk home via the shaft if outside), eat from the store at a
+  low idle drain with no work health drain, live 9,000–12,000 ticks, and never
+  forage, dig, nurse or fight. When the queen dies, a healthy breeder inside the
+  nest succeeds after `queenSuccessionBreederDelayTicks` (30) for
+  `queenSuccessionBreederFoodCost` (20) and arrives at 90% health; workers
+  remain the fallback heir on the original 150-tick / 60-food terms.
+  Telemetry: `colony.breederSuccessions`. Old saves keep their breeders.
 
 ## Pheromone roadmap (next forward lever)
 

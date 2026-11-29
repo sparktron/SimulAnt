@@ -355,18 +355,19 @@ test('save/load preserves the rival colony and combat telemetry', () => {
   assert.equal(restored.combatSystem.battles, 7);
 });
 
-test('load migrates legacy breeder ants and allocation to active worker caste', () => {
-  const sim = new SimulationCore('legacy-breeder-save');
+test('load preserves breeder ants, breeder allocation and breeder successions', () => {
+  const sim = new SimulationCore('breeder-save');
   const serialized = sim.serialize({});
   serialized.colony.ants[0].role = 'breeder';
   serialized.colony.casteAllocation = { workers: 85, soldiers: 10, breeders: 5 };
+  serialized.colony.breederSuccessions = 2;
 
-  const restored = new SimulationCore('legacy-breeder-restore');
+  const restored = new SimulationCore('breeder-restore');
   restored.loadFromSerialized(serialized);
 
-  assert.equal(restored.colony.ants[0].role, 'worker');
-  assert.equal(restored.colony.casteAllocation.breeders, 0);
-  assert.equal(restored.colony.ants.some((ant) => ant.role === 'breeder'), false);
+  assert.equal(restored.colony.ants[0].role, 'breeder');
+  assert.equal(restored.colony.casteAllocation.breeders, 5);
+  assert.equal(restored.colony.breederSuccessions, 2);
 });
 
 test('food accounting invariant holds across many ticks (foodStored == all ledger parts)', () => {
@@ -707,7 +708,10 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.67.0: nurse-fed brood, chamber routes, age-based jobs and colony trails.
   // v0.68.0: nurses only respond to hungry brood inside their sensing radius.
   // v0.69.0: diggers skip fronts another ant is digging (no queueing).
-  assert.equal(replayHash, 3764991731);
+  // v0.77.0: save gains colony.breederSuccessions. Behaviour is unchanged at
+  // the default 0% breeder allocation: without that field the hash is still
+  // 3764991731.
+  assert.equal(replayHash, 104933363);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak
@@ -803,4 +807,52 @@ test('active foraging fields survive a midgame JSON save and replay', () => {
     restored.update(config);
   }
   assert.equal(JSON.stringify(restored.serialize({})), JSON.stringify(sim.serialize({})));
+});
+
+// --- Breeder lifecycle (v0.77.0) ---
+
+test('a breeder caught on the surface walks home into the nest', () => {
+  const sim = new SimulationCore('breeder-return');
+  const config = sanitizeTickConfig(getDefaultConfig());
+  const colony = sim.colony;
+  const entrance = sim.nestEntrances[0];
+  let start = null;
+  for (let dy = 3; dy < 15 && !start; dy += 1) {
+    const x = entrance.x + 3;
+    const y = entrance.y - dy;
+    if (!sim.world.isUndergroundTile(x, y) && sim.world.isPassable(x, y)) start = { x, y };
+  }
+  assert.ok(start, 'found a passable surface tile above the entrance');
+  const breeder = colony.ants.find((ant) => ant.role === 'worker');
+  breeder.role = 'breeder';
+  breeder.state = 'BREEDER_RETURN';
+  breeder.carrying = null;
+  breeder.x = start.x;
+  breeder.y = start.y;
+  breeder.health = breeder.healthMax;
+  breeder.hunger = breeder.hungerMax;
+  colony.rebuildAntGridFromAnts();
+
+  let home = false;
+  for (let t = 0; t < 600 && !home && breeder.alive; t += 1) {
+    sim.update(config);
+    home = sim.world.isUndergroundTile(breeder.x, breeder.y) && breeder.y > entrance.y;
+  }
+  assert.ok(home, 'breeder returned underground');
+});
+
+test('breeder allocation raises a fed, nest-resident breeder caste in a full run', () => {
+  const sim = new SimulationCore('breeder-full-run');
+  const config = sanitizeTickConfig(getDefaultConfig());
+  sim.colony.setCasteAllocation({ workers: 85, soldiers: 10, breeders: 5 });
+
+  for (let t = 0; t < 3000; t += 1) sim.update(config);
+
+  const breeders = sim.colony.ants.filter((ant) => ant.role === 'breeder');
+  assert.ok(breeders.length > 0, 'breeders hatched');
+  for (const breeder of breeders) {
+    assert.equal(sim.world.isUndergroundTile(breeder.x, breeder.y), true, 'breeders live in the nest');
+    assert.ok(breeder.hunger > 0, 'breeders are fed');
+  }
+  assert.equal(sim.colony.queen.alive, true);
 });

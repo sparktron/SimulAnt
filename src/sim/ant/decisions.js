@@ -361,6 +361,28 @@ export function shouldHealInNest(ant, colony) {
   return ant._recoveringInNest;
 }
 
+/**
+ * Breeder (gyne) lifecycle, v0.77.0. Breeders never forage, dig, nurse or
+ * fight: they stay in the nest, eat from the store (vitals.tryEatFromNest),
+ * and wait as preferred heirs for queen succession (Colony#updateQueenSuccession).
+ * Outside the nest they walk home through the entrance shaft; inside they rest
+ * on nest ground away from the mouth, like a healing ant.
+ */
+export function breederResidence(ant, world, colony, rng, context) {
+  if (!context.inNest && context.entrance) {
+    ant.state = 'BREEDER_RETURN';
+    return movementAction(steering.moveThroughEntranceShaft(
+      ant,
+      world,
+      context.entrance,
+      navigation.getNestEntryTargetY(ant, world, context.entrance),
+      rng,
+    ));
+  }
+  ant.state = 'BREEDER_REST';
+  return restOnNestGround(ant, world, colony, rng, 'BREEDER_REST') ?? STAY_ACTION;
+}
+
 export function healInNest(ant, world, colony, rng) {
   return restOnNestGround(ant, world, colony, rng, 'HEAL_IN_NEST');
 }
