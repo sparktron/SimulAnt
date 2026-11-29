@@ -1538,6 +1538,44 @@ test('a fed breeder in the nest succeeds the queen before any worker', () => {
   assert.ok(colony.queen.health >= colony.queen.healthMax * 0.9 - 1e-6, 'breeder heir arrives fitter than a worker heir');
 });
 
+test('a breeder heir arrives fully fed and lays on her first tick; a worker heir does not', () => {
+  const run = (withBreeder) => {
+    const world = new World(96, 96);
+    world.setNest(48, 48);
+    const colony = new Colony(world, new SeededRng('breeder-heir-edge'), 20);
+    const config = createTestConfig();
+    config.queenSuccessionDelayTicks = 40;
+    config.queenSuccessionFoodCost = 20;
+    config.queenSuccessionBreederDelayTicks = 10;
+    config.queenSuccessionBreederFoodCost = 20;
+    colony.foodStored = 500;
+    if (withBreeder) addBreeder(colony, colony.queen.x, colony.queen.y);
+    killQueen(colony);
+    colony.larvae = [];
+    colony.queen.brood = 0;
+    for (let t = 0; t < 60; t += 1) {
+      const eggsBefore = colony.queen.eggsLaid;
+      colony.update(config);
+      if (colony.queen.alive) {
+        return { colony, eggsOnRevival: colony.queen.eggsLaid - eggsBefore };
+      }
+    }
+    throw new Error('queen never revived');
+  };
+
+  const bred = run(true);
+  assert.equal(bred.colony.breederSuccessions, 1);
+  assert.equal(bred.eggsOnRevival, 1, 'breeder heir lays her first egg on the revival tick');
+  assert.ok(bred.colony.queen.hunger >= bred.colony.queen.hungerMax * 0.99, 'breeder heir arrives fully fed');
+
+  const worker = run(false);
+  assert.equal(worker.colony.breederSuccessions, 0);
+  assert.equal(worker.eggsOnRevival, 0, 'worker heir starts her egg cycle from zero');
+  assert.ok(worker.colony.queen.hunger <= worker.colony.queen.hungerMax * 0.6 + 1e-6, 'worker restore stays at 0.6 hunger');
+  assert.ok(Math.abs(worker.colony.queen.health - worker.colony.queen.healthMax * 0.7) < worker.colony.queen.healthMax * 0.02,
+    'worker restore stays at 0.7 health');
+});
+
 test('worker succession remains the fallback when no breeder is available', () => {
   const world = new World(96, 96);
   world.setNest(48, 48);
