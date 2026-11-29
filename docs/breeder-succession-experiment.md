@@ -143,3 +143,48 @@ rerun and must match exactly.
 Pre-registered prediction: in `nobrood`, the paired b5 − b0 final ants rises
 above v0.77.0's +13.54 and stays > 2 SE. **Refuted if** the mean is ≤ 13.54 or
 ≤ 2 SE. In `brood`, no prediction is made: breeders rarely succeed there.
+
+### Observed (v0.78.0)
+
+The b0 spot checks (ab1, ab2 × both conditions) match the v0.77.0 rows
+exactly. Raw: `bench/results/breeder-succession-ab-v0.78.0-2026-11-29.csv` (b0
+rows from v0.77.0, b5 rows rerun).
+
+| condition | metric | b0 | b5 v0.77.0 | b5 v0.78.0 | diff v0.78.0 (b5 − b0) |
+|---|---|---|---|---|---|
+| nobrood | final ants | 140.88 ± 2.57 | 154.42 ± 2.76 | 171.10 ± 2.63 | **+30.23 ± 3.91** (7.7 SE) |
+| nobrood | min ants after kill | 132.63 | 134.19 | 137.83 | +5.21 ± 3.69 |
+| brood | final ants | 150.79 ± 2.68 | 155.90 ± 3.30 | 158.79 ± 3.33 | +8.00 ± 3.16 (2.5 SE) |
+
+Heirs and recovery times are unchanged from v0.77.0: nobrood b5 48/48 breeder
+heirs at 30 ticks; brood b5 41 brood and 7 breeder. No second queen deaths
+occurred.
+
+**Prediction supported:** in `nobrood` the gain rose from +13.54 to +30.23 and
+is far above 2 SE.
+
+### Interpretation (inference)
+
+- *Inference:* the extra gain is larger than the restore ablation (+10)
+  suggested. Laying is capped at fedness 0.65, so 1.0 against 0.8 hunger does
+  not speed the first ticks. Starting full most likely keeps the queen above
+  the 0.65 knee for much longer as her hunger drains, so she spends less of
+  the remaining 5,000 ticks laying slowly. The single primed egg is worth at
+  most one ant. Not measured: the queen's hunger trajectory was not logged.
+- *Inference:* `brood` moved from n.s. to about 2.5 SE although only 7 of 48
+  colonies used a breeder heir. That is consistent with roughly +20 to +30
+  ants in each of those 7 colonies (about +3 averaged over 48), on top of the
+  v0.77.0 +5. It is a small sample of breeder successions.
+- The early-growth cost (−8 ± 4 ants at t=4,000) is unchanged. Breeders still
+  cost population while the queen lives.
+
+### Next (v0.78.0)
+
+- Breeders now have a distinct, large payoff when a queen dies with no brood:
+  about +30 ants against about −8 of upkeep.
+- Default allocation stays 0%. Natural queen deaths are rare, so the upkeep
+  would usually be paid for nothing.
+- Open: log the queen's hunger trajectory after succession to confirm the
+  knee explanation.
+- Open: measure the natural queen-death rate on long runs before considering
+  a non-zero default.

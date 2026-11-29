@@ -194,8 +194,9 @@ program below.
   stays 0%. Lever ablation (`docs/breeder-heir-ablation-experiment.md`):
   restored queen health/hunger (0.9/0.8 vs 0.7/0.6) explains +10.3 ± 2.2 of a
   +10.5 ± 2.2 breeder-equivalent gain; delay +3.3 ± 1.7 (n.s.), food +1.5 ±
-  1.9 (n.s.). Open design decision: raise the worker-heir restore state (helps
-  every colony, erodes breeders' role) or give breeder heirs a distinct edge.
+  1.9 (n.s.). Decision (v0.78.0): worker restore stays 0.7/0.6; breeder heirs
+  arrive fully fed and lay on the succession tick. Rerun: brood-less gain +30.2
+  ± 3.9 final ants (was +13.5), brood-kept +8.0 ± 3.2. Default stays 0%.
 
 ## Pheromone roadmap (next forward lever)
 

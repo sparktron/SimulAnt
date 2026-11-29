@@ -361,8 +361,10 @@ fight-to-the-death design.
    when brood is gone (+13.5 ± 3.3 final ants); with brood kept it is n.s.
    (+5.1 ± 3.2). Lever ablation (`docs/breeder-heir-ablation-experiment.md`):
    nearly all of it is the restored queen's health/hunger (0.9/0.8 vs 0.7/0.6,
-   via the laying formula), not delay or food. Pending design decision on the
-   worker-heir restore state vs a distinct breeder edge.
+   via the laying formula), not delay or food. v0.78.0: breeder heirs arrive
+   fully fed and lay at once (worker heir unchanged), giving +30.2 ± 3.9 final
+   ants after a brood-less queen loss. Default allocation still 0%; next is
+   the natural queen-death rate on long runs.
 2. Continue the environmental-foraging programme through
    `bench/environmental-foraging-sweep.mjs` and
    `docs/environmental-foraging-tests.md`. Pheromone-behaviour tuning is
