@@ -191,8 +191,11 @@ program below.
   `docs/breeder-succession-experiment.md`): with brood cleared, 5% breeders
   gave +13.5 ± 3.3 final ants (recovery 30 vs 150 ticks). With brood kept,
   hatchlings usually succeed first and the gain is +5.1 ± 3.2 (n.s.). Default
-  stays 0%. Follow-up: ablate heir delay / food cost / restored queen health to
-  see what drives the brood-less gain.
+  stays 0%. Lever ablation (`docs/breeder-heir-ablation-experiment.md`):
+  restored queen health/hunger (0.9/0.8 vs 0.7/0.6) explains +10.3 ± 2.2 of a
+  +10.5 ± 2.2 breeder-equivalent gain; delay +3.3 ± 1.7 (n.s.), food +1.5 ±
+  1.9 (n.s.). Open design decision: raise the worker-heir restore state (helps
+  every colony, erodes breeders' role) or give breeder heirs a distinct edge.
 
 ## Pheromone roadmap (next forward lever)
 
