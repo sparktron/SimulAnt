@@ -38,6 +38,7 @@ export class Ant {
     if (role === 'soldier') {
       return '#5c1010';  // Dark maroon for (black-colony) soldiers
     }
+    if (role === 'breeder') return '#8a5a12';  // Amber for breeders (gynes)
     return '#1a1208';  // Dark brown for workers
   }
 
@@ -62,6 +63,7 @@ export class Ant {
     if (state === 'FIGHT') return FIGHT_COLOR;
     if (state === 'SEEK_FIGHT' || state === 'RAID' || state === 'RESPOND_ALARM') return '#ff3030';
     if (role === 'soldier') return '#8b1a1a';  // Dark red for soldiers
+    if (role === 'breeder') return '#e0a83a';  // Gold for nest-resident breeders
 
     switch (state) {
       // Foraging jobs - gold/yellow
@@ -149,13 +151,14 @@ export class Ant {
     // forager throughput. Telemetry showed 84 ants demanding ~168
     // nutrition/sec against ~40/sec delivered; cutting demand to ~120
     // brings the colony into a recoverable range.
+    // Breeders rest in the nest, so they burn less than a working ant.
     this.hungerDrainRates = {
-      idle: role === 'soldier' ? 1.5 : 1.3,
-      move: role === 'soldier' ? 3.0 : 1.4,
+      idle: role === 'soldier' ? 1.5 : (role === 'breeder' ? 0.9 : 1.3),
+      move: role === 'soldier' ? 3.0 : (role === 'breeder' ? 1.0 : 1.4),
       dig: 3.5,
       fight: 5.0,
     };
-    this.state = role === 'soldier' ? 'PATROL' : 'FORAGE_SEARCH';
+    this.state = role === 'soldier' ? 'PATROL' : (role === 'breeder' ? 'BREEDER_REST' : 'FORAGE_SEARCH');
     this.carrying = null;
     this.carryingType = 'none';
     this.baseColor = Ant.getDefaultBaseColor(role);
@@ -180,7 +183,10 @@ export class Ant {
     // first cohort ages out, and spreads same-cohort deaths across a
     // wider 800-1500 tick range thanks to the larger random spread.
     this.age = 0;
-    this.maxAge = role === 'soldier' ? 4500 + rng.int(1500) : 6000 + rng.int(2000);
+    // Breeders are sheltered gynes and outlive workers. One rng.int call per
+    // role keeps the constructor's rng sequence identical across castes.
+    this.maxAge = role === 'soldier' ? 4500 + rng.int(1500)
+      : (role === 'breeder' ? 9000 + rng.int(3000) : 6000 + rng.int(2000));
     // Per-ant aging rate jitter (v0.27.2): each ant ages slightly faster
     // or slower than the wall clock. 0.85–1.15 = ±15% spread on top of
     // the already-randomized maxAge, so effective-lifespan variance
@@ -386,6 +392,10 @@ export class Ant {
 
     if (this.role === 'soldier') {
       return decisions.soldierDuty(this, world, colony, rng, config, context);
+    }
+
+    if (this.role === 'breeder') {
+      return decisions.breederResidence(this, world, colony, rng, context);
     }
 
     if (this.role !== 'worker') return STAY_ACTION;

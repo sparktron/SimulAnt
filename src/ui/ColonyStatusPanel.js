@@ -47,7 +47,7 @@ export class ColonyStatusPanel {
     this.casteTriangle = new TriangleControl({
       container: casteContainer,
       title: 'CASTE ALLOCATION',
-      labels: ['Workers', 'Soldiers', 'Breeders (future)'],
+      labels: ['Workers', 'Soldiers', 'Breeders'],
       initialWeights: initialState.caste,
       onChange: ({ percentages }) => onCasteChange(percentages),
     });

@@ -143,6 +143,8 @@ const state = {
     queenSuccessionDelayTicks: 150,
     queenSuccessionFoodCost: 60,
     queenSuccessionMinHealthFraction: 0.5,
+    queenSuccessionBreederDelayTicks: 30,
+    queenSuccessionBreederFoodCost: 20,
     minSurfacePellets: 200,
     maxSurfacePellets: 500,
     foodReservePerAnt: 12,
@@ -541,12 +543,6 @@ const colonyStatusPanel = new ColonyStatusPanel({
       breeders: percentages.c,
     };
     applyColonyStatusToConfig();
-    if (percentages.c > 0) {
-      colonyStatusPanel.sync({
-        work: state.colonyStatus.workAllocation,
-        caste: state.colonyStatus.casteAllocation,
-      });
-    }
   },
 });
 
@@ -1184,6 +1180,7 @@ function applyColonyStatusToConfig() {
   const workerSoldierTotal = Math.max(1, caste.workers + caste.soldiers);
   state.config.soldierSpawnChance = caste.soldiers / workerSoldierTotal;
   simCore.colony.setCasteAllocation(caste);
+  simCore.rivalColony.setCasteAllocation(caste);
   Object.assign(state.colonyStatus.casteAllocation, simCore.colony.casteAllocation);
 }
 

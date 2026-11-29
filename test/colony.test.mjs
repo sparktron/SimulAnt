@@ -1475,3 +1475,83 @@ test('diggers keep digging at ratio 0 or with food in the store', () => {
   assert.equal(foragingDiggerTicks('digger-famine', 0, 0), 0, 'ratio 0 disables famine foraging');
   assert.equal(foragingDiggerTicks('digger-famine', 0.25, 10000), 0, 'a stocked store keeps diggers digging');
 });
+
+// --- Breeder lifecycle (v0.77.0) ---
+
+function addBreeder(colony, x, y) {
+  const breeder = new Ant(x, y, colony.rng, 'breeder');
+  breeder.colonyId = colony.id;
+  breeder.hunger = breeder.hungerMax;
+  breeder.health = breeder.healthMax;
+  colony.ants.push(breeder);
+  colony.rebuildAntGridFromAnts();
+  return breeder;
+}
+
+test('breeders stay in the nest, eat from the store and never work', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('breeder-resident'), 0);
+  const config = createTestConfig();
+  colony.foodStored = 2000;
+  const breeder = addBreeder(colony, colony.queen.x, colony.queen.y);
+  breeder.hunger = breeder.hungerMax * 0.3; // hungry enough to eat
+  const storeBefore = colony.foodStored;
+
+  for (let t = 0; t < 1500; t += 1) {
+    colony.update(config);
+    assert.equal(breeder.alive, true, `breeder died at tick ${t}`);
+    assert.equal(world.isUndergroundTile(breeder.x, breeder.y), true, `breeder left the nest at tick ${t}`);
+    assert.equal(breeder.carrying?.type ?? null, null, 'breeders never carry');
+    assert.ok(['BREEDER_REST', 'BREEDER_RETURN'].includes(breeder.state), `unexpected state ${breeder.state}`);
+  }
+  // 1500 ticks of idle drain (~45 hunger) would starve her from 30% unfed.
+  assert.ok(colony.foodStored < storeBefore, 'breeder fed from the nest store');
+  assert.ok(breeder.hunger > breeder.hungerMax * 0.3, 'breeder stays fed');
+  assert.ok(breeder.health > breeder.healthMax * 0.9, 'breeder pays no work health drain');
+});
+
+test('a fed breeder in the nest succeeds the queen before any worker', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('breeder-succession'), 20);
+  const config = createTestConfig();
+  config.queenSuccessionDelayTicks = 150;
+  config.queenSuccessionFoodCost = 60;
+  config.queenSuccessionBreederDelayTicks = 30;
+  config.queenSuccessionBreederFoodCost = 20;
+  colony.foodStored = 500;
+  const breeder = addBreeder(colony, colony.queen.x, colony.queen.y);
+  killQueen(colony);
+
+  let revivedAt = -1;
+  for (let t = 0; t < 120 && revivedAt < 0; t += 1) {
+    colony.update(config);
+    if (colony.queen.alive) revivedAt = t;
+  }
+
+  assert.ok(revivedAt >= 0 && revivedAt < 150, `breeder heir revived the queen early (tick ${revivedAt})`);
+  assert.equal(colony.queenSuccessions, 1);
+  assert.equal(colony.breederSuccessions, 1);
+  assert.equal(colony.ants.includes(breeder), false, 'the breeder became the queen');
+  assert.equal(colony.ants.some((ant) => ant.role === 'breeder'), false);
+  assert.ok(colony.queen.health >= colony.queen.healthMax * 0.9 - 1e-6, 'breeder heir arrives fitter than a worker heir');
+});
+
+test('worker succession remains the fallback when no breeder is available', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('breeder-fallback'), 20);
+  const config = createTestConfig();
+  config.queenSuccessionDelayTicks = 60;
+  config.queenSuccessionFoodCost = 0;
+  config.queenSuccessionBreederDelayTicks = 5;
+  colony.foodStored = 500;
+  killQueen(colony);
+
+  for (let t = 0; t < 59; t += 1) colony.update(config);
+  assert.equal(colony.queen.alive, false, 'no breeder → wait for the worker delay');
+  colony.update(config);
+  assert.equal(colony.queen.alive, true);
+  assert.equal(colony.breederSuccessions, 0);
+});

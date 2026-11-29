@@ -49,6 +49,7 @@ export class Colony {
     this.homeY = Number.isFinite(options.homeY) ? Math.round(options.homeY) : world.nestY;
     this.workerColor = options.workerColor || null;
     this.soldierColor = options.soldierColor || null;
+    this.breederColor = options.breederColor || null;
     this.ants = [];
     this.corpses = [];
     this.foodStored = 0;
@@ -72,8 +73,9 @@ export class Colony {
     // 25% allocation starved the colony once bootstrap food ran out
     // (docs/starvation-collapse-rca-2026-06-02.md). 10% keeps a defensive caste
     // for variety/future combat without sinking the food economy.
-    // Breeder production is disabled until the caste has a fed, nest-resident
-    // lifecycle. Keep the field for save/UI compatibility, pinned at zero.
+    // Breeders (unmated gynes) are a fed, nest-resident caste whose role is
+    // queen succession (v0.77.0). Default allocation stays 0 so the tuned
+    // food economy is unchanged; the caste triangle raises it.
     this.casteAllocation = { workers: 90, soldiers: 10, breeders: 0 };
     // Cause-of-death breakdown so we can tell whether the colony is dying
     // from starvation (balance issue), old age (lifespan vs. birth rate),
@@ -91,6 +93,8 @@ export class Colony {
     // succession delay; it is reset on a successful promotion.
     this.queenDeaths = 0;
     this.queenSuccessions = 0;
+    // Subset of queenSuccessions in which a breeder took the throne.
+    this.breederSuccessions = 0;
     this._queenDeathCounter = null;
 
     this.queen = {
@@ -219,6 +223,7 @@ export class Colony {
   }
 
   getAntBaseColor(role) {
+    if (role === 'breeder') return this.breederColor || Ant.getDefaultBaseColor(role);
     if (role === 'soldier' && this.soldierColor) return this.soldierColor;
     if (role !== 'soldier' && this.workerColor) return this.workerColor;
     return Ant.getDefaultBaseColor(role);
@@ -314,14 +319,14 @@ export class Colony {
   }
 
   setCasteAllocation(allocation = {}) {
-    const workers = Number.isFinite(allocation.workers) ? allocation.workers : this.casteAllocation.workers;
-    const soldiers = Number.isFinite(allocation.soldiers) ? allocation.soldiers : this.casteAllocation.soldiers;
-    const activeTotal = Math.max(0, workers) + Math.max(0, soldiers);
-    this.casteAllocation = {
-      workers: activeTotal > 0 ? (Math.max(0, workers) / activeTotal) * 100 : 100,
-      soldiers: activeTotal > 0 ? (Math.max(0, soldiers) / activeTotal) * 100 : 0,
-      breeders: 0,
-    };
+    const pick = (key) => Math.max(0, Number.isFinite(allocation[key]) ? allocation[key] : this.casteAllocation[key]);
+    const workers = pick('workers');
+    const soldiers = pick('soldiers');
+    const breeders = pick('breeders');
+    const total = workers + soldiers + breeders;
+    this.casteAllocation = total > 0
+      ? { workers: (workers / total) * 100, soldiers: (soldiers / total) * 100, breeders: (breeders / total) * 100 }
+      : { workers: 100, soldiers: 0, breeders: 0 };
   }
 
   workerFocusFor(ant) {
@@ -385,6 +390,7 @@ export class Colony {
     const roleCounts = {
       worker: 0,
       soldier: 0,
+      breeder: 0,
     };
 
     for (let i = 0; i < this.ants.length; i += 1) {
@@ -394,13 +400,18 @@ export class Colony {
         roleCounts.soldier += 1;
       } else if (ant.role === 'worker') {
         roleCounts.worker += 1;
+      } else if (ant.role === 'breeder') {
+        roleCounts.breeder += 1;
       }
     }
 
+    // Breeder is listed last so, at 0% allocation, ties never select it and
+    // default hatch outcomes match the two-caste era exactly.
     return this.#chooseWeightedDeficit(
       {
         worker: this.casteAllocation.workers,
         soldier: this.casteAllocation.soldiers,
+        breeder: this.casteAllocation.breeders,
       },
       roleCounts,
     );
@@ -711,7 +722,7 @@ export class Colony {
       // A hatchling from the dead queen's own brood succeeds her immediately.
       // Unlike promotion of an existing worker, this does not require nest
       // capacity, a delay, or a royal-jelly payment.
-      this.#restoreQueenFromHeir();
+      this.#restoreQueenFromHeir('brood');
     } else {
       const role = this.selectHatchRole(config);
       const ant = this.#spawnNearNest(role);
@@ -741,45 +752,61 @@ export class Colony {
 
   /*
       Queen succession: a colony used to die permanently the moment the queen
-      died (S7 in the health-system review). Now, after queenSuccessionDelayTicks,
-      a healthy worker can be promoted into the royal role, consuming a
-      queenSuccessionFoodCost "royal jelly" investment.
-      The promoted ant is removed from the population and the queen is reborn in
-      the chamber with partially restored vitals. If no eligible heir or not
-      enough food, succession waits and retries each tick. Deterministic: the
-      heir is the first eligible worker in array order.
+      died (S7 in the health-system review). After a delay, a healthy heir is
+      promoted into the royal role for a "royal jelly" food cost; the heir is
+      removed from the population and the queen is reborn in the chamber.
+
+      Breeders are the preferred heirs (v0.77.0): a fed, healthy breeder that is
+      inside the nest succeeds after the shorter queenSuccessionBreederDelayTicks
+      for the cheaper queenSuccessionBreederFoodCost — the colony already paid
+      for her through her upkeep — and the reborn queen keeps more vitality.
+      A worker is the fallback heir on the original delay and cost. If no heir
+      qualifies or food is short, succession waits and retries each tick.
+      Deterministic: each heir is the first eligible ant in array order.
   */
   #updateQueenSuccession(config) {
     if (this.queen.alive) return;
-    const delay = config.queenSuccessionDelayTicks ?? 150;
     if (this._queenDeathCounter == null) this._queenDeathCounter = this._updateCounter;
-    if (this._updateCounter - this._queenDeathCounter < delay) return;
+    const elapsed = this._updateCounter - this._queenDeathCounter;
+    const minHealth = this.queen.healthMax * (config.queenSuccessionMinHealthFraction ?? 0.5);
 
+    const breederDelay = config.queenSuccessionBreederDelayTicks ?? 30;
+    const breederCost = config.queenSuccessionBreederFoodCost ?? 20;
+    if (elapsed >= breederDelay && this.foodStored >= breederCost) {
+      const heirIdx = this.ants.findIndex((ant) => ant.alive && ant.role === 'breeder'
+        && ant.health >= minHealth && this.world.isUndergroundTile(ant.x, ant.y));
+      if (heirIdx !== -1) {
+        this.consumeFromStore(breederCost);
+        this.ants.splice(heirIdx, 1);
+        this.#restoreQueenFromHeir('breeder');
+        return;
+      }
+    }
+
+    if (elapsed < (config.queenSuccessionDelayTicks ?? 150)) return;
     const cost = config.queenSuccessionFoodCost ?? 60;
     if (this.foodStored < cost) return; // can't afford the royal-jelly investment yet
 
-    const minHealth = this.queen.healthMax * (config.queenSuccessionMinHealthFraction ?? 0.5);
-    let heirIdx = -1;
-    for (let i = 0; i < this.ants.length; i += 1) {
-      const ant = this.ants[i];
-      if (!ant.alive || ant.health < minHealth) continue;
-      if (ant.role === 'worker') { heirIdx = i; break; }
-    }
+    const heirIdx = this.ants.findIndex((ant) => ant.alive && ant.role === 'worker' && ant.health >= minHealth);
     if (heirIdx === -1) return; // no eligible heir; keep waiting
 
     // Consume the heir and the royal-jelly cost, then revive the queen.
     this.consumeFromStore(cost);
     this.ants.splice(heirIdx, 1);
-    this.#restoreQueenFromHeir();
+    this.#restoreQueenFromHeir('worker');
   }
 
-  #restoreQueenFromHeir() {
+  // heirRole: 'brood' (dead queen's own hatchling), 'worker', or 'breeder'.
+  // A breeder was raised for the role and arrives fitter.
+  #restoreQueenFromHeir(heirRole = 'worker') {
+    const breeder = heirRole === 'breeder';
     this.queen.alive = true;
-    this.queen.health = this.queen.healthMax * 0.7;
-    this.queen.hunger = this.queen.hungerMax * 0.6;
+    this.queen.health = this.queen.healthMax * (breeder ? 0.9 : 0.7);
+    this.queen.hunger = this.queen.hungerMax * (breeder ? 0.8 : 0.6);
     this.queen.eggProgress = 0;
     this._queenDeathCounter = null;
     this.queenSuccessions += 1;
+    if (breeder) this.breederSuccessions += 1;
   }
 
   #updateQueenFoodRequest(config) {
@@ -1459,6 +1486,7 @@ export class Colony {
       deathsByCause: { ...this.deathsByCause },
       queenDeaths: this.queenDeaths,
       queenSuccessions: this.queenSuccessions,
+      breederSuccessions: this.breederSuccessions,
       updateCounter: this._updateCounter,
       ...(this._queenTargetTile ? {
         queenTargetTile: { x: this._queenTargetTile.x, y: this._queenTargetTile.y },
@@ -1553,6 +1581,7 @@ export class Colony {
     }
     colony.queenDeaths = data.queenDeaths || 0;
     colony.queenSuccessions = data.queenSuccessions || 0;
+    colony.breederSuccessions = data.breederSuccessions || 0;
     colony.queen = { ...colony.queen, ...(data.queen || {}) };
     const successionElapsedTicks = Number.isFinite(data.queenSuccessionElapsedTicks)
       ? Math.max(0, Math.floor(data.queenSuccessionElapsedTicks))
@@ -1608,11 +1637,7 @@ export class Colony {
     colony.setWorkAllocation(data.workAllocation || colony.workAllocation);
     colony.setCasteAllocation(data.casteAllocation || colony.casteAllocation);
     colony.ants = (Array.isArray(data.ants) ? data.ants : []).map((a) => {
-      // Breeders were previously hatchable despite having no feeding or role
-      // behavior. Migrate them to workers so old saves do not retain a caste
-      // that can only wander, drain vitals, and starve.
-      const restoredRole = a.role === 'breeder' ? 'worker' : (a.role || 'worker');
-      const ant = new Ant(a.x, a.y, rng, restoredRole);
+      const ant = new Ant(a.x, a.y, rng, a.role || 'worker');
       ant.id = a.id || ant.id;
       ant.colonyId = a.colonyId || colony.id;
       // The constructor derived this from its own throwaway random id; the

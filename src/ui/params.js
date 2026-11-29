@@ -753,6 +753,8 @@ export function getDefaultConfig() {
     queenSuccessionDelayTicks: 150,
     queenSuccessionFoodCost: 60,
     queenSuccessionMinHealthFraction: 0.5,
+    queenSuccessionBreederDelayTicks: 30,
+    queenSuccessionBreederFoodCost: 20,
     minSurfacePellets: 200,
     maxSurfacePellets: 500,
     foodReservePerAnt: 12,

@@ -923,7 +923,7 @@ test('100% soldier caste allocation hatches soldier ants with non-worker color',
   assert.equal(hatched.every((ant) => ant.baseColor !== '#d93828'), true);
 });
 
-test('brood hatching redirects disabled breeder allocation to active castes', () => {
+test('brood hatching follows breeder allocation alongside workers and soldiers', () => {
   const sim = new SimulationCore('caste-allocation-hatch-seed');
   const config = createConfig();
   config.broodFoodDrainRate = 0;
@@ -942,10 +942,11 @@ test('brood hatching redirects disabled breeder allocation to active castes', ()
 
   assert.ok(sim.colony.ants.length >= 60);
   const total = sim.colony.ants.length;
-  assert.equal(breeders, 0, 'breeders must not hatch before their lifecycle is implemented');
-  assert.equal(sim.colony.casteAllocation.breeders, 0);
-  assert.ok(Math.abs((workers / total) - (60 / 85)) <= 0.1);
-  assert.ok(Math.abs((soldiers / total) - (25 / 85)) <= 0.1);
+  assert.ok(breeders > 0, 'breeder allocation must hatch breeders');
+  assert.equal(sim.colony.casteAllocation.breeders, 15);
+  assert.ok(Math.abs((workers / total) - 0.60) <= 0.1);
+  assert.ok(Math.abs((soldiers / total) - 0.25) <= 0.1);
+  assert.ok(Math.abs((breeders / total) - 0.15) <= 0.1);
 });
 
 test('a worker progresses from nursing to digging to foraging as it ages', () => {
