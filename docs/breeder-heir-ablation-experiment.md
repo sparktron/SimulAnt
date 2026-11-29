@@ -65,12 +65,73 @@ delay and food are each small.
 
 ## Observed
 
-_(filled after the run)_
+All 120 runs completed. Every queen was alive at the kill, recovered, and
+survived to t=9,000; there were no second deaths. Consistency check: per-colony
+final ants in the `base` arm are identical to the earlier experiment's
+`nobrood` / `b0` rows. Values are per-seed means over both colonies, ± SE over
+24 seeds; "diff" is the paired arm − base.
+
+| arm | final ants | diff final ants | z | births after kill (diff) | min ants after kill (diff) | food at restore (diff) |
+|---|---|---|---|---|---|---|
+| base | 140.88 ± 2.57 | — | — | 154.13 | 132.63 | 2036.95 ± 138.84 |
+| delay | 144.21 ± 2.95 | +3.33 ± 1.68 | 1.98 | +4.17 ± 0.31 | +1.96 ± 0.85 | −251.77 ± 54.12 |
+| food | 142.35 ± 2.71 | +1.48 ± 1.93 | 0.76 | +0.08 ± 0.10 | +0.79 ± 1.26 | +40.00 ± 0 |
+| restore | 151.15 ± 3.18 | **+10.27 ± 2.16** | 4.74 | +19.38 ± 0.54 | +5.50 ± 1.12 | 0 |
+| all | 151.38 ± 3.37 | **+10.50 ± 2.22** | 4.73 | +22.65 ± 1.06 | +7.50 ± 1.44 | −211.77 ± 54.12 |
+
+Recovery took 150 ticks in base, food and restore, and 30 in delay and all,
+with no variance. Queen state right after restore was 0.70 / 0.60 in base,
+delay and food, and 0.90 / 0.80 in restore and all, as designed.
+
+From the code ([src/sim/colony.js:565](../src/sim/colony.js)), egg progress
+per tick is `healthFraction × min(1, fedFraction / 0.65)` (times the crowding
+brake). That gives 0.646 for a queen restored at 0.7 / 0.6 and 0.90 at
+0.9 / 0.8.
+
+Verdicts against the pre-registered criteria:
+
+- **H-restore: supported.** +10.27 ± 2.16 (4.7 SE) is 98% of the `all` gain.
+- **H-delay: supported, barely.** +3.33 ± 1.68 has z = 1.98, just under the
+  2 SE bar. Its effect on births (+4.17 ± 0.31) is clearly real but small.
+- **H-food: supported.** +1.48 ± 1.93. At about 2,000 food in store, 40 food is
+  negligible.
+- **H-all: refuted.** It is significant (+10.50 ± 2.22), but the mean is
+  below the pre-registered 13.5. A breeder-free, breeder-equivalent worker heir
+  did not beat the b5 arm's +13.54 ± 3.33.
 
 ## Interpretation (inference)
 
-_(filled after the run)_
+- *Inference:* the breeder advantage is almost entirely how healthy and fed the
+  new queen is. The laying formula makes the 0.7/0.6 queen lay about 28%
+  slower than a 0.9/0.8 queen until she heals and eats. Over the remaining
+  5,000 ticks that adds up to about 19 more births. How long the gap lasts
+  was not measured.
+- *Inference:* in final ants, `delay` and `restore` are not additive (+3.3 and
+  +10.3 against +10.5 for `all`), even though births nearly are (+4.2 and +19.4
+  against +22.7). The extra births in `all` may be lost to mortality or
+  crowding. Unconfirmed.
+- *Inference:* the gap between b5's +13.54 ± 3.33 and `all`'s +10.50 ± 2.22
+  is about 0.8 combined SE, so it is not a detectable difference. It does not
+  show that breeders add anything beyond the heir levers. The two experiments
+  also differ in caste mix (b5 reallocates workers), so they are not a clean
+  pair.
+- *Inference:* food cost does not matter here because stores are about 2,000
+  at t=4,000. It could matter in a starving colony, which this experiment did
+  not test.
 
 ## Next
 
-_(filled after the run)_
+- Ruled out as drivers in this regime: succession food cost (any effect is
+  smaller than about 4 ants), and delay as the main driver (about +3).
+- The lever is the worker-heir restore state (0.7 / 0.6), hardcoded in
+  `#restoreQueenFromHeir`. This is a design decision, not a tuning fix:
+  - Raising it to 0.9 / 0.8 gives every colony about +10 ants after a
+    brood-less queen loss, and erases most of the breeder caste's reason to
+    exist.
+  - Keeping it preserves breeders as the "fit heir" option.
+  - The decision is the user's.
+- If breeders are to matter: make the breeder heir's edge something a worker
+  can't match by config, such as arriving fully fed or with immediate laying,
+  and re-test.
+- Open: whether food cost matters in starving colonies (a forced death with
+  stores set below 100).

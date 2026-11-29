@@ -359,8 +359,10 @@ fight-to-the-death design.
    breeder allocation stays 0%. Forced-queen-death A/B
    (`docs/breeder-succession-experiment.md`): 5% breeders helps clearly only
    when brood is gone (+13.5 ± 3.3 final ants); with brood kept it is n.s.
-   (+5.1 ± 3.2). Next: ablate which heir difference (delay, food, restored
-   queen health) drives the gain.
+   (+5.1 ± 3.2). Lever ablation (`docs/breeder-heir-ablation-experiment.md`):
+   nearly all of it is the restored queen's health/hunger (0.9/0.8 vs 0.7/0.6,
+   via the laying formula), not delay or food. Pending design decision on the
+   worker-heir restore state vs a distinct breeder edge.
 2. Continue the environmental-foraging programme through
    `bench/environmental-foraging-sweep.mjs` and
    `docs/environmental-foraging-tests.md`. Pheromone-behaviour tuning is
