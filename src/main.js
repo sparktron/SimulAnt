@@ -135,6 +135,7 @@ const state = {
     queenHungerDrain: 0.25,
     queenEatNutrition: 5,
     queenHealthDrainRate: 7,
+    queenLifespanTicks: 105000,
     queenHealthRecoveryPerNutrition: 0.25,
     queenFoodRequestHealthThreshold: 0.5,
     queenFoodRequestClearThreshold: 0.8,

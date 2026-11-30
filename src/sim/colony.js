@@ -31,6 +31,8 @@ const DEBUG_NEST_FOOD_LOGS = false;
 // oscillating around its capacity still feels sustained crowding.
 const CROWDING_RISE_PER_TICK = 0.002;
 const CROWDING_FALL_PER_TICK = 0.001;
+// Queens start senescing at the same fraction of life as workers (vitals.js).
+const QUEEN_SENESCENCE_START_FRACTION = 0.8;
 
 function stepCrowding(value, overCapacity) {
   return overCapacity
@@ -92,6 +94,7 @@ export class Colony {
     // value at which the queen died (null while she is alive), used to time the
     // succession delay; it is reset on a successful promotion.
     this.queenDeaths = 0;
+    this.queenDeathsByCause = { starvation: 0, oldAge: 0, other: 0 };
     this.queenSuccessions = 0;
     // Subset of queenSuccessions in which a breeder took the throne.
     this.breederSuccessions = 0;
@@ -112,6 +115,8 @@ export class Colony {
       broodGestationProgress: 0,
       foodCourierAntId: null,
       foodCourierAntId2: null,
+      // Ticks lived by the current queen (v0.79.0); reset when an heir takes over.
+      age: 0,
     };
 
     this.larvae = [];  // array of { stage: 1-4, progress: 0-1 }
@@ -735,19 +740,50 @@ export class Colony {
     return true;
   }
 
+  /*
+      Queen survival follows the worker rules; she dies when health hits 0
+      for any reason (src/sim/ant/vitals.js):
+      - Starvation: hunger drains every tick; at hunger 0 health drains at
+        queenHealthDrainRate. She has big fat reserves, so a full queen lasts
+        ~12,000 unfed ticks before starving starts, then ~430 more.
+      - Old age (v0.79.0): she ages one tick per tick. In the last 20% of
+        queenLifespanTicks she is senescent: health drains on a ramp that
+        empties a full-health queen exactly at queenLifespanTicks, and feeding
+        no longer heals her. Real queens outlive their workers 10-30x
+        (Lasius niger: workers 1-2 years, queens 15-29); the default
+        105,000 ticks is 15x the mean worker lifespan (~7,000).
+      No RNG, so the tick's rng sequence is unchanged.
+  */
   #updateQueenSurvival(config) {
     if (!this.queen.alive) return;
     const dt = config.tickSeconds || 1 / 30;
     this.queen.hunger = Math.max(0, this.queen.hunger - config.queenHungerDrain * dt);
+    this.queen.age = (this.queen.age || 0) + 1;
 
     if (this.queen.hunger <= 0) {
       this.queen.health = Math.max(0, this.queen.health - config.queenHealthDrainRate * dt);
-      if (this.queen.health <= 0) {
-        this.queen.alive = false;
-        this.queenDeaths += 1;
-        this._queenDeathCounter = this._updateCounter;
-      }
     }
+    const lifespan = config.queenLifespanTicks ?? 105000;
+    if (lifespan > 0 && this.isQueenSenescent(config)) {
+      const window = lifespan * (1 - QUEEN_SENESCENCE_START_FRACTION);
+      const ageFactor = (this.queen.age - lifespan * QUEEN_SENESCENCE_START_FRACTION) / window;
+      // Integral of 2·ageFactor/window over the window = 1 → healthMax lost by lifespan.
+      this.queen.health = Math.max(0, this.queen.health - this.queen.healthMax * 2 * ageFactor / window);
+    }
+    if (this.queen.health <= 0) {
+      // Same cause buckets as vitals.js deathCause(); 'other' is laying exhaustion.
+      const cause = this.queen.hunger <= 0 ? 'starvation'
+        : (this.isQueenSenescent(config) ? 'oldAge' : 'other');
+      this.queen.alive = false;
+      this.queenDeaths += 1;
+      this.queenDeathsByCause[cause] += 1;
+      this._queenDeathCounter = this._updateCounter;
+    }
+  }
+
+  isQueenSenescent(config) {
+    const lifespan = config?.queenLifespanTicks ?? 105000;
+    return lifespan > 0 && (this.queen.age || 0) > lifespan * QUEEN_SENESCENCE_START_FRACTION;
   }
 
   /*
@@ -810,6 +846,7 @@ export class Colony {
     this.queen.health = this.queen.healthMax * (breeder ? 0.9 : 0.7);
     this.queen.hunger = this.queen.hungerMax * (breeder ? 1 : 0.6);
     this.queen.eggProgress = breeder ? (config?.queenEggTicks ?? 0) : 0;
+    this.queen.age = 0;
     this._queenDeathCounter = null;
     this.queenSuccessions += 1;
     if (breeder) this.breederSuccessions += 1;
@@ -939,7 +976,9 @@ export class Colony {
     const safeNutrition = Math.max(0, nutrition || 0);
     if (safeNutrition <= 0 || !this.queen.alive) return 0;
     this.queen.hunger = Math.min(this.queen.hungerMax, this.queen.hunger + safeNutrition);
-    const healthGain = safeNutrition * (config.queenHealthRecoveryPerNutrition ?? 0);
+    // Senescence is irreversible, as for workers: food no longer heals an old queen.
+    const healthGain = this.isQueenSenescent(config) ? 0
+      : safeNutrition * (config.queenHealthRecoveryPerNutrition ?? 0);
     this.queen.health = Math.min(this.queen.healthMax, this.queen.health + healthGain);
     return safeNutrition;
   }
@@ -1491,6 +1530,7 @@ export class Colony {
       deaths: this.deaths,
       deathsByCause: { ...this.deathsByCause },
       queenDeaths: this.queenDeaths,
+      queenDeathsByCause: { ...this.queenDeathsByCause },
       queenSuccessions: this.queenSuccessions,
       breederSuccessions: this.breederSuccessions,
       updateCounter: this._updateCounter,
@@ -1588,7 +1628,13 @@ export class Colony {
     colony.queenDeaths = data.queenDeaths || 0;
     colony.queenSuccessions = data.queenSuccessions || 0;
     colony.breederSuccessions = data.breederSuccessions || 0;
+    colony.queenDeathsByCause = {
+      starvation: data.queenDeathsByCause?.starvation || 0,
+      oldAge: data.queenDeathsByCause?.oldAge || 0,
+      other: data.queenDeathsByCause?.other || 0,
+    };
     colony.queen = { ...colony.queen, ...(data.queen || {}) };
+    if (!Number.isFinite(colony.queen.age) || colony.queen.age < 0) colony.queen.age = 0;
     const successionElapsedTicks = Number.isFinite(data.queenSuccessionElapsedTicks)
       ? Math.max(0, Math.floor(data.queenSuccessionElapsedTicks))
       : null;
