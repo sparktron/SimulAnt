@@ -711,7 +711,10 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.77.0: save gains colony.breederSuccessions. Behaviour is unchanged at
   // the default 0% breeder allocation: without that field the hash is still
   // 3764991731.
-  assert.equal(replayHash, 104933363);
+  // v0.79.0: save gains queen.age and colony.queenDeathsByCause (queen aging).
+  // Behaviour is unchanged over this window: with those fields stripped the
+  // hash is still 104933363.
+  assert.equal(replayHash, 1983327091);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

@@ -1593,3 +1593,86 @@ test('worker succession remains the fallback when no breeder is available', () =
   assert.equal(colony.queen.alive, true);
   assert.equal(colony.breederSuccessions, 0);
 });
+
+// ── Queen mortality (v0.79.0): starvation and old age ────────────────────────
+
+function isolatedQueenColony(seed) {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng(seed), 0);
+  colony.ants = [];
+  colony.rebuildAntGridFromAnts();
+  colony.larvae = [];
+  return colony;
+}
+
+test('an unfed queen starves to death at default config (~12,000 ticks of reserves)', () => {
+  const colony = isolatedQueenColony('queen-starves');
+  const config = sanitizeTickConfig(getDefaultConfig());
+  colony.foodStored = 0; // no store, no workers → no couriers, no succession heir
+  let diedAt = null;
+  for (let t = 1; t <= 14000 && diedAt == null; t += 1) {
+    colony.update(config);
+    if (!colony.queen.alive) diedAt = t;
+  }
+  assert.ok(diedAt != null, 'queen must be able to die of hunger');
+  // 100 hunger / (0.25/30 per tick) = 12,000 ticks, then 100 health / (7/30) ≈ 429.
+  assert.ok(diedAt > 11000 && diedAt < 12600, `starved at tick ${diedAt}`);
+  assert.equal(colony.queenDeaths, 1);
+  assert.deepEqual(colony.queenDeathsByCause, { starvation: 1, oldAge: 0, other: 0 });
+});
+
+test('a well-fed queen dies of old age by queenLifespanTicks, and food cannot heal senescence', () => {
+  const colony = isolatedQueenColony('queen-old-age');
+  const config = sanitizeTickConfig({ ...getDefaultConfig(), queenLifespanTicks: 10000 });
+  colony.foodStored = 1e6;
+  colony.queen.age = 7900;
+  assert.equal(colony.isQueenSenescent(config), false, 'not senescent before 80% of lifespan');
+  let diedAge = null;
+  for (let t = 0; t < 3000 && diedAge == null; t += 1) {
+    colony.queen.hunger = colony.queen.hungerMax; // kept fully fed throughout
+    colony.update(config);
+    if (!colony.queen.alive) diedAge = colony.queen.age;
+    if (colony.queen.alive && colony.queen.age === 9000) {
+      assert.equal(colony.isQueenSenescent(config), true);
+      const before = colony.queen.health;
+      colony.feedQueen(50, config);
+      assert.equal(colony.queen.health, before, 'feeding does not heal a senescent queen');
+    }
+  }
+  assert.ok(diedAge != null, 'queen must be able to die of old age');
+  assert.ok(diedAge > 9000 && diedAge <= 10000, `died of old age at ${diedAge}`);
+  assert.deepEqual(colony.queenDeathsByCause, { starvation: 0, oldAge: 1, other: 0 });
+});
+
+test('a fed queen does not age out early: default lifespan is 15x a worker', () => {
+  const config = sanitizeTickConfig(getDefaultConfig());
+  assert.equal(config.queenLifespanTicks, 105000);
+  const colony = isolatedQueenColony('queen-young');
+  colony.queen.age = Math.floor(config.queenLifespanTicks * 0.8) - 1;
+  assert.equal(colony.isQueenSenescent(config), false);
+  colony.queen.age += 2;
+  assert.equal(colony.isQueenSenescent(config), true);
+  assert.equal(colony.isQueenSenescent({ ...config, queenLifespanTicks: 0 }), false, '0 = ageless');
+});
+
+test('an heir starts young, and queen age and death causes survive save/load', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('queen-age-heir'), 20);
+  const config = createTestConfig();
+  config.queenSuccessionDelayTicks = 5;
+  config.queenSuccessionFoodCost = 0;
+  colony.foodStored = 500;
+  colony.queen.age = 50000;
+  killQueen(colony);
+  colony.queenDeathsByCause.oldAge = 1;
+  for (let t = 0; t < 10 && !colony.queen.alive; t += 1) colony.update(config);
+  assert.equal(colony.queen.alive, true);
+  assert.ok(colony.queen.age <= 1, `heir age ${colony.queen.age}`);
+
+  colony.queen.age = 1234;
+  const restored = Colony.fromSerialized(world, new SeededRng('queen-age-heir'), JSON.parse(JSON.stringify(colony.serialize())));
+  assert.equal(restored.queen.age, 1234);
+  assert.deepEqual(restored.queenDeathsByCause, { starvation: 0, oldAge: 1, other: 0 });
+});

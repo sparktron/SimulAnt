@@ -115,6 +115,7 @@ export class ColonyStats {
       queenAlive: colony.queen.alive,
       queenHealth: round1(colony.queen.health),
       queenHunger: round1(colony.queen.hunger),
+      queenAge: colony.queen.age || 0,
       queenEggsLaid: colony.queen.eggsLaid || 0,
       pherMaxFood: pher ? round1(pher.maxFood) : 0,
       pherAvgFood: pher ? round1(pher.avgFood) : 0,

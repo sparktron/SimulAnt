@@ -1,6 +1,30 @@
 # Current Status
 
-**Updated:** 2026-11-28 · **Branch:** `master` · **Release:** `v0.76.0` · **Commit:** `04a3d7d`
+**Updated:** 2026-11-29 · **Branch:** `master` · **Release:** `v0.79.0` · **Commit:** the `v0.79.0` commit (`git log --grep v0.79.0`)
+
+## Queens age and can die of old age — 2026-11-29, v0.79.0
+
+- Checked that a queen can die: starvation was already wired, but she only
+  starves after her hunger reaches 0. A full queen has ~12,000 ticks of
+  reserves, then ~430 ticks of health. A new test starves an isolated,
+  unfed queen at default config (dies just after tick 12,400, cause
+  `starvation`).
+- Default runs never get there: couriers refill her below 45% fedness and
+  stores stayed ≥ ~300, so 0 of 48 colonies lost a queen in 30,000 ticks
+  (`docs/queen-death-rate-experiment.md`).
+- New: queen aging. `queenLifespanTicks` (default 105,000 = 15× the ~7,000
+  tick mean worker lifespan; real queens outlive workers 10–30×). In the last
+  20% she is senescent, as workers are: health drains on a ramp that ends at
+  the lifespan, and feeding no longer heals her. Heirs start at age 0.
+  `0` = ageless.
+- Queen deaths now record a cause (`queenDeathsByCause`: starvation /
+  oldAge / other). She also dies at health 0 from any source, as a worker
+  does; before, only starvation could kill her.
+- Behaviour before age 84,000 is unchanged: the replay hash with the new
+  save fields stripped still matches, and an ab1 9,000-tick bench run
+  reproduces the recorded CSV row exactly.
+- Expected: a 30,000-tick default run still has no natural queen deaths. Old
+  age first bites at ~84,000 ticks, and a queen dies of it by 105,000.
 
 ## Combat losses are the designed duel, not a flaw — 2026-11-28 (no release)
 

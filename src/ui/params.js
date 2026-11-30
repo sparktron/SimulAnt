@@ -567,6 +567,15 @@ export const parameterDefinitions = {
     step: 0.5,
     advanced: true,
   },
+  queenLifespanTicks: {
+    label: 'Queen Lifespan',
+    description: 'Ticks a queen can live. She weakens over the last 20% and dies of old age by this age. Real queens outlive workers 10-30x; default 105,000 is 15x a worker. 0 = ageless.',
+    group: 'Queen',
+    min: 0,
+    max: 500000,
+    step: 5000,
+    advanced: true,
+  },
   queenHealthRecoveryPerNutrition: {
     label: 'Queen Health Recovery',
     description: 'Health restored per nutrition fed to queen. Higher = feeding heals well. Lower = minimal healing effect.',
@@ -745,6 +754,7 @@ export function getDefaultConfig() {
     queenHungerDrain: 0.25,
     queenEatNutrition: 5,
     queenHealthDrainRate: 7,
+    queenLifespanTicks: 105000,
     queenHealthRecoveryPerNutrition: 0.25,
     queenFoodRequestHealthThreshold: 0.5,
     queenFoodRequestClearThreshold: 0.8,
