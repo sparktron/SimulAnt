@@ -1676,3 +1676,27 @@ test('an heir starts young, and queen age and death causes survive save/load', (
   assert.equal(restored.queen.age, 1234);
   assert.deepEqual(restored.queenDeathsByCause, { starvation: 0, oldAge: 1, other: 0 });
 });
+
+test('worker heir arrives at the configured restore fractions (v0.81.0)', () => {
+  for (const [h, g] of [[0.7, 0.6], [0.9, 0.8]]) {
+    const world = new World(96, 96);
+    world.setNest(48, 48);
+    const colony = new Colony(world, new SeededRng('heir-restore'), 20);
+    const config = createTestConfig();
+    config.queenSuccessionDelayTicks = 5;
+    config.queenSuccessionFoodCost = 0;
+    config.queenSuccessionHeirHealthFraction = h;
+    config.queenSuccessionHeirHungerFraction = g;
+    colony.foodStored = 500;
+    colony.larvae = [];
+    colony.queen.brood = 0;
+    killQueen(colony);
+    for (let t = 0; t < 20 && !colony.queen.alive; t += 1) colony.update(config);
+    assert.equal(colony.queen.alive, true);
+    assert.equal(colony.breederSuccessions, 0, 'a worker, not a breeder, succeeded');
+    const hf = colony.queen.health / colony.queen.healthMax;
+    const gf = colony.queen.hunger / colony.queen.hungerMax;
+    assert.ok(Math.abs(hf - h) < 0.03, `health ${hf} near ${h}`);
+    assert.ok(Math.abs(gf - g) < 0.03, `hunger ${gf} near ${g}`);
+  }
+});
