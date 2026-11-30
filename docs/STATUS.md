@@ -1,8 +1,8 @@
 # Current Status
 
-**Updated:** 2026-11-29 · **Branch:** `master` · **Release:** `v0.79.1` · **Commit:** the `v0.79.1` commit (`git log --grep v0.79.1`)
+**Updated:** 2026-11-30 · **Branch:** `master` · **Release:** `v0.80.0` · **Commit:** the `v0.80.0` commit (`git log --grep v0.80.0`)
 
-## Feeding the queen to the laying knee: +29 ants — 2026-11-29 (no release)
+## Feeding the queen to the laying knee: +29 ants — 2026-11-29, default since v0.80.0
 
 - A/B of `queenFoodRequestHungerThreshold` 0.45 (default) vs 0.65 on
   ab1..ab24 × 9,000 ticks (`docs/queen-courier-threshold-experiment.md`).
@@ -12,7 +12,8 @@
   Extra deaths are mostly combat (+14.7).
 - Arms are identical until about tick 4,200, when a default queen first drops
   below 0.65, so the long-run gain is probably larger.
-- Pending: switch the default to 0.65, per the pre-registered rule.
+- v0.80.0 (2026-11-30) makes 0.65 the default, per the pre-registered rule.
+  Earlier 9,000-tick ant counts (breeder, heir ablation) were measured at 0.45.
 
 ## Queens age and can die of old age — 2026-11-29, v0.79.0 / v0.79.1
 

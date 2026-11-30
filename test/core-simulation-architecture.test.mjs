@@ -442,6 +442,24 @@ test('queen signals nearest worker for food when below 50% health', () => {
   assert.equal(sim.colony.queen.foodCourierAntId, nearest.id);
 });
 
+test('default courier threshold keeps a healthy queen at the 0.65 laying knee', () => {
+  // v0.80.0: default raised 0.45 -> 0.65 (docs/queen-courier-threshold-experiment.md).
+  const config = sanitizeTickConfig(getDefaultConfig());
+  assert.equal(config.queenFoodRequestHungerThreshold, 0.65);
+
+  const sim = new SimulationCore('queen-courier-knee-seed');
+  sim.colony.queen.health = sim.colony.queen.healthMax;
+  sim.colony.queen.hunger = sim.colony.queen.hungerMax * 0.6;
+  sim.colony.foodStored = 100;
+  const nearest = sim.colony.findNearestWorkerTo(sim.colony.queen.x, sim.colony.queen.y);
+  assert.ok(nearest);
+
+  sim.update(config);
+
+  // At 0.6 fedness (below the knee, above the old 0.45) she now asks for food.
+  assert.equal(sim.colony.queen.foodCourierAntId, nearest.id);
+});
+
 test('critical queen assigns distinct primary and secondary couriers', () => {
   const sim = new SimulationCore('queen-secondary-courier-seed');
   const config = createConfig();
