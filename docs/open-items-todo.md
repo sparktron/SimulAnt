@@ -201,8 +201,10 @@ program below.
   30,000 ticks): 0 deaths in 48 colonies (95% upper bound ≈ 0.06 per colony per
   30k ticks), so the 0% default is confirmed. Side finding: couriers feed the
   queen only below 0.45 fedness, under the 0.65 laying knee, so the queen lays at
-  about 69–87% speed all run. Candidate A/B: `queenFoodRequestHungerThreshold`
-  0.45 → 0.65.
+  about 69–87% speed all run. A/B `queenFoodRequestHungerThreshold` 0.45 → 0.65
+  (`docs/queen-courier-threshold-experiment.md`, ab1..ab24 × 9,000 ticks):
+  +28.9 ± 2.5 final ants (24/24 seeds), mean food +42 ± 43 (n.s.), eggs +46.
+  Decision rule says: make 0.65 the default (pending), then re-baseline.
 
 ## Pheromone roadmap (next forward lever)
 
