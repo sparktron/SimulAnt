@@ -188,3 +188,27 @@ is far above 2 SE.
   knee explanation.
 - Open: measure the natural queen-death rate on long runs before considering
   a non-zero default.
+
+## Re-baseline at v0.80.0 (2026-11-30)
+
+Why: v0.80.0 raised `queenFoodRequestHungerThreshold` from 0.45 to 0.65
+(`docs/queen-courier-threshold-experiment.md`). Every number above was measured
+at 0.45. Couriers now feed any queen below 0.65 fedness, including a worker
+heir restored at 0.6 hunger. Since v0.79.0 queens also age, but a 210,000-tick
+lifespan cannot matter within 9,000 ticks.
+
+Rerun: same harness (`bench/breeder-succession-ab.mjs`), seeds ab1..ab24, all
+four cells (2 arms × 2 conditions, 96 runs). Code `7aad036` (sim = v0.80.0),
+clean tree. Node v24.16.0, Linux, 20 cores, 18 processes in parallel.
+Raw: `bench/results/breeder-succession-ab-v0.80.0-2026-11-30.csv`.
+
+Pre-registered prediction (written before the rerun):
+
+- **R1 (`nobrood`):** b5 − b0 final ants is still > 2 SE, but smaller than
+  v0.78.0's +30.23. Reason: the fully-fed breeder heir's edge was mainly
+  staying above the 0.65 laying knee, and couriers now hold every queen there.
+  **Refuted if** the gain is ≤ 2 SE (breeders no longer pay) or ≥ +30.23.
+- `brood`: no prediction; reported descriptively.
+- Decision: if R1 is refuted on the ≤ 2 SE side, flag to the user that the
+  breeder caste has lost its payoff. Either way the default stays 0% breeders
+  (natural queen deaths are still about 0, `docs/queen-death-rate-experiment.md`).
