@@ -102,7 +102,13 @@ A/Bs would miss it. Several fixed seeds; report trends, not single points.
 - **E2 — Vision sweep vs survival.** `foodVisionRadius` 8→28. Expect income to rise
   with vision (doc already shows trailGain does). Find the vision that makes income
   TRACK consumption (no collapse). Directly tests "wider vision lifts the ceiling."
-- **E3 — Searcher count (confirm the RCA).** Vary `antCap` / forager share. RCA
+- **E3 — Searcher count — done 2026-11-30, RCA claim REFUTED**
+  (`docs/forager-count-e3-experiment.md`, antCap 60/100/140/free, ab1..ab24 ×
+  16,000 ticks). Income elasticity vs headcount 0.953 ± 0.015; income per ant
+  only −5% at full size; starvation ≈ 0. Food discovery no longer caps
+  population; the queen's laying ceiling and combat deaths set it (~165).
+  Original plan:
+  **E3 — Searcher count (confirm the RCA).** Vary `antCap` / forager share. RCA
   predicts income saturates regardless → adding ants only adds mouths. If income DOES
   rise with searchers, the RCA was wrong and headcount is a lever after all.
 - **E4 — Drop distance (completed, v0.56.3).** Three fixed seeds × 16,000 ticks:

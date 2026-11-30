@@ -237,3 +237,7 @@ program below.
       close 30–60 drops 236.0 and 3/3 target hits. The close band ships in v0.56.3.
     - Follow-up 12-seed validation: close drops average 261.3 final ants, with a
       217 minimum, queens alive 12/12, and target hits 12/12.
+    - E3 searcher count (2026-11-30, `docs/forager-count-e3-experiment.md`): income
+      scales with headcount (elasticity 0.95 ± 0.02), so food discovery no longer
+      caps population. Population (~165) is set by the queen's laying ceiling and
+      combat deaths. Discovery levers are closed as population levers.
