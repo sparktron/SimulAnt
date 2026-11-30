@@ -197,6 +197,12 @@ program below.
   1.9 (n.s.). Decision (v0.78.0): worker restore stays 0.7/0.6; breeder heirs
   arrive fully fed and lay on the succession tick. Rerun: brood-less gain +30.2
   ± 3.9 final ants (was +13.5), brood-kept +8.0 ± 3.2. Default stays 0%.
+  Natural queen-death census (`docs/queen-death-rate-experiment.md`, ab1..ab24 ×
+  30,000 ticks): 0 deaths in 48 colonies (95% upper bound ≈ 0.06 per colony per
+  30k ticks), so the 0% default is confirmed. Side finding: couriers feed the
+  queen only below 0.45 fedness, under the 0.65 laying knee, so the queen lays at
+  about 69–87% speed all run. Candidate A/B: `queenFoodRequestHungerThreshold`
+  0.45 → 0.65.
 
 ## Pheromone roadmap (next forward lever)
 
