@@ -212,3 +212,45 @@ Pre-registered prediction (written before the rerun):
 - Decision: if R1 is refuted on the ≤ 2 SE side, flag to the user that the
   breeder caste has lost its payoff. Either way the default stays 0% breeders
   (natural queen deaths are still about 0, `docs/queen-death-rate-experiment.md`).
+
+### Observed (v0.80.0)
+
+All 96 runs completed. All queens were alive at t=9,000, and nothing died
+beyond the scripted kill. Per-seed means of the two colonies, ± SE over 24
+paired seeds.
+
+| condition | b0 final ants | b5 final ants | b5 − b0 | v0.78.0 b5 − b0 |
+|---|---|---|---|---|
+| `nobrood` | 149.13 ± 2.49 (was 140.88) | 171.58 ± 2.68 | **+22.46 ± 3.28** (6.8 SE) | +30.23 |
+| `brood` | 158.08 ± 3.25 (was 150.79) | 165.56 | **+7.48 ± 3.53** (2.1 SE) | +8.00 |
+
+- `nobrood`:
+  - Every heir was the expected kind: 48 worker heirs in b0, 48 breeder heirs in b5.
+  - Recovery took 150 ticks (b0) vs 30 ticks (b5).
+  - Minimum ants after the kill differed by +0.17 ± 3.60.
+  - Ants at the kill differed by −7.98 ± 4.02 (b0 154.29). b5 pays for its breeders before the kill.
+- `brood`: in b5 the heirs were 41 from brood and 7 breeders. Minimum ants after
+  the kill differed by −5.35 ± 3.19.
+
+Verdict: **R1 supported.** The breeder gain is still clearly positive
+(+22.46, 6.8 SE), and it is smaller than v0.78.0's +30.23.
+
+### Interpretation (inference)
+
+- *Inference:* breeders still pay when a colony loses its queen with no brood,
+  but less than before. Part of their old edge was keeping the new queen fed
+  above the 0.65 laying knee. v0.80.0 couriers now do that for any queen.
+- *Inference:* the remaining gain is mostly queen health. A worker heir starts
+  at 0.7 health, a breeder heir at 0.9. Health only recovers through feeding,
+  so the gap lasts for thousands of ticks (see the trace in
+  `docs/breeder-heir-ablation-experiment.md`, v0.80.0 section).
+- *Inference:* both b0 rows rose by about 7–8 ants because v0.80.0 couriers
+  help every queen, not only heirs.
+
+### Next (v0.80.0)
+
+- The default stays 0% breeders: natural queen deaths are still about 0, so the
+  caste only pays in a scripted kill.
+- The heir ablation re-baseline shows the worker-heir levers together (`all`)
+  now give +22.83, the same as breeders here. Whether to make the worker heir
+  stronger (restore 0.9 / 0.8) is a design choice for the user.

@@ -204,8 +204,11 @@ program below.
   about 69–87% speed all run. A/B `queenFoodRequestHungerThreshold` 0.45 → 0.65
   (`docs/queen-courier-threshold-experiment.md`, ab1..ab24 × 9,000 ticks):
   +28.9 ± 2.5 final ants (24/24 seeds), mean food +42 ± 43 (n.s.), eggs +46.
-  Done: 0.65 is the default since v0.80.0. Re-baseline earlier 9k results when
-  they are next used.
+  Done: 0.65 is the default since v0.80.0. Re-baselined 2026-11-30 at v0.80.0
+  (sections in both experiment docs): breeder gain (nobrood) +22.46 ± 3.28 (was
+  +30.23); heir `restore` +19.94 ± 2.15 (was +10.27, prediction refuted);
+  `all` worker-heir levers +22.83 ± 1.77, matching breeders. Open design
+  choice: raise the worker heir's restore state to 0.9 / 0.8.
 
 ## Pheromone roadmap (next forward lever)
 

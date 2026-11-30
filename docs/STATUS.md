@@ -2,6 +2,20 @@
 
 **Updated:** 2026-11-30 · **Branch:** `master` · **Release:** `v0.80.0` · **Commit:** the `v0.80.0` commit (`git log --grep v0.80.0`)
 
+## Breeder and heir results re-baselined at v0.80.0 — 2026-11-30 (no release)
+
+- Reran breeder succession and heir ablation (ab1..ab24 × 9,000 ticks) at the
+  0.65 courier default (`docs/breeder-succession-experiment.md`,
+  `docs/breeder-heir-ablation-experiment.md`, v0.80.0 sections).
+- Breeders still pay after a queen loss with no brood: **+22.46 ± 3.28** final
+  ants (was +30.23). With brood: +7.48 ± 3.53.
+- Restoring the worker heir to 0.9 / 0.8 now gives **+19.94 ± 2.15** (was
+  +10.27; my "it will shrink" prediction was refuted). All heir levers
+  together give +22.83, the same as breeders.
+- A 4-seed trace suggests why: couriers now keep both queens fed, so the
+  remaining health gap (≈0.78 vs 0.88) sets laying speed.
+- Open design choice: raise the worker heir's restore state to 0.9 / 0.8.
+
 ## Food income scales with headcount (E3) — 2026-11-30 (no release)
 
 - Capped both colonies at 60/100/140 ants vs uncapped, ab1..ab24 × 16,000
