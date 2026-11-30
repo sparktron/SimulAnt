@@ -727,7 +727,7 @@ export class Colony {
       // A hatchling from the dead queen's own brood succeeds her immediately.
       // Unlike promotion of an existing worker, this does not require nest
       // capacity, a delay, or a royal-jelly payment.
-      this.#restoreQueenFromHeir('brood');
+      this.#restoreQueenFromHeir('brood', config);
     } else {
       const role = this.selectHatchRole(config);
       const ant = this.#spawnNearNest(role);
@@ -829,22 +829,23 @@ export class Colony {
     // Consume the heir and the royal-jelly cost, then revive the queen.
     this.consumeFromStore(cost);
     this.ants.splice(heirIdx, 1);
-    this.#restoreQueenFromHeir('worker');
+    this.#restoreQueenFromHeir('worker', config);
   }
 
   // heirRole: 'brood' (dead queen's own hatchling), 'worker', or 'breeder'.
   // A breeder was raised for the role (v0.78.0): she arrives fitter, fully fed
   // and laying-ready — eggProgress starts at queenEggTicks, so the
   // #updateQueenReproduction call later this tick lays her first egg at once
-  // (if the store covers queenEggFoodCost). Worker and brood heirs keep
-  // 0.7/0.6 and start their egg cycle from zero. Laying speed scales with
+  // (if the store covers queenEggFoodCost). Worker and brood heirs arrive at
+  // queenSuccessionHeirHealthFraction / queenSuccessionHeirHungerFraction
+  // (v0.81.0; default 0.7/0.6) and start their egg cycle from zero. Laying speed scales with
   // health × fedness, which is what made the fitter heir worth ~10 ants in
   // docs/breeder-heir-ablation-experiment.md.
   #restoreQueenFromHeir(heirRole = 'worker', config = null) {
     const breeder = heirRole === 'breeder';
     this.queen.alive = true;
-    this.queen.health = this.queen.healthMax * (breeder ? 0.9 : 0.7);
-    this.queen.hunger = this.queen.hungerMax * (breeder ? 1 : 0.6);
+    this.queen.health = this.queen.healthMax * (breeder ? 0.9 : (config?.queenSuccessionHeirHealthFraction ?? 0.7));
+    this.queen.hunger = this.queen.hungerMax * (breeder ? 1 : (config?.queenSuccessionHeirHungerFraction ?? 0.6));
     this.queen.eggProgress = breeder ? (config?.queenEggTicks ?? 0) : 0;
     this.queen.age = 0;
     this._queenDeathCounter = null;

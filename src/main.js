@@ -144,6 +144,8 @@ const state = {
     queenSuccessionDelayTicks: 150,
     queenSuccessionFoodCost: 60,
     queenSuccessionMinHealthFraction: 0.5,
+    queenSuccessionHeirHealthFraction: 0.7,
+    queenSuccessionHeirHungerFraction: 0.6,
     queenSuccessionBreederDelayTicks: 30,
     queenSuccessionBreederFoodCost: 20,
     minSurfacePellets: 200,
