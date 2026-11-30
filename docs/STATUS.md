@@ -2,6 +2,18 @@
 
 **Updated:** 2026-11-29 · **Branch:** `master` · **Release:** `v0.79.1` · **Commit:** the `v0.79.1` commit (`git log --grep v0.79.1`)
 
+## Feeding the queen to the laying knee: +29 ants — 2026-11-29 (no release)
+
+- A/B of `queenFoodRequestHungerThreshold` 0.45 (default) vs 0.65 on
+  ab1..ab24 × 9,000 ticks (`docs/queen-courier-threshold-experiment.md`).
+- At 0.65 the queen stays at or above full-speed laying fedness 99.8% of the
+  time (vs 40%). Eggs +46.5, births +43.8, **final ants +28.85 ± 2.46**
+  (153 → 182), higher on all 24 seeds. Mean food stored +42 ± 43 (n.s.).
+  Extra deaths are mostly combat (+14.7).
+- Arms are identical until about tick 4,200, when a default queen first drops
+  below 0.65, so the long-run gain is probably larger.
+- Pending: switch the default to 0.65, per the pre-registered rule.
+
 ## Queens age and can die of old age — 2026-11-29, v0.79.0 / v0.79.1
 
 - Checked that a queen can die: starvation was already wired, but she only
