@@ -156,3 +156,72 @@ Pre-registered predictions (written before the rerun):
   health part (0.7 vs 0.9). **Refuted if** the mean is ≥ +10.27.
 - **R-delay / R-food:** each still ≤ 2 SE. **Refuted if** either is > 2 SE.
 - `all` − `base` is reported descriptively.
+
+### Observed (v0.80.0)
+
+All 120 runs completed. Every queen recovered and was alive at t=9,000; no
+deaths beyond the scripted kill. Per-seed means of the two colonies, ± SE over
+24 paired seeds.
+
+| arm | final ants | − base | z | v0.78.0 − base | births after kill − base | min ants after kill − base |
+|---|---|---|---|---|---|---|
+| `base` | 149.13 ± 2.49 | — | — | — | (170.46, was 154.13) | (137.63) |
+| `delay` | 151.29 | +2.17 ± 1.96 | 1.1 | +3.33 | +4.60 | +2.29 ± 0.87 |
+| `food` | 149.21 | +0.08 ± 1.84 | 0.05 | +1.48 | +0.31 | −0.46 |
+| `restore` | 169.06 | **+19.94 ± 2.15** | 9.3 | +10.27 | +27.83 (was +19.38) | +3.88 ± 0.96 |
+| `all` | 171.96 | **+22.83 ± 1.77** | 12.9 | +10.50 | +32.63 | +6.98 |
+
+- `base` final ants equal the succession `nobrood` b0 row (149.13), as they
+  should: it is the same run.
+- Food in store at restore: `base` 2,025.83; `delay` −251.27; `all` −211.27.
+
+Verdicts:
+
+- **R-restore: refuted.** I predicted the restore gain would shrink below
+  +10.27. It nearly doubled, to +19.94 ± 2.15.
+- **R-delay: supported** (+2.17, 1.1 SE).
+- **R-food: supported** (+0.08, 0.05 SE).
+
+**Diagnostic trace (after the result, not pre-registered).** To find out why,
+I ran a copy of the harness that logs the queen's health and hunger every 250
+ticks after the kill. Arms `base` and `restore`, seeds ab1..ab4, at both
+thresholds; 8 colonies per cell. The script was a scratch copy and was not
+committed; its only change from the harness is that logging and a threshold
+argument.
+
+| threshold | arm | final ants | health at t=4,250 / 5,000 / 7,000 / 9,000 | hunger at t=4,250 / 5,000 / 7,000 / 9,000 |
+|---|---|---|---|---|
+| 0.45 | `base` | 145.4 | 0.70 / 0.69 / 0.78 / 0.74 | 0.59 / 0.53 / 0.86 / 0.69 |
+| 0.45 | `restore` | 153.4 | 0.90 / 0.88 / 0.84 / 0.83 | 0.79 / 0.73 / 0.56 / 0.47 |
+| 0.65 | `base` | 152.4 | 0.80 / 0.78 / 0.75 / 0.79 | 0.99 / 0.93 / 0.76 / 0.91 |
+| 0.65 | `restore` | 177.6 | 0.92 / 0.91 / 0.87 / 0.88 | 0.90 / 0.83 / 0.69 / 0.73 |
+
+On these 4 seeds, the restore gain is +8.0 at 0.45 and +25.2 at 0.65.
+
+### Interpretation (inference)
+
+- *Inference:* at 0.45, the restored queen's own hunger fell to 0.47–0.56 by
+  t=7,000. That is below the 0.65 laying knee, and couriers did not come until
+  0.45. So she lost much of her head start to hunger.
+- *Inference:* at 0.65, couriers keep both queens' hunger at or above the
+  knee. Feeding no longer separates the arms. What is left is health: about
+  0.78 for `base` and 0.88 for `restore`, and the gap lasts to t=9,000. Laying
+  scales with health, so the gap shows up in full.
+- *Inference:* my prediction assumed hunger was the main gap. It was the other
+  way round: hunger was hiding the health gap, and fixing hunger exposed it.
+- *Inference:* `all` (+22.83) now matches the breeder gain in the succession
+  re-baseline (+22.46 ± 3.28). Breeders give almost nothing beyond what a
+  stronger worker heir would.
+- The trace is 4 seeds, 8 colonies per cell. It explains the direction but is
+  not a 24-seed result.
+
+### Next (v0.80.0)
+
+- Design choice for the user: raise the worker heir's restore state from
+  0.7 / 0.6 to 0.9 / 0.8. The data say it would give about +20 ants after a
+  queen loss, close to what breeders give, without a breeder caste. Natural
+  queen deaths are about 0, so this mainly matters after scripted kills or
+  future threats.
+- If done, re-test as a new pre-registered A/B; do not reuse these numbers.
+- Ruled out as levers at v0.80.0: the heir delay and the heir's food at
+  restore.
