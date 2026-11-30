@@ -417,31 +417,40 @@ export class World {
 
       Note: Stability requires 4D < 1 (i.e., D < 0.25); values >= 0.25 warn in console.
   */
+  /**
+   * Zeroes every pheromone field (both colonies' trails, danger, recruit,
+   * explored, harvest), their double buffers and active lists, and any
+   * pending combat alarms.
+   */
+  clearPheromones() {
+    this.toFood.fill(0);
+    this.toHome.fill(0);
+    this.clearRivalTrails();
+    this.combatAlarms.length = 0;
+    this.danger.fill(0);
+    this.recruit.fill(0);
+    this.explored.fill(0);
+    this._toFoodNext.fill(0);
+    this._toHomeNext.fill(0);
+    this._dangerNext.fill(0);
+    this._recruitNext.fill(0);
+    this._exploredNext.fill(0);
+    this._activeFood.length = 0; this._activeFoodScratch.length = 0;
+    this._activeHome.length = 0; this._activeHomeScratch.length = 0;
+    this._activeDanger.length = 0; this._activeDangerScratch.length = 0;
+    this._activeRecruit.length = 0; this._activeRecruitScratch.length = 0;
+    this._activeExplored.length = 0; this._activeExploredScratch.length = 0;
+    this.harvest.fill(0); this._activeHarvest.length = 0;
+    this.fieldsVersion += 1;
+  }
+
   updatePheromones(config, tick) {
     if (this.combatAlarms.length > 0) {
       for (const alarm of this.combatAlarms) alarm.remaining -= 1;
       this.combatAlarms = this.combatAlarms.filter(alarm => alarm.remaining > 0);
     }
     if (config.enablePheromones === false) {
-      this.toFood.fill(0);
-      this.toHome.fill(0);
-      this.clearRivalTrails();
-      this.combatAlarms.length = 0;
-      this.danger.fill(0);
-      this.recruit.fill(0);
-      this.explored.fill(0);
-      this._toFoodNext.fill(0);
-      this._toHomeNext.fill(0);
-      this._dangerNext.fill(0);
-      this._recruitNext.fill(0);
-      this._exploredNext.fill(0);
-      this._activeFood.length = 0; this._activeFoodScratch.length = 0;
-      this._activeHome.length = 0; this._activeHomeScratch.length = 0;
-      this._activeDanger.length = 0; this._activeDangerScratch.length = 0;
-      this._activeRecruit.length = 0; this._activeRecruitScratch.length = 0;
-      this._activeExplored.length = 0; this._activeExploredScratch.length = 0;
-      this.harvest.fill(0); this._activeHarvest.length = 0;
-      this.fieldsVersion += 1;
+      this.clearPheromones();
       return;
     }
     const dt = config.tickSeconds || 1 / 30;

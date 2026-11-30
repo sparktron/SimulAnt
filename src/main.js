@@ -1124,6 +1124,8 @@ function loadState() {
     return;
   }
   syncRenderWorld();
+  // The save restores the dig system's auto-dig flag; keep the HUD label in step.
+  state.debug.digStatus = simCore.digSystem.autoDig ? 'AUTO-DIG: ON' : 'AUTO-DIG: OFF';
 
   Object.assign(state.config, data.state?.config || {});
   Object.assign(state.config, sanitizeTickConfig(state.config));
@@ -1149,14 +1151,16 @@ function loadState() {
   if (surfaceCam && Number.isFinite(surfaceCam.x) && Number.isFinite(surfaceCam.y) && Number.isFinite(surfaceCam.zoom)) {
     surfaceRenderer.cameraX = surfaceCam.x;
     surfaceRenderer.cameraY = surfaceCam.y;
-    surfaceRenderer.zoom = surfaceCam.zoom;
+    // Same 1–10 range as wheel zoom; a zero/negative zoom breaks screenToWorld.
+    surfaceRenderer.zoom = clampUiNumber(surfaceCam.zoom, surfaceRenderer.zoom, 1, 10);
   }
   centerNestOnQueen();
   const nestCam = data.state?.cameras?.nest;
   if (nestCam && Number.isFinite(nestCam.x) && Number.isFinite(nestCam.y) && Number.isFinite(nestCam.zoom)) {
     nestRenderer.cameraX = nestCam.x;
     nestRenderer.cameraY = nestCam.y;
-    nestRenderer.zoom = nestCam.zoom;
+    // Same 1–10 range as wheel zoom; a zero/negative zoom breaks screenToWorld.
+    nestRenderer.zoom = clampUiNumber(nestCam.zoom, nestRenderer.zoom, 1, 10);
   }
 
   const mode = data.state?.viewMode;

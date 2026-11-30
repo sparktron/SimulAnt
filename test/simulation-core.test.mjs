@@ -859,3 +859,43 @@ test('breeder allocation raises a fed, nest-resident breeder caste in a full run
   }
   assert.equal(sim.colony.queen.alive, true);
 });
+
+test('clearWorld drops dug entrances, nest pellets of both colonies, and entombed ants', () => {
+  const sim = new SimulationCore('clear-dug-world');
+  const { world } = sim;
+  // Simulate a dug side entrance for each colony.
+  sim.digSystem.onNewEntrance(sim.world.nestX - 30, world.entranceY);
+  sim.rivalDigSystem.onNewEntrance(sim.rivalColony.homeX + 25, world.entranceY);
+  assert.equal(sim.nestEntrances.length, 2);
+  assert.equal(sim.rivalNestEntrances.length, 2);
+  // Food stored as pellets in both nests.
+  for (const colony of [sim.colony, sim.rivalColony]) {
+    const point = colony.getNestFoodDropPoint();
+    colony.depositPellet(10, point.x, point.y);
+  }
+  const storedBefore = [sim.colony.foodStored, sim.rivalColony.foodStored];
+  // An ant deep in a tunnel that the clear will fill back in.
+  const tunnelX = sim.world.nestX - 20;
+  const tunnelY = world.nestY + 30;
+  world.setTerrain(world.index(tunnelX, tunnelY), TERRAIN.TUNNEL);
+  const buried = sim.colony.ants[0];
+  buried.x = tunnelX;
+  buried.y = tunnelY;
+  world.harvest[world.index(10, 10)] = 1;
+
+  sim.clearWorld();
+
+  assert.deepEqual(sim.nestEntrances.map((e) => e.id), ['entrance-main']);
+  assert.deepEqual(sim.rivalNestEntrances.map((e) => e.id), ['entrance-red']);
+  for (const [i, colony] of [sim.colony, sim.rivalColony].entries()) {
+    assert.equal(colony.nestFoodPellets.length, 0, `${colony.id} nest pellets cleared`);
+    assert.equal(colony.foodStored, storedBefore[i], `${colony.id} keeps its stored food`);
+    const gap = colony.foodStored - colony._virtualFoodStored
+      - colony.getNestPelletNutritionTotal() - colony._foodLedgerAdjustment;
+    assert.ok(Math.abs(gap) < 1e-9, `${colony.id} ledger drifted by ${gap}`);
+    for (const ant of colony.ants) {
+      assert.ok(world.isPassable(ant.x, ant.y), `${colony.id} ant ${ant.id} entombed at ${ant.x},${ant.y}`);
+    }
+  }
+  assert.equal(world.harvest[world.index(10, 10)], 0, 'harvest field cleared');
+});

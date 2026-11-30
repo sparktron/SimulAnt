@@ -178,6 +178,21 @@ export class Colony {
   }
 
   #spawnNearNest(role) {
+    const { x: spawnX, y: spawnY } = this.#findSpawnPoint();
+    const ant = new Ant(spawnX, spawnY, this.rng, role);
+
+    if (role === 'worker') {
+      ant.workFocus = this.workerFocusFor(ant);
+    }
+    ant.colonyId = this.id;
+    ant.originalBaseColor = this.getAntBaseColor(role);
+    ant.baseColor = ant.originalBaseColor;
+
+    return ant;
+  }
+
+  // A passable tile in the starter nest below home, clamped to the world.
+  #findSpawnPoint() {
     // Spawn in the tunnel/chamber, not in surrounding soil
     let spawnX = this.homeX;
     let spawnY = this.homeY + (this.rng.int(6) + 2);  // 2-8 tiles below nest center
@@ -210,21 +225,10 @@ export class Colony {
       }
     }
 
-    const ant = new Ant(
-      Math.max(0, Math.min(this.world.width - 1, spawnX)),
-      Math.max(0, Math.min(this.world.height - 1, spawnY)),
-      this.rng,
-      role,
-    );
-
-    if (role === 'worker') {
-      ant.workFocus = this.workerFocusFor(ant);
-    }
-    ant.colonyId = this.id;
-    ant.originalBaseColor = this.getAntBaseColor(role);
-    ant.baseColor = ant.originalBaseColor;
-
-    return ant;
+    return {
+      x: Math.max(0, Math.min(this.world.width - 1, spawnX)),
+      y: Math.max(0, Math.min(this.world.height - 1, spawnY)),
+    };
   }
 
   getAntBaseColor(role) {
@@ -809,7 +813,7 @@ export class Colony {
     const breederDelay = config.queenSuccessionBreederDelayTicks ?? 30;
     const breederCost = config.queenSuccessionBreederFoodCost ?? 20;
     if (elapsed >= breederDelay && this.foodStored >= breederCost) {
-      const heirIdx = this.ants.findIndex((ant) => ant.alive && ant.role === 'breeder'
+      const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && ant.role === 'breeder'
         && ant.health >= minHealth && this.world.isUndergroundTile(ant.x, ant.y));
       if (heirIdx !== -1) {
         this.consumeFromStore(breederCost);
@@ -823,7 +827,11 @@ export class Colony {
     const cost = config.queenSuccessionFoodCost ?? 60;
     if (this.foodStored < cost) return; // can't afford the royal-jelly investment yet
 
-    const heirIdx = this.ants.findIndex((ant) => ant.alive && ant.role === 'worker' && ant.health >= minHealth);
+    // An ant locked in a duel is not eligible: CombatSystem still holds it, so
+    // promoting it would leave a ghost duelist that is later counted as a
+    // combat death of an ant no longer in the colony.
+    const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && ant.role === 'worker'
+      && ant.health >= minHealth);
     if (heirIdx === -1) return; // no eligible heir; keep waiting
 
     // Consume the heir and the royal-jelly cost, then revive the queen.
@@ -1142,7 +1150,11 @@ export class Colony {
     this._virtualFoodStored -= virtualDrain;
     const physicalDrain = consumed - virtualDrain;
     if (physicalDrain > 0) {
-      this.#consumeNestFoodPellets(physicalDrain);
+      // Whatever the pellets cannot cover was held in the non-pellet
+      // adjustment ledger (recycled nutrition, or food kept when pellets were
+      // discarded), so debit it there to keep the ledger identity exact.
+      const fromPellets = this.#consumeNestFoodPellets(physicalDrain);
+      this._foodLedgerAdjustment -= physicalDrain - fromPellets;
     }
 
     return consumed;
@@ -1334,8 +1346,9 @@ export class Colony {
     this.world.nestFood[idx] = Math.max(0, this.world.nestFood[idx] + delta);
   }
 
+  // Returns the nutrition actually taken from pellets (≤ amount).
   #consumeNestFoodPellets(amount) {
-    if (amount <= 0 || this.nestFoodPellets.length === 0) return;
+    if (amount <= 0 || this.nestFoodPellets.length === 0) return 0;
     const before = this.nestFoodPellets.length;
     let remaining = amount;
 
@@ -1354,6 +1367,37 @@ export class Colony {
     if (DEBUG_NEST_FOOD_LOGS && this.nestFoodPellets.length !== before) {
       console.log(`[SimAnt][nest-food] nest food pellet count is now ${this.nestFoodPellets.length}`);
     }
+    return amount - remaining;
+  }
+
+  /**
+   * Removes every physical nest pellet (their tiles are being wiped, e.g. by
+   * Clear World) while keeping the colony's stored food: the pellets'
+   * nutrition moves into the non-pellet adjustment ledger, so
+   * foodStored = virtual + pellet total + adjustment still holds.
+   */
+  discardNestFoodPellets() {
+    this._foodLedgerAdjustment += this.getNestPelletNutritionTotal();
+    this.nestFoodPellets = [];
+    this._nestFoodTiles.clear();
+  }
+
+  /**
+   * Moves every ant standing on an impassable tile (e.g. a tunnel that Clear
+   * World filled back in) to a free spot in the starter nest. Returns the
+   * number of ants moved.
+   */
+  relocateEntombedAnts() {
+    let moved = 0;
+    for (const ant of this.ants) {
+      if (!ant.alive || this.world.isPassable(ant.x, ant.y)) continue;
+      const point = this.#findSpawnPoint();
+      ant.x = point.x;
+      ant.y = point.y;
+      moved += 1;
+    }
+    if (moved > 0) this.rebuildAntGridFromAnts();
+    return moved;
   }
 
 
