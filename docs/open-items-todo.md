@@ -210,7 +210,7 @@ program below.
   `all` worker-heir levers +22.83 ± 1.77, matching breeders. Worker-heir A/B
   (`docs/worker-heir-restore-experiment.md`, v0.81.0 params): 0.9 / 0.8 vs
   0.7 / 0.6 gives +20.63 ± 1.81 final ants (no brood, 24/24 seeds) and
-  +18.02 ± 2.74 (brood heirs). Awaiting the user's decision on the default.
+  +18.02 ± 2.74 (brood heirs). Done: 0.9 / 0.8 is the default since v0.82.0.
 
 ## Pheromone roadmap (next forward lever)
 

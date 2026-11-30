@@ -157,8 +157,8 @@ export function sanitizeTickConfig(config = {}) {
     queenSuccessionFoodCost: clampNonNegativeNumber(config.queenSuccessionFoodCost, 60),
     queenSuccessionMinHealthFraction: clamp01(config.queenSuccessionMinHealthFraction, 0.5),
     // Vitality a worker or brood heir arrives with (fractions of max).
-    queenSuccessionHeirHealthFraction: clamp01(config.queenSuccessionHeirHealthFraction, 0.7),
-    queenSuccessionHeirHungerFraction: clamp01(config.queenSuccessionHeirHungerFraction, 0.6),
+    queenSuccessionHeirHealthFraction: clamp01(config.queenSuccessionHeirHealthFraction, 0.9),
+    queenSuccessionHeirHungerFraction: clamp01(config.queenSuccessionHeirHungerFraction, 0.8),
     // Breeders are preferred heirs: shorter wait, cheaper royal jelly.
     queenSuccessionBreederDelayTicks: clampPositiveInt(config.queenSuccessionBreederDelayTicks, 30, 0),
     queenSuccessionBreederFoodCost: clampNonNegativeNumber(config.queenSuccessionBreederFoodCost, 20),

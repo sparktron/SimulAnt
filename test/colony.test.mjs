@@ -1571,9 +1571,10 @@ test('a breeder heir arrives fully fed and lays on her first tick; a worker heir
   const worker = run(false);
   assert.equal(worker.colony.breederSuccessions, 0);
   assert.equal(worker.eggsOnRevival, 0, 'worker heir starts her egg cycle from zero');
-  assert.ok(worker.colony.queen.hunger <= worker.colony.queen.hungerMax * 0.6 + 1e-6, 'worker restore stays at 0.6 hunger');
-  assert.ok(Math.abs(worker.colony.queen.health - worker.colony.queen.healthMax * 0.7) < worker.colony.queen.healthMax * 0.02,
-    'worker restore stays at 0.7 health');
+  assert.ok(worker.colony.queen.hunger <= worker.colony.queen.hungerMax * 0.8 + 1e-6, 'worker restore stays at 0.8 hunger (v0.82.0)');
+  assert.ok(worker.colony.queen.hunger < bred.colony.queen.hunger, 'worker heir arrives less fed than a breeder heir');
+  assert.ok(Math.abs(worker.colony.queen.health - worker.colony.queen.healthMax * 0.9) < worker.colony.queen.healthMax * 0.02,
+    'worker restore is 0.9 health (v0.82.0)');
 });
 
 test('worker succession remains the fallback when no breeder is available', () => {
@@ -1699,4 +1700,15 @@ test('worker heir arrives at the configured restore fractions (v0.81.0)', () => 
     assert.ok(Math.abs(hf - h) < 0.03, `health ${hf} near ${h}`);
     assert.ok(Math.abs(gf - g) < 0.03, `hunger ${gf} near ${g}`);
   }
+});
+
+test('default worker heir arrives at 0.9 health / 0.8 hunger (v0.82.0)', async () => {
+  const { getDefaultConfig } = await import('../src/ui/params.js');
+  const { sanitizeTickConfig } = await import('../src/sim/core/SimulationTypes.js');
+  const d = getDefaultConfig();
+  assert.equal(d.queenSuccessionHeirHealthFraction, 0.9);
+  assert.equal(d.queenSuccessionHeirHungerFraction, 0.8);
+  const s = sanitizeTickConfig({});
+  assert.equal(s.queenSuccessionHeirHealthFraction, 0.9);
+  assert.equal(s.queenSuccessionHeirHungerFraction, 0.8);
 });
