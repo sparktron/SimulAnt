@@ -62,12 +62,69 @@ starving queen needs a colony collapse.
 
 ## Observed
 
-_(filled after the run)_
+All 24 runs completed, giving 48 colony histories × 30,000 ticks (1.44 M
+colony-ticks). Each run took 6–13 minutes.
+
+| metric | per-seed mean ± SE (n=24) |
+|---|---|
+| queen deaths / colony / 30,000 ticks | **0.000 ± 0.000** |
+| final ants (t=30,000) | 122.90 ± 3.63 |
+| minimum queen hunger fraction over the run | 0.449 ± 0.000 (all 48 colonies) |
+| ticks the queen spent at hunger 0 | 0 |
+| minimum food stored (1,000-tick snapshots) | 310.6 ± 35.1 |
+
+- 0 of 48 colonies had a queen death. No colony went extinct, and every queen
+  was alive at t=30,000.
+- No queen ever reached hunger 0, the precondition for starvation.
+- Across the 1,008 snapshots from t ≥ 10,000, the queen's hunger fraction
+  ranged from 0.45 to 0.567 (median 0.498). **100% were below 0.65.**
+- The lowest ant count in 45 of 48 colonies was the t=1,000 snapshot, the
+  founding phase.
+
+From the code at `b66ab5e`:
+
+- `#updateQueenFoodRequest` assigns a courier when the queen's hunger falls
+  below `queenFoodRequestHungerThreshold` (default 0.45) or her health below
+  0.5.
+- `queenHungerDrain` is 0.25.
+- Laying speed has a factor `min(1, fedFraction / 0.65)`
+  ([src/sim/colony.js:565](../src/sim/colony.js)).
+
+Verdicts:
+
+- **H1 (rare deaths): supported.** The mean is 0.000, and the SE criterion
+  is degenerate (SE = 0). By the rule of three, 0 deaths in 48 independent
+  colony-runs puts the 95% upper bound on the chance that a colony loses its
+  queen within 30,000 ticks at about 3/48 ≈ 0.06.
+- **H2 (brood present): untestable.** There were 0 deaths, below the
+  pre-registered minimum of 5.
 
 ## Interpretation (inference)
 
-_(filled after the run)_
+- *Inference:* at default config, a queen can't starve unless the store runs
+  empty for long. Couriers top her up whenever her hunger drops below 0.45,
+  and stores never fell below about 300 in any snapshot. Natural queen death
+  needs a scenario outside the default: famine, store raids or very long runs.
+  This census did not test any of those.
+- *Inference, and the larger finding:* the courier threshold (0.45) sits below
+  the laying knee (0.65). After founding, the queen spends essentially the
+  whole run at 0.45–0.57 fedness, so the fedness factor holds her laying at
+  about 69–87% of full speed. This is the same mechanism that made the
+  fully-fed v0.78.0 breeder heir worth about +30 ants: she starts above the
+  knee and stays there until her hunger drains back down.
+- *Inference:* the population falls from about 150 at t=9,000 (earlier
+  experiments) to about 123 at t=30,000. This census didn't study the cause,
+  and the underfed-queen effect is one candidate.
 
 ## Next
 
-_(filled after the run)_
+- Per the decision rule, the **default breeder share stays 0%**. Breeders
+  remain an opt-in insurance caste. Their +30 payoff only applies after a
+  queen death, which did not happen in 1.44 M default colony-ticks.
+- Proposed next experiment (not run): raise `queenFoodRequestHungerThreshold`
+  from 0.45 to about 0.65–0.7 so couriers keep the queen at the laying knee,
+  and A/B it on ab1..ab24 for final ants and food balance. Read
+  `docs/starvation-collapse-rca-2026-06-02.md` first for the history of
+  queen-laying and provisioning tuning.
+- Open: queen deaths under stress (famine or raids). Only relevant if those
+  scenarios become part of normal play.

@@ -363,8 +363,11 @@ fight-to-the-death design.
    nearly all of it is the restored queen's health/hunger (0.9/0.8 vs 0.7/0.6,
    via the laying formula), not delay or food. v0.78.0: breeder heirs arrive
    fully fed and lay at once (worker heir unchanged), giving +30.2 ± 3.9 final
-   ants after a brood-less queen loss. Default allocation still 0%; next is
-   the natural queen-death rate on long runs.
+   ants after a brood-less queen loss. Natural queen-death census: 0 deaths in
+   48 colonies × 30,000 ticks, so the default stays 0%. Next candidate: the
+   queen is fed only below 0.45 fedness, under the 0.65 laying knee — A/B
+   `queenFoodRequestHungerThreshold` 0.45 → 0.65
+   (`docs/queen-death-rate-experiment.md`).
 2. Continue the environmental-foraging programme through
    `bench/environmental-foraging-sweep.mjs` and
    `docs/environmental-foraging-tests.md`. Pheromone-behaviour tuning is
