@@ -139,26 +139,8 @@ export class SimulationCore {
     });
     this.#rebuildTickPipeline();
 
-    this.nestEntrances = [
-      {
-        id: 'entrance-main',
-        x: this.world.nestX,
-        y: this.world.entranceY,
-        excavatedSoilTotal: 0,
-        soilOnSurface: 0,
-        radius: 2,
-      },
-    ];
-    this.rivalNestEntrances = [
-      {
-        id: 'entrance-red',
-        x: redNestX,
-        y: this.world.entranceY,
-        excavatedSoilTotal: 0,
-        soilOnSurface: 0,
-        radius: 2,
-      },
-    ];
+    this.nestEntrances = [this.#starterEntrance('entrance-main', this.world.nestX)];
+    this.rivalNestEntrances = [this.#starterEntrance('entrance-red', redNestX)];
     this.foodPellets = [];
     this.nextPelletId = 1;
     const contestedFoodX = Math.floor(this.world.width / 2);
@@ -427,25 +409,46 @@ export class SimulationCore {
     }
   }
 
+  /**
+   * Wipes the map back to fresh terrain while keeping both colonies.
+   *
+   * Everything tied to the old terrain goes with it: dug entrances (their
+   * shafts are soil again), nest pellets (their chambers may be soil — the
+   * stored food itself is kept), all pheromones, surface food and corpses.
+   * Ants left inside filled-in tunnels are moved back into the starter nest.
+   */
   clearWorld() {
     this.antLionSystem.clear();
     this.world.initializeTerrain();
     this.world.carveStarterNestAt(this.rivalColony.homeX, this.rivalColony.homeY);
+    // Mutate in place: the tick pipeline and colonies share these arrays.
+    this.nestEntrances.splice(0, this.nestEntrances.length,
+      this.#starterEntrance('entrance-main', this.world.nestX));
+    this.rivalNestEntrances.splice(0, this.rivalNestEntrances.length,
+      this.#starterEntrance('entrance-red', this.rivalColony.homeX));
     this.#rebuildDigSystem();
     this.#syncMacroHomeTerritory();
     this.#rebuildTickPipeline();
     this.world.food.fill(0);
     this.world.nestFood.fill(0);
-    this.world.toFood.fill(0);
-    this.world.toHome.fill(0);
-    this.world.clearRivalTrails();
-    this.world.combatAlarms.length = 0;
-    this.colony.corpses.length = 0;
-    this.rivalColony.corpses.length = 0;
-    this.world.danger.fill(0);
-    this.colony.nestFoodPellets = [];
-    this.colony._nestFoodTiles.clear();
+    this.world.clearPheromones();
+    for (const colony of [this.colony, this.rivalColony]) {
+      colony.corpses.length = 0;
+      colony.discardNestFoodPellets();
+      colony.relocateEntombedAnts();
+    }
     this.foodPellets = [];
+  }
+
+  #starterEntrance(id, x) {
+    return {
+      id,
+      x,
+      y: this.world.entranceY,
+      excavatedSoilTotal: 0,
+      soilOnSurface: 0,
+      radius: 2,
+    };
   }
 
   /**

@@ -1712,3 +1712,64 @@ test('default worker heir arrives at 0.9 health / 0.8 hunger (v0.82.0)', async (
   assert.equal(s.queenSuccessionHeirHealthFraction, 0.9);
   assert.equal(s.queenSuccessionHeirHungerFraction, 0.8);
 });
+
+test('queen succession never promotes an ant locked in a duel', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('succession-duel'), 20);
+  const config = createTestConfig();
+  config.queenSuccessionDelayTicks = 0;
+  config.queenSuccessionFoodCost = 0;
+  colony.ants = colony.ants.filter((ant) => ant.role === 'worker');
+  for (const ant of colony.ants) ant.health = ant.healthMax;
+  // Every worker but the last is fighting; only the last may succeed.
+  for (const ant of colony.ants.slice(0, -1)) ant.inDuel = true;
+  const free = colony.ants.at(-1);
+  colony.foodStored = 500;
+  killQueen(colony);
+
+  colony.update(config);
+
+  assert.equal(colony.queen.alive, true, 'a free worker should still succeed');
+  assert.equal(colony.ants.includes(free), false, 'the free worker became the queen');
+  assert.ok(colony.ants.filter((ant) => ant.inDuel).length === colony.ants.length,
+    'every dueling worker stays in the colony');
+});
+
+test('consumeFromStore keeps the food ledger identity when pellets run out', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('ledger-adjustment'), 4);
+  const gap = () => colony.foodStored - colony._virtualFoodStored
+    - colony.getNestPelletNutritionTotal() - colony._foodLedgerAdjustment;
+  colony.consumeFromStore(colony._virtualFoodStored);
+  // Non-pellet food (e.g. recycled nutrition) sits in the adjustment ledger.
+  colony.foodStored += 30;
+  colony._foodLedgerAdjustment += 30;
+  assert.equal(gap(), 0);
+
+  const consumed = colony.consumeFromStore(20);
+
+  assert.equal(consumed, 20);
+  assert.ok(Math.abs(gap()) < 1e-9, `ledger drifted by ${gap()}`);
+});
+
+test('discardNestFoodPellets keeps stored food and the ledger identity', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('discard-pellets'), 4);
+  const point = colony.getNestFoodDropPoint();
+  colony.depositPellet(12, point.x, point.y);
+  colony.depositPellet(8, point.x, point.y);
+  const stored = colony.foodStored;
+  assert.ok(colony.nestFoodPellets.length > 0);
+
+  colony.discardNestFoodPellets();
+
+  assert.equal(colony.nestFoodPellets.length, 0);
+  assert.equal(colony.getNestFoodStackCount?.(point.x, point.y) ?? 0, 0);
+  assert.equal(colony.foodStored, stored, 'stored food is kept');
+  const gap = colony.foodStored - colony._virtualFoodStored
+    - colony.getNestPelletNutritionTotal() - colony._foodLedgerAdjustment;
+  assert.ok(Math.abs(gap) < 1e-9, `ledger drifted by ${gap}`);
+});
