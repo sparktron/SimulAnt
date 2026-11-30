@@ -1645,9 +1645,9 @@ test('a well-fed queen dies of old age by queenLifespanTicks, and food cannot he
   assert.deepEqual(colony.queenDeathsByCause, { starvation: 0, oldAge: 1, other: 0 });
 });
 
-test('a fed queen does not age out early: default lifespan is 15x a worker', () => {
+test('a fed queen does not age out early: default lifespan is 30x a worker', () => {
   const config = sanitizeTickConfig(getDefaultConfig());
-  assert.equal(config.queenLifespanTicks, 105000);
+  assert.equal(config.queenLifespanTicks, 210000);
   const colony = isolatedQueenColony('queen-young');
   colony.queen.age = Math.floor(config.queenLifespanTicks * 0.8) - 1;
   assert.equal(colony.isQueenSenescent(config), false);
