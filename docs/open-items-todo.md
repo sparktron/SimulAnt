@@ -246,3 +246,7 @@ program below.
       scales with headcount (elasticity 0.95 ± 0.02), so food discovery no longer
       caps population. Population (~165) is set by the queen's laying ceiling and
       combat deaths. Discovery levers are closed as population levers.
+    - Laying interval A/B (2026-11-30, `docs/queen-egg-rate-experiment.md`):
+      `queenEggTicks` 15 vs 20 gives +38.17 ± 3.27 window ants (24/24 seeds)
+      with the store intact; 10 gives +84 but fails the starvation bar.
+      **Open:** adopt 15 as the default (user's balance decision).

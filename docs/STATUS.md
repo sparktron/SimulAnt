@@ -2,6 +2,18 @@
 
 **Updated:** 2026-11-30 · **Branch:** `master` · **Release:** `v0.82.0` · **Commit:** the `v0.82.0` commit (`git log --grep v0.82.0`)
 
+## Faster queen laying: +38 ants — 2026-11-30 (no release, decision pending)
+
+- A/B `queenEggTicks` 20 (default) vs 15 vs 10, ab1..ab24 × 16,000 ticks,
+  window t 8,001–16,000 (`docs/queen-egg-rate-experiment.md`).
+- `e15`: **+38.17 ± 3.27** window ants (24/24 seeds), mean store +4% (n.s.),
+  no queen deaths, starvation 0.77 per colony. `e10`: +83.96, but the store
+  runs dry in 36 of 48 colonies and starvation (1.13) fails the safety bar.
+- The laying interval is the binding population limit; combat deaths rise
+  almost one-for-one with extra births.
+- Recommendation: default `queenEggTicks` 15. Waiting on the user (balance
+  change).
+
 ## A stronger worker heir: +18 to +21 ants — 2026-11-30, default since v0.82.0
 
 - v0.81.0 adds `queenSuccessionHeirHealthFraction` / `HungerFraction`
