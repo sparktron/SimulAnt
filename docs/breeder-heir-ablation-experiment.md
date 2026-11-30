@@ -135,3 +135,24 @@ Verdicts against the pre-registered criteria:
   and re-test.
 - Open: whether food cost matters in starving colonies (a forced death with
   stores set below 100).
+
+## Re-baseline at v0.80.0 (2026-11-30)
+
+Why: v0.80.0 raised `queenFoodRequestHungerThreshold` from 0.45 to 0.65
+(`docs/queen-courier-threshold-experiment.md`). The worker heir's restore state
+is still 0.7 / 0.6 (`#restoreQueenFromHeir`), but at 0.6 hunger she is now below
+the courier threshold and is fed straight away. The numbers above were measured
+at 0.45.
+
+Rerun: same harness (`bench/breeder-heir-ablation.mjs`), 5 arms × ab1..ab24 =
+120 runs. Code `7aad036` (sim = v0.80.0), clean tree. Node v24.16.0, Linux,
+20 cores, 18 processes in parallel.
+Raw: `bench/results/breeder-heir-ablation-v0.80.0-2026-11-30.csv`.
+
+Pre-registered predictions (written before the rerun):
+
+- **R-restore:** `restore` − `base` is smaller than the earlier +10.27 (point
+  estimate). Couriers now close the hunger part of the gap, leaving mostly the
+  health part (0.7 vs 0.9). **Refuted if** the mean is ≥ +10.27.
+- **R-delay / R-food:** each still ≤ 2 SE. **Refuted if** either is > 2 SE.
+- `all` − `base` is reported descriptively.
