@@ -95,7 +95,8 @@ making 0.9 / 0.8 the default. The default is unchanged until the user decides.
 
 ## Next
 
-- User decision: make 0.9 / 0.8 the default (would be v0.82.0) or keep 0.7 / 0.6.
+- **Decision (2026-11-30): adopted.** The user chose 0.9 / 0.8 as the default
+  in v0.82.0. Breeder heirs are unchanged (0.9 health, fully fed, laying at once).
 - If adopted, the replay hash is unaffected unless a queen dies in the replay
   run; the full test suite will check.
 - Not tested: 1.0 hunger (the breeder setting) or other health levels; not

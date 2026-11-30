@@ -838,14 +838,15 @@ export class Colony {
   // #updateQueenReproduction call later this tick lays her first egg at once
   // (if the store covers queenEggFoodCost). Worker and brood heirs arrive at
   // queenSuccessionHeirHealthFraction / queenSuccessionHeirHungerFraction
-  // (v0.81.0; default 0.7/0.6) and start their egg cycle from zero. Laying speed scales with
-  // health × fedness, which is what made the fitter heir worth ~10 ants in
-  // docs/breeder-heir-ablation-experiment.md.
+  // (v0.81.0; default 0.9/0.8 since v0.82.0, docs/worker-heir-restore-experiment.md)
+  // and start their egg cycle from zero. Laying speed scales with
+  // health × fedness, so the fitter heir is worth about +20 ants after a
+  // queen loss (+20.6 worker heirs, +18.0 brood heirs, at v0.81.0).
   #restoreQueenFromHeir(heirRole = 'worker', config = null) {
     const breeder = heirRole === 'breeder';
     this.queen.alive = true;
-    this.queen.health = this.queen.healthMax * (breeder ? 0.9 : (config?.queenSuccessionHeirHealthFraction ?? 0.7));
-    this.queen.hunger = this.queen.hungerMax * (breeder ? 1 : (config?.queenSuccessionHeirHungerFraction ?? 0.6));
+    this.queen.health = this.queen.healthMax * (breeder ? 0.9 : (config?.queenSuccessionHeirHealthFraction ?? 0.9));
+    this.queen.hunger = this.queen.hungerMax * (breeder ? 1 : (config?.queenSuccessionHeirHungerFraction ?? 0.8));
     this.queen.eggProgress = breeder ? (config?.queenEggTicks ?? 0) : 0;
     this.queen.age = 0;
     this._queenDeathCounter = null;
