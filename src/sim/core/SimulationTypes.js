@@ -144,7 +144,7 @@ export function sanitizeTickConfig(config = {}) {
     queenHungerDrain: clampNonNegativeNumber(config.queenHungerDrain, 0),
     queenEatNutrition: clampFiniteRangeNumber(config.queenEatNutrition, 5, 0, 20),
     queenHealthDrainRate: clampFiniteRangeNumber(config.queenHealthDrainRate, 7, 0, 20),
-    queenLifespanTicks: Math.floor(clampFiniteRangeNumber(config.queenLifespanTicks, 105000, 0, 10000000)),
+    queenLifespanTicks: Math.floor(clampFiniteRangeNumber(config.queenLifespanTicks, 210000, 0, 10000000)),
     queenHealthRecoveryPerNutrition: clampNonNegativeNumber(config.queenHealthRecoveryPerNutrition, 0),
     queenFoodRequestHealthThreshold: clamp01(config.queenFoodRequestHealthThreshold, 0.5),
     queenFoodRequestClearThreshold: clamp01(config.queenFoodRequestClearThreshold, 0.8),

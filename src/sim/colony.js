@@ -751,7 +751,7 @@ export class Colony {
         empties a full-health queen exactly at queenLifespanTicks, and feeding
         no longer heals her. Real queens outlive their workers 10-30x
         (Lasius niger: workers 1-2 years, queens 15-29); the default
-        105,000 ticks is 15x the mean worker lifespan (~7,000).
+        210,000 ticks is 30x the mean worker lifespan (~7,000).
       No RNG, so the tick's rng sequence is unchanged.
   */
   #updateQueenSurvival(config) {
@@ -763,7 +763,7 @@ export class Colony {
     if (this.queen.hunger <= 0) {
       this.queen.health = Math.max(0, this.queen.health - config.queenHealthDrainRate * dt);
     }
-    const lifespan = config.queenLifespanTicks ?? 105000;
+    const lifespan = config.queenLifespanTicks ?? 210000;
     if (lifespan > 0 && this.isQueenSenescent(config)) {
       const window = lifespan * (1 - QUEEN_SENESCENCE_START_FRACTION);
       const ageFactor = (this.queen.age - lifespan * QUEEN_SENESCENCE_START_FRACTION) / window;
@@ -782,7 +782,7 @@ export class Colony {
   }
 
   isQueenSenescent(config) {
-    const lifespan = config?.queenLifespanTicks ?? 105000;
+    const lifespan = config?.queenLifespanTicks ?? 210000;
     return lifespan > 0 && (this.queen.age || 0) > lifespan * QUEEN_SENESCENCE_START_FRACTION;
   }
 
