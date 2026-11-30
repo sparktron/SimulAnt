@@ -52,3 +52,51 @@ Decision rule, fixed now:
   carry over to the real setting.
 - Natural queen deaths are about 0 (`docs/queen-death-rate-experiment.md`),
   so this changes play only after a queen loss.
+
+## Observed
+
+All 96 runs completed. Every queen was alive at t=9,000, and no queen died
+beyond the scripted kill. Each heir arrived at exactly the configured
+fractions. Per-seed means of the two colonies, ± SE over 24 paired seeds.
+
+| condition | heir | h70 final ants | h90 final ants | h90 − h70 | seeds h90 ahead | births after kill (diff) | min ants after kill (diff) | food at end (diff) |
+|---|---|---|---|---|---|---|---|---|
+| `nobrood` | worker (48/48), at 150 ticks | 149.13 ± 2.49 | 169.75 ± 3.64 | **+20.63 ± 1.81** (11.4 SE) | 24/24 (+2.5 to +38.5) | +25.06 ± 0.33 | +3.73 ± 0.84 | −144 ± 132 |
+| `brood` | hatchling (48/48), at ~13 ticks | 158.08 ± 3.25 | 176.10 ± 2.94 | **+18.02 ± 2.74** (6.6 SE) | 21/24 (−4.0 to +39.0) | +26.71 ± 0.63 | +6.52 ± 1.43 | +11 ± 153 |
+
+- Ants at the kill are identical between arms (154.29), as they should be: the
+  arms differ only after a succession.
+- `h70` `nobrood` reproduces the v0.80.0 heir-ablation `base` row exactly
+  (149.13), so the new config path matches the old hard-coded one.
+
+Verdicts:
+
+- **H1 (`nobrood`): supported.** +20.63 ± 1.81, close to the ablation's
+  +19.94 ± 2.15.
+- **H2 (`brood`): supported.** +18.02 ± 2.74.
+- Safety: no extra queen deaths; end food not significantly different in
+  either condition.
+
+Decision rule: H1 holds and `brood` is positive, so the rule says **propose**
+making 0.9 / 0.8 the default. The default is unchanged until the user decides.
+
+## Interpretation (inference)
+
+- *Inference:* a fitter heir lays faster for the rest of the run (+25–27
+  births in 5,000 ticks) and the colony keeps about +20 ants. The gain comes
+  from laying, not from faster recovery: recovery times are identical.
+- *Inference:* the brood result is new. The heir ablation only covered worker
+  heirs; hatchling heirs, the usual case when brood exists, gain about the same.
+- *Inference:* with 0.9 / 0.8, a worker heir gives about what a breeder heir
+  gave in the v0.80.0 succession re-baseline (+22.46 ± 3.28), with no breeder
+  upkeep.
+- *Inference:* the change is free in normal play, since natural queen deaths
+  are about 0; it only matters after a queen loss.
+
+## Next
+
+- User decision: make 0.9 / 0.8 the default (would be v0.82.0) or keep 0.7 / 0.6.
+- If adopted, the replay hash is unaffected unless a queen dies in the replay
+  run; the full test suite will check.
+- Not tested: 1.0 hunger (the breeder setting) or other health levels; not
+  needed to answer the yes/no question.

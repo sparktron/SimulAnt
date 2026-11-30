@@ -1,6 +1,16 @@
 # Current Status
 
-**Updated:** 2026-11-30 · **Branch:** `master` · **Release:** `v0.80.0` · **Commit:** the `v0.80.0` commit (`git log --grep v0.80.0`)
+**Updated:** 2026-11-30 · **Branch:** `master` · **Release:** `v0.81.0` · **Commit:** the `v0.81.0` commit (`git log --grep v0.81.0`)
+
+## A stronger worker heir: +18 to +21 ants — 2026-11-30, v0.81.0 params
+
+- v0.81.0 adds `queenSuccessionHeirHealthFraction` / `HungerFraction`
+  (default 0.7 / 0.6) for worker and brood heirs.
+- A/B 0.9 / 0.8 vs 0.7 / 0.6, queens killed at t=4,000, ab1..ab24 × 9,000
+  ticks (`docs/worker-heir-restore-experiment.md`): **+20.63 ± 1.81** final
+  ants with no brood (24/24 seeds), **+18.02 ± 2.74** with brood heirs. No
+  extra queen deaths; food unchanged.
+- Default unchanged pending the user's decision.
 
 ## Breeder and heir results re-baselined at v0.80.0 — 2026-11-30 (no release)
 

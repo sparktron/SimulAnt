@@ -207,8 +207,10 @@ program below.
   Done: 0.65 is the default since v0.80.0. Re-baselined 2026-11-30 at v0.80.0
   (sections in both experiment docs): breeder gain (nobrood) +22.46 ± 3.28 (was
   +30.23); heir `restore` +19.94 ± 2.15 (was +10.27, prediction refuted);
-  `all` worker-heir levers +22.83 ± 1.77, matching breeders. Open design
-  choice: raise the worker heir's restore state to 0.9 / 0.8.
+  `all` worker-heir levers +22.83 ± 1.77, matching breeders. Worker-heir A/B
+  (`docs/worker-heir-restore-experiment.md`, v0.81.0 params): 0.9 / 0.8 vs
+  0.7 / 0.6 gives +20.63 ± 1.81 final ants (no brood, 24/24 seeds) and
+  +18.02 ± 2.74 (brood heirs). Awaiting the user's decision on the default.
 
 ## Pheromone roadmap (next forward lever)
 
