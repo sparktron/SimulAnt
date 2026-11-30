@@ -66,3 +66,63 @@ Decision rule, fixed now:
   drop as the practical discovery ceiling.
 
 Prior (after the pilot): H1 refuted with e near 1, H2 holds.
+
+## Observed
+
+All 96 runs completed. Every queen was alive at t=16,000 in every arm. Window
+is ticks 8,001–16,000. Per-seed means of the two colonies, ± SE over 24 seeds.
+
+| arm | mean ants | income (window) | consumed (window) | income / ant / 1k ticks | mean store | births | deaths (combat / predation / old age / starvation) |
+|---|---|---|---|---|---|---|---|
+| cap60 | 59.98 | 28,155 ± 415 | 28,126 | 58.67 ± 0.86 | 752 ± 33 | 121.8 | 60.8 / 37.7 / 23.2 / 0.1 |
+| cap100 | 99.97 | 46,436 ± 602 | 46,531 | 58.06 ± 0.75 | 1,274 ± 55 | 219.2 | 121.6 / 54.2 / 43.3 / 0.2 |
+| cap140 | 139.96 | 63,015 ± 373 | 63,453 | 56.28 ± 0.33 | 1,880 ± 41 | 302.8 | 178.3 / 61.2 / 63.0 / 0.3 |
+| free | 167.65 ± 2.15 | 73,947 ± 1,004 | 74,657 | 55.39 ± 0.46 | 2,240 ± 52 | 352.7 | 236.7 / 63.6 / 77.7 / 0.4 |
+
+- Capped colonies sat at their cap 96–99% of window ticks. `free` never
+  reached `antCap`. Its final ants were 162.96 ± 2.80.
+- Income elasticity (window income vs window mean ants, per seed):
+  - cap60 → cap140: **0.953 ± 0.015** (per-seed range 0.747–1.088)
+  - cap60 → cap100: 0.980 ± 0.021
+  - cap140 → free: 0.875 ± 0.056
+- Income per ant, free vs cap60: **−5.20% ± 1.42%**.
+- In every arm, window consumption is within 1% of window income.
+- Starvation deaths are below 0.5 per colony per 8,000 ticks in every arm.
+
+From the code: the queen lays at most one egg per `queenEggTicks` (20) ticks,
+so at most 400 eggs in the 8,000-tick window.
+
+Verdicts:
+
+- **H1 (income saturates): refuted.** Mean e − 2 SE = 0.924, far above 0.5.
+  Income rises almost one-for-one with headcount. The RCA's "income saturates"
+  finding does not hold on current code.
+- **H2 (no strong diminishing returns): supported.** −5.2% ± 1.4% per ant is
+  significant but well inside the 10% bar.
+
+## Interpretation (inference)
+
+- *Inference:* food discovery is not what limits population. Each extra ant
+  brings in about 56–59 nutrition per 1,000 ticks, roughly what it eats, and
+  stores grow with colony size (752 → 2,240). The 2026-06-02 RCA described the
+  pre-v0.50.0 respawn net; that fix removed the ceiling.
+- *Inference:* the free colony settles around 165 ants because births and
+  deaths balance there, not because food runs short. Births in the window
+  (352.7) are 88% of the queen's 400-egg maximum, while deaths are about 378,
+  63% of them combat. Population is set by the queen's laying ceiling against
+  combat losses.
+- *Inference:* the mild 5% per-ant drop at full size is consistent with more
+  ants crowding the same food drops; it is small next to the scaling.
+- *Inference:* combat deaths per ant rise with size (about 1.0 per ant at cap60,
+  1.4 at free), so bigger colonies fight more. This was seen before
+  (`docs/STATUS.md`, combat check, 2026-11-28).
+
+## Next
+
+- Per the decision rule, **E3 is closed**: headcount is a lever, and food
+  discovery does not cap income at current sizes. Stop pursuing environment
+  discovery levers (E1/E2) as population levers.
+- The population levers are births (`queenEggTicks`, the laying ceiling) and
+  deaths (mainly combat). Changing either is a balance decision, not a fix.
+- Not tested: whether E5 (food value per pellet) matters at all now; since food
+  is not binding, it probably changes stores, not population.

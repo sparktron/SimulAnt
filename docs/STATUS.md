@@ -2,6 +2,16 @@
 
 **Updated:** 2026-11-30 · **Branch:** `master` · **Release:** `v0.80.0` · **Commit:** the `v0.80.0` commit (`git log --grep v0.80.0`)
 
+## Food income scales with headcount (E3) — 2026-11-30 (no release)
+
+- Capped both colonies at 60/100/140 ants vs uncapped, ab1..ab24 × 16,000
+  ticks (`docs/forager-count-e3-experiment.md`).
+- Income rises almost one-for-one with ants (elasticity 0.953 ± 0.015);
+  income per ant falls only 5% at full size. Starvation ≈ 0 in every arm.
+- The old RCA's "income saturates" claim is refuted. Uncapped colonies settle
+  near 165 ants because births (88% of the queen's max) balance deaths (63%
+  combat), not because food runs out.
+
 ## Feeding the queen to the laying knee: +29 ants — 2026-11-29, default since v0.80.0
 
 - A/B of `queenFoodRequestHungerThreshold` 0.45 (default) vs 0.65 on
