@@ -103,20 +103,89 @@ Nest capacity (300+) should not bind at these sizes.
 
 ## Observed
 
-(To be filled after the run.)
+All 72 runs completed (e20 about 7 minutes each, e15 11, e10 16). Clean tree
+at `968005d` (the pre-registration commit; sim identical to `6251a9a`). Every
+queen was alive at t=16,000 in every arm, with no queen deaths. Nest crowding
+never triggered. Window is ticks 8,001–16,000. Per-seed means of both colonies,
+± SE over 24 seeds. "diff" is paired against `e20`.
+
+| metric | e20 (default) | e15 | e10 | e15 − e20 | e10 − e20 |
+|---|---|---|---|---|---|
+| **mean ants, window** | 167.65 ± 2.15 | 205.82 ± 2.56 | 251.61 ± 3.93 | **+38.17 ± 3.27** | +83.96 ± 3.70 |
+| ants at t=9,000 | 181.88 ± 2.62 | 224.06 ± 3.26 | 292.69 ± 5.01 | +42.19 ± 4.10 | +110.81 ± 4.54 |
+| final ants (t=16,000) | 162.96 ± 2.80 | 194.02 ± 3.28 | 226.00 ± 4.99 | +31.06 ± 3.62 | +63.04 ± 4.17 |
+| **mean food stored, window** | 2239.6 ± 52.2 | 2332.0 ± 69.3 | 2144.6 ± 122.4 | **+92.4 ± 79.4** | −95.0 ± 120.5 |
+| min food stored, window | 707.9 ± 87.4 | 364.4 ± 97.5 | 68.8 ± 45.8 | −343.5 ± 105.3 | −639.1 ± 86.0 |
+| eggs laid, window | 352.7 ± 1.2 | 428.3 ± 2.3 | 528.1 ± 8.6 | +75.7 ± 2.3 | +175.4 ± 8.5 |
+| births, window | 352.7 | 429.5 | 531.5 | +76.8 ± 2.3 | +178.8 ± 8.2 |
+| mean larvae, window | 11.48 | 13.88 | 17.07 | +2.41 | +5.59 |
+| mean queen health, window | 0.91 | 0.86 | 0.77 | −0.06 | −0.14 |
+| mean queen fedness, window | 0.70 | 0.70 | 0.76 | 0.00 | +0.06 |
+| deaths, combat (window) | 236.7 | 312.2 | 436.0 | +75.5 ± 5.9 | +199.3 ± 6.9 |
+| deaths, predation | 63.6 | 71.9 | 85.0 | +8.3 ± 3.4 | +21.4 ± 4.0 |
+| deaths, old age | 77.7 | 84.0 | 90.6 | +6.3 ± 3.4 | +12.9 ± 4.4 |
+| deaths, starvation (per colony) | 0.44 ± 0.20 | 0.77 ± 0.49 | 1.13 ± 0.71 | +0.33 ± 0.55 | +0.69 ± 0.75 |
+
+- `e15` beat `e20` on window mean ants on **24 of 24 seeds**. `e10` beat
+  `e15` on 22 of 24 (`e10 − e15` = +45.79 ± 5.00).
+- Colonies (of 48) whose store hit zero at least once in the window: e20 8,
+  e15 20, e10 36. Colonies with any starvation death in the window: 8, 7, 11
+  (totals 21, 37, 54 deaths; worst colony 6, 16, 34).
+- Lowest final ants of any colony: 106, 118, 121.
+- Baseline check: the `e20` arm is the default config, and it reproduces E3's
+  `free` arm exactly (167.65 window ants, 162.96 final, 2,240 store) and the
+  courier A/B's t065 arm at t=9,000 (181.88).
+
+Verdicts:
+
+- **H1 (population): supported.** +38.17 ± 3.27 window ants (z = 11.7,
+  +22.8%), positive on every seed.
+- **H2 (food balance): supported.** Mean window store +92.4 ± 79.4 (+4.1%,
+  n.s.), far from the −10% bar.
+- **Safety: passed for e15.** 0 queen deaths in both arms; window starvation
+  0.77 per colony (< 1). For reference, `e10` would fail the same bar
+  (1.13 per colony), though its mean store passes H2 (−4.2%).
+- **Dose:** `e10 − e15` = +45.79 ± 5.00 > 2 SE, so the ceiling still binds
+  at 15 ticks.
+- **Mechanism check: passed.** Window eggs `e15` / `e20` = 1.214 (≥ 1.10).
+- **Prior: too low.** I expected +15 to +30 and a flattening dose; the gain
+  was +38 and nearly linear to `e10`.
 
 ## Interpretation (inference)
 
-(To be filled after the run.)
+- *Inference:* the queen's laying interval is the binding limit on
+  population at current code. A 33% higher ceiling gave 21% more eggs and 23%
+  more ants; doubling it gave 50% more eggs and 50% more ants. No other brake
+  (nest space, provisioning, queen health) stopped it within this range.
+- *Inference:* every extra birth is partly spent on combat. Of e15's +77
+  births in the window, about +75 extra ants died in combat, yet the standing
+  population is still +38 higher: the bigger colony just turns over faster.
+- *Inference:* the cost shows up as thinner food buffers, not a lower mean.
+  The mean store is unchanged, but the store runs dry at some point in 20 of
+  48 e15 colonies (8 of 48 at default), and starvation deaths creep up.
+  `e10` empties the store in 36 of 48 colonies, which is why it fails the
+  starvation bar.
+- *Inference:* faster laying wears the queen down (health 0.91 → 0.86 at
+  e15, 0.77 at e10) through the per-egg health cost. No queen died, but at
+  e10 she runs much closer to the 0.5 courier trigger.
 
 ## Next
 
-(To be filled after the run.)
+- Per the decision rule, H1, H2 and safety hold for `e15`, and `e10` fails
+  safety. **Recommendation: change the default `queenEggTicks` to 15.** This
+  is a balance change, so it waits for the user's decision.
+- If adopted, the 9,000-tick baselines shift again (+42 ants at t=9,000), so
+  absolute numbers in earlier docs become stale; relative results should hold.
+- Open: e15's more frequent store stockouts. Worth a look over 30,000 ticks
+  before or after adoption. Intervals between 10 and 15 (e.g. 12) were not
+  tested.
+- Combat is now the other side of the balance: with faster laying, combat
+  deaths rise almost one-for-one with extra births.
 
 ## Verify
 
-- [ ] Hypotheses, config, code SHA, seeds and environment written before results.
-- [ ] Raw CSV committed at the path above.
-- [ ] Baseline (`e20`, the default config) compared.
-- [ ] Experiment history updated (`docs/open-items-todo.md`, `docs/STATUS.md`).
-- [ ] Every interpretation line marked as inference.
+- [x] Hypotheses, config, code SHA, seeds and environment written before results (`968005d`).
+- [x] Raw CSV committed: `bench/results/queen-egg-rate-2026-11-30.csv`.
+- [x] Baseline (`e20`, the default config) compared, and it reproduces E3 `free`.
+- [x] Experiment history updated (`docs/open-items-todo.md`, `docs/STATUS.md`).
+- [x] Every interpretation line marked as inference.
