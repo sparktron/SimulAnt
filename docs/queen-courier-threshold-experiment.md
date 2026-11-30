@@ -143,8 +143,8 @@ Verdicts:
 ## Next
 
 - Per the pre-registered decision rule (H1 and H2 hold), **change the default
-  `queenFoodRequestHungerThreshold` to 0.65** in a follow-up release. Not done
-  in this experiment.
+  `queenFoodRequestHungerThreshold` to 0.65** in a follow-up release. Done in
+  v0.80.0 (2026-11-30).
 - After the change, re-baseline: earlier 9,000-tick results (breeder
   succession, heir ablation) were measured at 0.45. Their conclusions about
   relative effects probably hold, but absolute ant counts will shift.

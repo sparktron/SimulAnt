@@ -204,7 +204,8 @@ program below.
   about 69–87% speed all run. A/B `queenFoodRequestHungerThreshold` 0.45 → 0.65
   (`docs/queen-courier-threshold-experiment.md`, ab1..ab24 × 9,000 ticks):
   +28.9 ± 2.5 final ants (24/24 seeds), mean food +42 ± 43 (n.s.), eggs +46.
-  Decision rule says: make 0.65 the default (pending), then re-baseline.
+  Done: 0.65 is the default since v0.80.0. Re-baseline earlier 9k results when
+  they are next used.
 
 ## Pheromone roadmap (next forward lever)
 

@@ -139,7 +139,7 @@ const state = {
     queenHealthRecoveryPerNutrition: 0.25,
     queenFoodRequestHealthThreshold: 0.5,
     queenFoodRequestClearThreshold: 0.8,
-    queenFoodRequestHungerThreshold: 0.45,
+    queenFoodRequestHungerThreshold: 0.65,
     queenCourierPickupNutrition: 6,
     queenSuccessionDelayTicks: 150,
     queenSuccessionFoodCost: 60,
