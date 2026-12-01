@@ -714,7 +714,10 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.79.0: save gains queen.age and colony.queenDeathsByCause (queen aging).
   // Behaviour is unchanged over this window: with those fields stripped the
   // hash is still 104933363.
-  assert.equal(replayHash, 1983327091);
+  // v0.83.0: nest chores (idle nurses spread brood, idle diggers spread food
+  // stacks), nurse feed claims, rations drawn from the nearest stack, eggs laid
+  // at the queen's tile, and the save gains ant.nestTask / larva.carriedBy.
+  assert.equal(replayHash, 2126042837);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

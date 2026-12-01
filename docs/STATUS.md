@@ -1,6 +1,19 @@
 # Current Status
 
-**Updated:** 2026-11-30 · **Branch:** `master` · **Release:** `v0.82.0` · **Commit:** the `v0.82.0` commit (`git log --grep v0.82.0`)
+**Updated:** 2026-12-01 · **Branch:** `master` · **Release:** `v0.83.0` · **Commit:** the `v0.83.0` commit (`git log --grep v0.83.0`)
+
+## Nest chores end brood and food clumping — 2026-12-01, v0.83.0
+
+- Idle nurses carry larvae to spaced brood tiles, and idle diggers thin
+  crowded food stacks. Nurses claim the larvae they feed, rations come from the
+  nearest stack, and eggs are laid at the queen's tile
+  (`docs/nest-chores-experiment.md`).
+- A/B ab1..ab6 × 6,000 ticks vs v0.82.1: nest clump share **0.300 → 0.012**,
+  adjacent larva pairs per larva **5.15 → 0.33**, densest food 3×3 **35.4 →
+  16.9**. Ants unchanged (186.7 → 187.5). Store minimum not worse. Ledger
+  exact. Same runtime.
+- Follow-ups: idle nurses still wander out of the nest; the destination-field
+  cache (24 entries) thrashes.
 
 ## Faster queen laying: +38 ants — 2026-11-30 (no release, decision pending)
 

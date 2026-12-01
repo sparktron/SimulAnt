@@ -20,6 +20,7 @@
 
 import { TERRAIN } from './world.js';
 import { isFamineForagingDigger } from './ant/vitals.js';
+import { carryingTypeFor } from './ant/constants.js';
 
 const CARDINAL_DIRS = [
   [1, 0],
@@ -162,13 +163,7 @@ export class DigSystem {
     for (let i = 0; i < ants.length; i += 1) {
       const ant = ants[i];
       if (!ant.alive || ant.role !== 'worker') continue;
-      if (['food', 'queen-food', 'brood-food'].includes(ant.carrying?.type)) {
-        ant.carryingType = 'food';
-      } else if (ant.carrying?.type === 'dirt') {
-        ant.carryingType = 'dirt';
-      } else {
-        ant.carryingType = 'none';
-      }
+      ant.carryingType = carryingTypeFor(ant.carrying?.type);
     }
   }
 

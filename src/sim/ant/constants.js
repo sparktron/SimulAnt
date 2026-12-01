@@ -31,3 +31,17 @@ export const DIRS = [
   [0, -1],
   [1, -1],
 ];
+
+// Cargo types that render and count as a carried food item. 'stored-food' is a
+// nest pellet a store-keeper is moving between storage tiles.
+const FOOD_CARGO_TYPES = new Set(['food', 'queen-food', 'brood-food', 'stored-food']);
+
+/**
+ * The visual carryingType ('food' | 'dirt' | 'larva' | 'none') for a cargo
+ * type. Renderers draw from carryingType, so every cargo type maps here.
+ */
+export function carryingTypeFor(type) {
+  if (FOOD_CARGO_TYPES.has(type)) return 'food';
+  if (type === 'dirt' || type === 'larva') return type;
+  return 'none';
+}
