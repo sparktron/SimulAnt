@@ -22,7 +22,7 @@ import * as navigation from './ant/navigation.js';
 import * as steering from './ant/steering.js';
 import * as roles from './ant/roles.js';
 import * as decisions from './ant/decisions.js';
-import { DIRS } from './ant/constants.js';
+import { DIRS, carryingTypeFor } from './ant/constants.js';
 import { movementAction, STAY_ACTION } from './ant/action-result.js';
 
 const DEBUG_ANT_FLOW_LOGS = false;
@@ -95,6 +95,9 @@ export class Ant {
       case 'HAUL_CORPSE':
       case 'STORE_FOOD_IN_NEST':
       case 'PICKUP':
+      case 'STORE_FETCH_FOOD':
+      case 'STORE_CARRY_FOOD':
+      case 'STORE_PLACE_FOOD':
         return '#ff8c00';
 
       // Queen-related jobs - magenta/hot pink
@@ -118,6 +121,9 @@ export class Ant {
       case 'NURSE_TEND_BROOD':
       case 'NURSE_PICKUP_BROOD_FOOD':
       case 'NURSE_FEED_BROOD':
+      case 'NURSE_FETCH_BROOD':
+      case 'NURSE_CARRY_BROOD':
+      case 'NURSE_PLACE_BROOD':
         return '#66ff99';
 
       // Leaving nest - light gray
@@ -264,9 +270,10 @@ export class Ant {
   #sensePhase(world, colony, config) {
     this._currentColony = colony;
 
-    if (['food', 'queen-food', 'brood-food'].includes(this.carrying?.type)) {
-      this.carryingType = 'food';
-    } else if (this.carryingType === 'food') {
+    const cargo = carryingTypeFor(this.carrying?.type);
+    if (cargo === 'food' || cargo === 'larva') {
+      this.carryingType = cargo;
+    } else if (this.carryingType === 'food' || this.carryingType === 'larva') {
       this.carryingType = 'none';
     }
 
@@ -400,8 +407,12 @@ export class Ant {
 
     if (this.role !== 'worker') return STAY_ACTION;
 
-    if (this.carrying?.type === 'brood-food') {
+    if (this.carrying?.type === 'brood-food' || this.carrying?.type === 'larva') {
       return roles.runNurseBehavior(this, world, colony, rng, config, context);
+    }
+
+    if (this.carrying?.type === 'stored-food') {
+      return roles.runStoreKeeperCarry(this, world, colony, rng, config, context);
     }
 
     if (this.carrying?.type === 'queen-food' || roles.isQueenFoodCourier(this, colony)) {

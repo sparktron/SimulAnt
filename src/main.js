@@ -161,6 +161,11 @@ const state = {
     broodGestationSeconds: 8,
     broodStarvationTicks: 600,
     larvaeCrowdingThreshold: 8,
+    // Nest chores (v0.83.0): how far an idle nurse/digger looks for misplaced
+    // brood or a crowded food stack, and the 3×3 pellet count (max 36) at
+    // which a digger starts thinning a stack.
+    nestChoreRadius: 24,
+    storeSpreadMinDensity: 16,
     workerEatNutrition: 25,
     // Promoted from a code-only `?? 30` fallback in vitals.js.
     nestEatCooldownTicks: 30,

@@ -781,6 +781,8 @@ export function getDefaultConfig() {
     broodGestationSeconds: 8,
     broodStarvationTicks: 600,
     larvaeCrowdingThreshold: 8,
+    nestChoreRadius: 24,
+    storeSpreadMinDensity: 16,
     workerEatNutrition: 25,
     // Promoted from a code-only `?? 30` fallback in vitals.js: ticks an ant
     // must wait between in-nest meals. Now tunable/sweepable.

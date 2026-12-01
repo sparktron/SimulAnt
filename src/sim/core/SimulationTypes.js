@@ -180,6 +180,8 @@ export function sanitizeTickConfig(config = {}) {
     broodFoodDrainRate: clampNonNegativeNumber(config.broodFoodDrainRate, 0),
     broodGestationSeconds: clampNonNegativeNumber(config.broodGestationSeconds, 1),
     larvaeCrowdingThreshold: Math.floor(clampFiniteRangeNumber(config.larvaeCrowdingThreshold, 8, 0, 100)),
+    nestChoreRadius: clampFiniteRangeNumber(config.nestChoreRadius, 24, 4, 64),
+    storeSpreadMinDensity: clampFiniteRangeNumber(config.storeSpreadMinDensity, 16, 4, 36),
 
     workerEatNutrition: clampFiniteRangeNumber(config.workerEatNutrition, 25, 0, 100),
     starvationRecoveryHealth: clampNonNegativeNumber(config.starvationRecoveryHealth, 0),

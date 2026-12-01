@@ -33,6 +33,14 @@ const CROWDING_RISE_PER_TICK = 0.002;
 const CROWDING_FALL_PER_TICK = 0.001;
 // Queens start senescing at the same fraction of life as workers (vitals.js).
 const QUEEN_SENESCENCE_START_FRACTION = 0.8;
+// Nest chores (v0.83.0). A nest task claim lapses this many ticks after its ant
+// last refreshed it.
+const NEST_TASK_TTL = 40;
+// A larva with this many larvae on its 8 neighbours is part of a pile.
+const BROOD_CLUSTER_LIMIT = 3;
+// Brood and spread food stay this many tunnel steps clear of an entrance mouth.
+const BROOD_MIN_MOUTH_DISTANCE = 5;
+const FOOD_MIN_MOUTH_DISTANCE = 4;
 
 function stepCrowding(value, overCapacity) {
   return overCapacity
@@ -136,6 +144,10 @@ export class Colony {
     // Derived from ants' carrying.dropPoint and rebuilt each update, so it is
     // never serialized and a reloaded game matches a live one.
     this._dropReservations = new Map();
+    // Nest chore claims, rebuilt each update from carried targets and nestTask:
+    // ration fetchers per larva tile, and the ant moving brood/food at a tile.
+    this._feedClaims = new Map();
+    this._taskClaims = new Map();
     this._nestDestinationFields = new Map();
     this._virtualFoodStored = 0;  // bootstrap food not backed by physical pellets
     this._aliveWorkerCount = 0;  // cache of alive worker count, updated each tick
@@ -252,6 +264,7 @@ export class Colony {
     // so a larger colony keeps more reserves without over-hoarding.
     this.foodStoreTarget = Math.max(100, this.ants.length * 5);
     this.#rebuildDropReservations();
+    this.#rebuildNestChoreClaims();
     // Lagged exit scent (default on since v0.74.0; see NestExitField.stepScent).
     this._exitScentMode = config?.exitScentField !== false;
     if (this._exitScentMode) this.#nestExitFieldInstance().stepScent(this.nestEntrances);
@@ -282,6 +295,7 @@ export class Colony {
     this.#runTrophallaxis(config);
 
     this.removeDeadAnts();
+    this.#syncCarriedLarvae();
 
     if (this.queen.alive) {
       this.#updateQueenPosition();
@@ -388,7 +402,10 @@ export class Colony {
   #broodWithin(x, y, radius, minUnderfedTicks) {
     for (const larva of this.larvae) {
       if (larva.stage > 4 || (larva.malnourishmentTicks ?? 0) < minUnderfedTicks) continue;
-      if (!this.isChamberTile(larva.x, larva.y)) continue;
+      if (larva.carriedBy != null || !this.isChamberTile(larva.x, larva.y)) continue;
+      // Walking distance is never shorter than the straight line: skip far
+      // larvae before building (and evicting) a destination field.
+      if (Math.hypot(larva.x - x, larva.y - y) > radius) continue;
       const distance = this.getNestDestinationField(larva.x, larva.y).distanceAt(x, y);
       if (distance >= 0 && distance <= radius) return true;
     }
@@ -585,7 +602,13 @@ export class Colony {
         const eggHealthCost = config.queenEggHealthCost ?? 0;
         this.queen.health = Math.max(0, this.queen.health - eggHealthCost);
         // Add new larva at stage 1
-        this.larvae.push({ stage: 1, progress: 0, eggNutrition: config.queenEggFoodCost });
+        // Laid where the queen sits; nurses carry it to a free brood tile.
+        const egg = { stage: 1, progress: 0, eggNutrition: config.queenEggFoodCost };
+        if (this.isChamberTile(this.queen.x, this.queen.y)) {
+          egg.x = this.queen.x;
+          egg.y = this.queen.y;
+        }
+        this.larvae.push(egg);
       }
     }
   }
@@ -658,9 +681,15 @@ export class Colony {
         continue;
       }
 
-      if (!this.isChamberTile(larva.x, larva.y)) {
-        const brood = this.findChamberTile(this.homeX + 4, this.homeY + 6);
-        if (brood) Object.assign(larva, brood);
+      if (larva.carriedBy == null && !this.isChamberTile(larva.x, larva.y)) {
+        // Off-chamber brood (fresh eggs of a queen in a tunnel, dropped or
+        // loaded larvae) goes to a free brood tile, not one shared pile tile.
+        const brood = this.findBroodTile(this.homeX + 4, this.homeY + 6, null, true)
+          ?? this.findChamberTile(this.homeX + 4, this.homeY + 6);
+        if (brood) {
+          larva.x = brood.x;
+          larva.y = brood.y;
+        }
       }
       const requestedProgress = Math.min(stageSeconds - larva.progress, dt * (1 - this.larvaeCrowding * 0.4));
       const requested = Math.max(0, requestedProgress * nutritionPerSecond);
@@ -1010,10 +1039,11 @@ export class Colony {
   }
 
   /**
-   * Spreads overcrowded larvae to reduce brood pile density.
-   * Called by nurse ants periodically.
+   * A nurse's tending pass: relieves the crowding slowdown on brood growth.
+   * (larvaeCrowding is count-based; the physical spreading of larvae is the
+   * nurses' brood chore, see findMisplacedLarva / findBroodTile.)
    */
-  spreadLarvae() {
+  relieveBroodCrowding() {
     if (this.larvae.length <= 4) return;
     // Each nurse tending pass reduces crowding, accelerating brood development.
     this.larvaeCrowding = Math.max(0, this.larvaeCrowding - 0.05);
@@ -1111,15 +1141,47 @@ export class Colony {
     return field;
   }
 
-  findHungryLarva(x, y, radius = 20) {
+  /**
+   * Nearest hungry larva by walking distance (straight line from the surface).
+   * With `ant`, larvae whose tile already has a ration on its way for every
+   * hungry larva there are skipped, so nurses spread over the brood instead
+   * of all fetching for the same nearest larva.
+   */
+  findHungryLarva(x, y, radius = 20, ant = null) {
     const underground = this.world.isUndergroundTile(x, y);
+    const candidates = [];
+    for (const larva of this.larvae) {
+      if (larva.stage > 4 || (larva.nutrition ?? 0) >= 1 || larva.carriedBy != null
+          || !this.isChamberTile(larva.x, larva.y)) continue;
+      const straight = Math.hypot(x - larva.x, y - larva.y);
+      if (straight <= radius) candidates.push({ larva, straight });
+    }
+    candidates.sort((a, b) => a.straight - b.straight);
+    let hungryPerTile = null;
+    const own = ant ? this.#ownFeedTarget(ant) : -1;
     let target = null;
     let best = Infinity;
-    for (const larva of this.larvae) {
-      if (larva.stage > 4 || (larva.nutrition ?? 0) >= 1 || !this.isChamberTile(larva.x, larva.y)) continue;
+    for (const { larva, straight } of candidates) {
+      if (straight >= best) break;
+      if (ant) {
+        const idx = this.world.index(larva.x, larva.y);
+        const claims = (this._feedClaims.get(idx) ?? 0) - (idx === own ? 1 : 0);
+        if (claims > 0) {
+          if (!hungryPerTile) {
+            hungryPerTile = new Map();
+            for (const other of this.larvae) {
+              if (other.stage > 4 || (other.nutrition ?? 0) >= 1 || other.carriedBy != null
+                  || !this.isChamberTile(other.x, other.y)) continue;
+              const key = this.world.index(other.x, other.y);
+              hungryPerTile.set(key, (hungryPerTile.get(key) ?? 0) + 1);
+            }
+          }
+          if (claims >= (hungryPerTile.get(idx) ?? 0)) continue;
+        }
+      }
       const distance = underground
         ? this.getNestDestinationField(larva.x, larva.y).distanceAt(x, y)
-        : Math.hypot(x - larva.x, y - larva.y);
+        : straight;
       if (distance < 0 || distance > radius || distance >= best) continue;
       best = distance;
       target = larva;
@@ -1127,9 +1189,20 @@ export class Colony {
     return target;
   }
 
+  #ownFeedTarget(ant) {
+    const cargo = ant.carrying;
+    if (cargo?.type === 'brood-food' && Number.isInteger(cargo.targetX) && this.world.inBounds(cargo.targetX, cargo.targetY)) {
+      return this.world.index(cargo.targetX, cargo.targetY);
+    }
+    const task = ant.nestTask;
+    if (task?.kind === 'feed' && this.world.inBounds(task.x, task.y)) return this.world.index(task.x, task.y);
+    return -1;
+  }
+
   findHungryLarvaAt(x, y) {
     return this.larvae.find((larva) => larva.x === x
       && larva.y === y
+      && larva.carriedBy == null
       && larva.stage <= 4
       && (larva.nutrition ?? 0) < 1
       && this.isChamberTile(larva.x, larva.y)) ?? null;
@@ -1137,6 +1210,46 @@ export class Colony {
 
   getNestRationPoint() {
     return this.findChamberTile(this.homeX - 4, this.homeY + 7);
+  }
+
+  /**
+   * Nearest storage tile to (x, y) a nurse can draw a ration from, by
+   * straight line (stacks are only placed on mouth-reachable chamber tiles,
+   * see findChamberTile). Falls back to the
+   * legacy ration point while bootstrap (virtual) food remains or the store
+   * holds no pellets.
+   */
+  findRationSource(x, y) {
+    if (this._virtualFoodStored > 0 || this._nestFoodTiles.size === 0) return this.getNestRationPoint();
+    const width = this.world.width;
+    let best = null;
+    let bestDistance = Infinity;
+    for (const idx of this._nestFoodTiles.keys()) {
+      const tx = idx % width;
+      const ty = (idx - tx) / width;
+      const distance = (tx - x) ** 2 + (ty - y) ** 2;
+      if (distance >= bestDistance || this.world.terrain[idx] !== TERRAIN.CHAMBER) continue;
+      best = { x: tx, y: ty };
+      bestDistance = distance;
+    }
+    return best ?? this.getNestRationPoint();
+  }
+
+  /**
+   * consumeFromStore, but drawing the pellets from storage tile (x, y) first,
+   * so a nurse's ration comes out of the stack it is standing at.
+   */
+  consumeRationAt(amount, x, y) {
+    if (this._virtualFoodStored > 0 || !this.isChamberTile(x, y) || this.#storageStack(x, y) === 0) {
+      return this.consumeFromStore(amount);
+    }
+    if (amount <= 0 || this.foodStored <= 0) return 0;
+    const consumed = Math.min(amount, this.foodStored);
+    this.foodStored -= consumed;
+    let fromPellets = this.#consumeNestFoodPellets(consumed, x, y);
+    if (fromPellets < consumed) fromPellets += this.#consumeNestFoodPellets(consumed - fromPellets);
+    this._foodLedgerAdjustment -= consumed - fromPellets;
+    return consumed;
   }
 
   consumeFromStore(amount) {
@@ -1290,13 +1403,18 @@ export class Colony {
     const x = this.homeX - 4;
     const y = this.homeY + 7;
     const ant = from?.carrying ? from : null;
+    // Foragers do not stack food on brood tiles (nurses would have to move it).
+    const brood = this.#larvaTileCounts();
+    const offBrood = (tx, ty) => !brood.has(this.world.index(tx, ty));
     if (ant) {
       // A claiming carrier packs the nearest tile with room (claims included).
       // Spreading carriers one per empty tile made the store drain much faster
       // (24-seed A/B: 3 seeds collapsed in famine).
-      return this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty, ant) > 0, entrance, from);
+      return this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty, ant) > 0 && offBrood(tx, ty), entrance, from)
+        ?? this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty, ant) > 0, entrance, from);
     }
-    return this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty) === 4, entrance, from)
+    return this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty) === 4 && offBrood(tx, ty), entrance, from)
+      ?? this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty) > 0 && offBrood(tx, ty), entrance, from)
       ?? this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty) > 0, entrance, from);
   }
 
@@ -1347,13 +1465,15 @@ export class Colony {
   }
 
   // Returns the nutrition actually taken from pellets (≤ amount).
-  #consumeNestFoodPellets(amount) {
+  // With a tile, only pellets on that tile are eaten.
+  #consumeNestFoodPellets(amount, tileX = null, tileY = null) {
     if (amount <= 0 || this.nestFoodPellets.length === 0) return 0;
     const before = this.nestFoodPellets.length;
     let remaining = amount;
 
     for (let i = this.nestFoodPellets.length - 1; i >= 0 && remaining > 0; i -= 1) {
       const pellet = this.nestFoodPellets[i];
+      if (tileX !== null && (Math.round(pellet.x) !== tileX || Math.round(pellet.y) !== tileY)) continue;
       const consumed = Math.min(remaining, pellet.amount);
       pellet.amount -= consumed;
       remaining -= consumed;
@@ -1368,6 +1488,325 @@ export class Colony {
       console.log(`[SimAnt][nest-food] nest food pellet count is now ${this.nestFoodPellets.length}`);
     }
     return amount - remaining;
+  }
+
+  // ---- Nest chores: idle nurses spread brood, idle diggers spread food ----
+  //
+  // Before v0.83.0 every egg and every stray larva landed on one chamber tile
+  // and foragers packed the store into one blob around the queen, so the whole
+  // nursing cohort worked one spot. Chores are claimed per tile (one ant per
+  // source or destination tile) so the ants doing them do not converge either.
+
+  #rebuildNestChoreClaims() {
+    this._feedClaims.clear();
+    this._taskClaims.clear();
+    for (const ant of this.ants) {
+      if (!ant.alive) continue;
+      const cargo = ant.carrying;
+      if (cargo && Number.isInteger(cargo.targetX) && Number.isInteger(cargo.targetY)) {
+        if (cargo.type === 'brood-food') this.#addFeedClaim(cargo.targetX, cargo.targetY);
+        else if (cargo.type === 'larva' || cargo.type === 'stored-food') {
+          this.#claimChoreTile(ant, cargo.targetX, cargo.targetY);
+        }
+      }
+      const task = ant.nestTask;
+      if (!task) continue;
+      if (!(task.until > this._updateCounter)) {
+        ant.nestTask = null;
+        continue;
+      }
+      if (task.kind === 'feed') this.#addFeedClaim(task.x, task.y);
+      else if (task.kind === 'larva' || task.kind === 'food') this.#claimChoreTile(ant, task.x, task.y);
+    }
+  }
+
+  #addFeedClaim(x, y) {
+    if (!this.world.inBounds(x, y)) return;
+    const idx = this.world.index(x, y);
+    this._feedClaims.set(idx, (this._feedClaims.get(idx) ?? 0) + 1);
+  }
+
+  #claimChoreTile(ant, x, y) {
+    if (!this.world.inBounds(x, y)) return;
+    const idx = this.world.index(x, y);
+    if (!this._taskClaims.has(idx)) this._taskClaims.set(idx, ant.id);
+  }
+
+  isChoreTileClaimed(x, y, ant = null) {
+    if (!this.world.inBounds(x, y)) return false;
+    const by = this._taskClaims.get(this.world.index(x, y));
+    return by !== undefined && by !== ant?.id;
+  }
+
+  /**
+   * Sets (or refreshes) an ant's nest chore. kind is 'feed' (fetching a ration
+   * for the larva at x, y), 'larva' / 'food' (walking to move brood / a pellet
+   * from x, y), or 'rest' (found nothing to do; skip searching for a while).
+   * Tasks expire unless refreshed, so a job change or death frees the claim.
+   */
+  setNestTask(ant, kind, x, y, ttl = NEST_TASK_TTL) {
+    const task = ant.nestTask;
+    const same = task?.kind === kind && task.x === x && task.y === y;
+    const since = same && Number.isFinite(task.since) ? task.since : this._updateCounter;
+    ant.nestTask = { kind, x, y, until: this._updateCounter + ttl, since };
+    if (same) return;
+    if (kind === 'feed') this.#addFeedClaim(x, y);
+    else if (kind === 'larva' || kind === 'food') this.#claimChoreTile(ant, x, y);
+  }
+
+  hasNestTask(ant, kind) {
+    return ant.nestTask?.kind === kind && ant.nestTask.until > this._updateCounter;
+  }
+
+  /** Ticks the ant has pursued its current nest task (same kind and tile). */
+  nestTaskAge(ant) {
+    return Number.isFinite(ant.nestTask?.since) ? this._updateCounter - ant.nestTask.since : 0;
+  }
+
+  #larvaTileCounts() {
+    const counts = new Map();
+    for (const larva of this.larvae) {
+      if (larva.carriedBy != null || !Number.isInteger(larva.x) || !Number.isInteger(larva.y)
+          || !this.world.inBounds(larva.x, larva.y)) continue;
+      const idx = this.world.index(larva.x, larva.y);
+      counts.set(idx, (counts.get(idx) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  // Sum of `valueAt` over the 8 neighbours of (x, y).
+  #aroundSum(x, y, valueAt) {
+    let sum = 0;
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if ((dx === 0 && dy === 0) || !this.world.inBounds(x + dx, y + dy)) continue;
+        sum += valueAt(this.world.index(x + dx, y + dy));
+      }
+    }
+    return sum;
+  }
+
+  #isQueenTile(x, y) {
+    return this.queen.alive && this.queen.x === x && this.queen.y === y;
+  }
+
+  // A larva a nurse should move: it shares its tile, lies on stored food or
+  // under the queen, sits by a mouth, or has BROOD_CLUSTER_LIMIT+ neighbours.
+  #isMisplacedLarva(larva, counts, exitField) {
+    const idx = this.world.index(larva.x, larva.y);
+    if ((counts.get(idx) ?? 0) > 1) return true;
+    if (this.#storageStack(larva.x, larva.y) > 0 || this.#isQueenTile(larva.x, larva.y)) return true;
+    const mouth = exitField.distanceAt(larva.x, larva.y);
+    if (mouth >= 0 && mouth < BROOD_MIN_MOUTH_DISTANCE) return true;
+    return this.#aroundSum(larva.x, larva.y, i => counts.get(i) ?? 0) >= BROOD_CLUSTER_LIMIT;
+  }
+
+  // Strict spots have at most one larva around them, so a placed larva is
+  // never itself misplaced and every move lowers the number of adjacent larva
+  // pairs (moves cannot cycle). The relaxed fallback only needs an empty tile.
+  #isBroodSpot(x, y, counts, exitField, ant, strict) {
+    if (counts.has(this.world.index(x, y)) || this.#storageStack(x, y) > 0 || this.#reservedSlots(x, y) > 0) return false;
+    if (this.#isQueenTile(x, y) || this.isChoreTileClaimed(x, y, ant)) return false;
+    const mouth = exitField.distanceAt(x, y);
+    if (mouth >= 0 && mouth < (strict ? BROOD_MIN_MOUTH_DISTANCE : 3)) return false;
+    return !strict || this.#aroundSum(x, y, i => counts.get(i) ?? 0) <= 1;
+  }
+
+  /**
+   * Nearest free brood tile to (nearX, nearY), reachable from `ant` when given:
+   * a well-spaced tile, or with `relaxed` (homing stray brood) any empty tile
+   * off the food when no well-spaced one is left. The brood chore stays
+   * strict so a moved larva is never itself misplaced.
+   */
+  findBroodTile(nearX, nearY, ant = null, relaxed = false) {
+    const counts = this.#larvaTileCounts();
+    const exitField = this.getNestExitField();
+    const from = ant && this.world.isUndergroundTile(ant.x, ant.y) ? ant : null;
+    const strict = this.findChamberTile(nearX, nearY, (x, y) => this.#isBroodSpot(x, y, counts, exitField, ant, true), null, from);
+    if (strict || !relaxed) return strict;
+    return this.findChamberTile(nearX, nearY, (x, y) => this.#isBroodSpot(x, y, counts, exitField, ant, false), null, from);
+  }
+
+  isBroodTileFree(x, y, ant = null, relaxed = false) {
+    return this.isChamberTile(x, y)
+      && this.#isBroodSpot(x, y, this.#larvaTileCounts(), this.getNestExitField(), ant, !relaxed);
+  }
+
+  /** Nearest (straight-line) misplaced larva within `radius` not claimed by another nurse. */
+  findMisplacedLarva(x, y, radius, ant = null) {
+    const counts = this.#larvaTileCounts();
+    const exitField = this.getNestExitField();
+    let best = null;
+    let bestDistance = Infinity;
+    for (const larva of this.larvae) {
+      if (larva.carriedBy != null || !this.isChamberTile(larva.x, larva.y)) continue;
+      const distance = Math.hypot(larva.x - x, larva.y - y);
+      if (distance > radius || distance >= bestDistance) continue;
+      if (this.isChoreTileClaimed(larva.x, larva.y, ant) || !this.#isMisplacedLarva(larva, counts, exitField)) continue;
+      best = larva;
+      bestDistance = distance;
+    }
+    return best;
+  }
+
+  findLarvaToMoveAt(x, y) {
+    if (!this.isChamberTile(x, y)) return null;
+    const counts = this.#larvaTileCounts();
+    const exitField = this.getNestExitField();
+    return this.larvae.find(larva => larva.carriedBy == null && larva.x === x && larva.y === y
+      && this.#isMisplacedLarva(larva, counts, exitField)) ?? null;
+  }
+
+  findCarriedLarva(ant) {
+    return this.larvae.find(larva => larva.carriedBy === ant.id) ?? null;
+  }
+
+  pickUpLarva(ant, larva, destination) {
+    larva.carriedBy = ant.id;
+    larva.x = ant.x;
+    larva.y = ant.y;
+    ant.carrying = { type: 'larva', targetX: destination.x, targetY: destination.y, ticks: 0 };
+    ant.carryingType = 'larva';
+    ant.nestTask = null;
+    this.#claimChoreTile(ant, destination.x, destination.y);
+  }
+
+  putDownLarva(ant, larva) {
+    if (larva) {
+      delete larva.carriedBy;
+      larva.x = ant.x;
+      larva.y = ant.y;
+    }
+    ant.carrying = null;
+    ant.carryingType = 'none';
+  }
+
+  // Carried larvae ride with their nurse; a larva whose carrier died or
+  // dropped it stays where it was (the brood update re-homes it if that is
+  // not a chamber tile).
+  #syncCarriedLarvae() {
+    let carriers = null;
+    for (const larva of this.larvae) {
+      if (larva.carriedBy == null) continue;
+      if (!carriers) {
+        carriers = new Map();
+        for (const ant of this.ants) {
+          if (ant.alive && ant.carrying?.type === 'larva') carriers.set(ant.id, ant);
+        }
+      }
+      const carrier = carriers.get(larva.carriedBy);
+      if (!carrier) {
+        delete larva.carriedBy;
+        continue;
+      }
+      larva.x = carrier.x;
+      larva.y = carrier.y;
+    }
+  }
+
+  #foodDensity(x, y) {
+    return this.#storageStack(x, y) + this.#aroundSum(x, y, i => this._nestFoodTiles.get(i) ?? 0);
+  }
+
+  /**
+   * Nearest storage tile within `radius` whose 3×3 pellet count is at least
+   * `minDensity` and that no other ant is already thinning. Returns
+   * { x, y, density } or null.
+   */
+  findCrowdedFoodTile(x, y, radius, minDensity, ant = null) {
+    const width = this.world.width;
+    let best = null;
+    let bestDistance = radius * radius;
+    for (const idx of this._nestFoodTiles.keys()) {
+      const tx = idx % width;
+      const ty = (idx - tx) / width;
+      const distance = (tx - x) ** 2 + (ty - y) ** 2;
+      if (distance > bestDistance || (best && distance === bestDistance)) continue;
+      if (this.isChoreTileClaimed(tx, ty, ant)) continue;
+      const density = this.#foodDensity(tx, ty);
+      if (density < minDensity) continue;
+      best = { x: tx, y: ty, density };
+      bestDistance = distance;
+    }
+    return best;
+  }
+
+  /**
+   * Nearest empty storage tile to (x, y) whose 3×3 pellet count is at most
+   * half of `sourceDensity`, off the brood, the queen and the mouths.
+   * Reachable from `ant` when given.
+   */
+  findFoodSpreadTile(x, y, sourceDensity, ant = null) {
+    const counts = this.#larvaTileCounts();
+    const exitField = this.getNestExitField();
+    const maxDensity = Math.floor(sourceDensity / 2);
+    const from = ant && this.world.isUndergroundTile(ant.x, ant.y) ? ant : null;
+    return this.findChamberTile(x, y, (tx, ty) => {
+      if (this.#storageStack(tx, ty) > 0 || this.#reservedSlots(tx, ty) > 0) return false;
+      if (counts.has(this.world.index(tx, ty)) || this.#isQueenTile(tx, ty)) return false;
+      if (this.isChoreTileClaimed(tx, ty, ant)) return false;
+      const mouth = exitField.distanceAt(tx, ty);
+      if (mouth >= 0 && mouth < FOOD_MIN_MOUTH_DISTANCE) return false;
+      return this.#foodDensity(tx, ty) <= maxDensity;
+    }, null, from);
+  }
+
+  storageStackAt(x, y) {
+    return this.world.inBounds(x, y) ? this.#storageStack(x, y) : 0;
+  }
+
+  foodDensityAt(x, y) {
+    return this.world.inBounds(x, y) ? this.#foodDensity(x, y) : 0;
+  }
+
+  /**
+   * Lifts the newest pellet off storage tile (x, y) for a store-keeper. The
+   * food stays in foodStored while carried (held in the non-pellet ledger), so
+   * moving it never looks like a store dip. Returns the nutrition lifted.
+   */
+  takeStoredPellet(ant, x, y, destination) {
+    for (let i = this.nestFoodPellets.length - 1; i >= 0; i -= 1) {
+      const pellet = this.nestFoodPellets[i];
+      if (Math.round(pellet.x) !== x || Math.round(pellet.y) !== y) continue;
+      this.nestFoodPellets.splice(i, 1);
+      this.#changeStorageStack(x, y, -1);
+      this.#applyNestCellFoodDelta(-pellet.amount, x, y);
+      this._foodLedgerAdjustment += pellet.amount;
+      ant.carrying = {
+        type: 'stored-food', pelletNutrition: pellet.amount, targetX: destination.x, targetY: destination.y, ticks: 0,
+      };
+      ant.carryingType = 'food';
+      ant.nestTask = null;
+      this.#claimChoreTile(ant, destination.x, destination.y);
+      return pellet.amount;
+    }
+    return 0;
+  }
+
+  /** Sets a store-keeper's carried pellet down on storage tile (x, y). */
+  placeStoredPellet(ant, x, y) {
+    const amount = ant.carrying?.type === 'stored-food' ? ant.carrying.pelletNutrition : 0;
+    if (!(amount > 0)) {
+      ant.carrying = null;
+      ant.carryingType = 'none';
+      return true;
+    }
+    if (!this.isFoodStorageAvailable(x, y)) return false;
+    this.nestFoodPellets.push({ x, y, amount });
+    this.#changeStorageStack(x, y, 1);
+    this.#applyNestCellFoodDelta(amount, x, y);
+    this._foodLedgerAdjustment -= amount;
+    ant.carrying = null;
+    ant.carryingType = 'none';
+    return true;
+  }
+
+  /** Any storage tile with room near (x, y), off the brood: a carried pellet's fallback home. */
+  findStoredPelletFallback(x, y, ant = null) {
+    const counts = this.#larvaTileCounts();
+    const from = ant && this.world.isUndergroundTile(ant.x, ant.y) ? ant : null;
+    return this.findChamberTile(x, y, (tx, ty) => this.#freeDropSlots(tx, ty) > 0
+      && !counts.has(this.world.index(tx, ty)) && !this.isChoreTileClaimed(tx, ty, ant), null, from);
   }
 
   /**
@@ -1644,6 +2083,7 @@ export class Colony {
         ...(ant.fieldMeal ? { fieldMeal: ant.fieldMeal } : {}),
         ...(ant.pursuit ? { pursuit: { ...ant.pursuit } } : {}),
         ...(Number.isFinite(ant._recruitBudget) ? { recruitBudget: ant._recruitBudget } : {}),
+        ...(ant.nestTask ? { nestTask: { ...ant.nestTask } } : {}),
       })),
     };
   }
@@ -1799,6 +2239,12 @@ export class Colony {
       }
       ant._lastNestEatTick = Number.isFinite(a.lastNestEatTick) ? a.lastNestEatTick : -Infinity;
       if (Number.isFinite(a.recruitBudget)) ant._recruitBudget = a.recruitBudget;
+      const task = a.nestTask;
+      if (task && ['feed', 'larva', 'food', 'rest'].includes(task.kind) && Number.isInteger(task.x)
+          && Number.isInteger(task.y) && Number.isFinite(task.until)) {
+        ant.nestTask = { kind: task.kind, x: task.x, y: task.y, until: task.until };
+        if (Number.isFinite(task.since)) ant.nestTask.since = task.since;
+      }
       return ant;
     });
     // Lagged exit scent carries history, so restore it rather than re-seeding
