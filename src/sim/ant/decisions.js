@@ -348,6 +348,9 @@ const NEST_HEAL_STEP_INTERVAL_TICKS = 4;
 // Resting ground starts this many walking steps from the nearest mouth, which
 // keeps healers out of the entrance shaft that every forager passes through.
 const NEST_HEAL_MIN_MOUTH_DISTANCE = 5;
+// An idle nest worker keeps moving while its 3×3 holds this many ants
+// (itself included), so idle workers spread instead of resting in a pile.
+const IDLE_CROWD_LIMIT = 4;
 
 // Recovery intent lives in its own flag, not in ant.state: eating from the
 // store mid-recovery overwrites state with EAT, which used to drop the
@@ -385,6 +388,26 @@ export function breederResidence(ant, world, colony, rng, context) {
 
 export function healInNest(ant, world, colony, rng) {
   return restOnNestGround(ant, world, colony, rng, 'HEAL_IN_NEST');
+}
+
+/**
+ * An idle nest worker (a nurse or digger with nothing to do) rests on nest
+ * ground away from the mouth, like a healing ant. Returns null when no
+ * resting ground is reachable from here.
+ */
+export function idleInNest(ant, world, colony, rng, state) {
+  // The first resting ground in from the mouth is usually the queen's
+  // chamber, so idle ants arriving there would pile up while drifting only
+  // every few ticks. While its 3×3 is crowded, an idle ant steps toward the
+  // emptiest neighbour every tick.
+  if (steering.localCrowd(colony, ant.x, ant.y) >= IDLE_CROWD_LIMIT) {
+    const drift = steering.driftWhileHealing(ant, world, colony, rng, NEST_HEAL_MIN_MOUTH_DISTANCE);
+    if (drift !== null) {
+      ant.state = state;
+      return drift ? movementAction(true) : STAY_ACTION;
+    }
+  }
+  return restOnNestGround(ant, world, colony, rng, state);
 }
 
 // Slow drift on resting ground away from the mouth. Returns null when no

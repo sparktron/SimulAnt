@@ -717,7 +717,11 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.83.0: nest chores (idle nurses spread brood, idle diggers spread food
   // stacks), nurse feed claims, rations drawn from the nearest stack, eggs laid
   // at the queen's tile, and the save gains ant.nestTask / larva.carriedBy.
-  assert.equal(replayHash, 2126042837);
+  // v0.83.1: idle nurses and diggers rest inside the nest instead of
+  // following the food trail out of the mouth, idle ants in a crowd keep
+  // drifting, and a digger keeps the dig front it chose while it stays open
+  // (the save gains ant.digFront).
+  assert.equal(replayHash, 562617151);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak
