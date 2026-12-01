@@ -152,19 +152,84 @@ Same setup as above. Old = v0.83.0 (`79ee191`), new = v0.83.1.
 - No nurse leaves the nest (6/6 seeds). Idle diggers outside fall by 70%.
 - The crowd at the mouth halves (−0.022 ± 0.002, 6/6 seeds).
 - Clump share doubles (+0.014 ± 0.003) but stays 12× below v0.82.1 (0.300).
-  The ants still clumped are mostly foragers in `REST_IN_NEST` around the
-  queen's tile (ab1: 2,677 of about 5,000 clumped samples). Nurses leashed to
-  the brood next to the queen now add to that crowd.
+  Nurses leashed to the brood next to the queen add to the crowd there. (An
+  earlier version of this note blamed foragers in `REST_IN_NEST`. That count
+  was of all deep ants, not clumped ones; see the follow-up investigation
+  below.)
 - Ants (−1.3 ± 7.2) and store minimum (−70 ± 207) show no significant change.
   The ledger drift is 0.
 - Wall time rises 20% (+8.5 ± 1.5 s per run). More workers now walk to
   distinct targets inside the nest, so the 24-entry destination-field cache
   (defect 7) misses more often.
 
+## Follow-up investigation: who is still clumped at v0.83.1 (not shipped)
+
+### Who is clumped
+
+Probe: `clump-who.mjs` (scratchpad), seed ab1, 6,000 ticks, sampled every 25
+ticks over t 3,001–6,000. It counts ants ≥ 5 steps from the mouth, by role,
+focus and state, and how many of those have ≥ 4 others in their 3×3.
+
+| role / state | deep samples | clumped | clumped share |
+|---|---|---|---|
+| soldier / `PATROL` | 967 | 136 | 14% |
+| forager / `REST_IN_NEST` | 2,677 | 66 | 2.5% |
+| forager / `EXIT_NEST` | 210 | 56 | 27% |
+| nurse (all brood states) | about 5,200 | 96 | 2% |
+| digger (dig + store chores) | about 4,100 | 77 | 2% |
+| **all** | **13,574** | **465** | **3.4%** |
+
+- Resting foragers are *not* the clump: only 2.5% of them are crowded.
+- The largest single group is patrolling soldiers: 29% of clumped samples,
+  and crowded 6× as often as the average deep ant. Within `patrolRadius` of
+  the entrance, `soldierPatrol` follows the home trail, which leads down the
+  shaft. So 40% of soldiers stand deep in the nest at any time
+  (`soldierDeep` 0.399), mostly around the queen's chamber, where the home
+  trail is strongest.
+- The rest of the clump is spread thinly over every role. No one group
+  dominates, and the total is low (3.4% of deep ants on ab1, 0.026 on the
+  6-seed mean).
+
+### Attempts
+
+All are 6 seeds × 6,000 ticks against v0.83.1 (the same probe as above, with
+soldier, starvation and combat metrics added). Δ is the paired mean ± SE.
+
+| variant | clump | soldierDeep | ants | combat deaths | min store |
+|---|---|---|---|---|---|
+| v0.83.1 baseline | 0.026 | 0.399 | 186.2 | 71.2 | 526 |
+| S: soldiers patrol the surface only | 0.017 | 0.122 | −32 ± 11 | 108 | ab5 store emptied |
+| A: crowd drift, 3×3 ≥ 4 | +0.002 ± 0.003 | 0.462 | +14 ± 9 | −7 ± 2 | −60 ± 245 |
+| B: crowd drift, 5×5 ≥ 7 | −0.004 ± 0.002 | 0.504 | +7 ± 8 | −19 ± 4 | −113 ± 141 |
+| C: crowd drift, 5×5 ≥ 4 | −0.008 ± 0.004 | 0.804 | +34 ± 8 | −41 ± 6 | −68 ± 150 (ab4 hit 0) |
+
+- **S** sends a soldier that has walked into the nest straight back to the
+  surface. It clears soldiers out of the nest, but the colony depends on that
+  time below: raids start only from the surface (`!context.inNest`), so more
+  soldiers raid and die. Population fell 32 ants. Rejected.
+- **A–C**: a soldier in `PATROL` on nest ground (≥ 5 exit steps) that is in a
+  crowd steps to the least crowded neighbour (`driftWhileHealing`), like idle
+  workers (`idleInNest`), instead of following the home trail.
+  - With the 3×3 test (A), the home trail pulls the soldier back to the
+    crowd's edge after each step. Clump is unchanged.
+  - The wider 5×5 test (B, C) works only by keeping soldiers below. The drift
+    never takes a soldier closer than 5 steps to the mouth, and with a low
+    threshold (C) it fires nearly everywhere in a busy nest. Soldiers then
+    stay deep 80% of the time.
+  - C's population gain (+34, 5/6 seeds) comes from fewer raids and combat
+    deaths (−41), not from declumping. It turns the patrol into a garrison,
+    a change to soldier behaviour, so it was not shipped as a clump fix.
+  - Mouth crowding rises in every drift variant (+0.003 to +0.012).
+
+**Do not retry:** a surface-only soldier patrol (S). It costs about 30 ants.
+
+**Decision pending:** whether soldiers should garrison the nest (variant C).
+
 ## Follow-ups
 
-- Spread resting foragers away from the queen's chamber (the main remaining
-  nest clump).
+- Decide whether soldiers should garrison the nest (variant C above: +34
+  ants, combat deaths −58%, soldiers 80% below). Treat it as a soldier
+  behaviour change, not a clump fix.
 - Enlarge or restructure the destination-field cache (defect 7).
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
   brood chore. It could become spacing-based or be retired.
