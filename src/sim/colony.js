@@ -1078,6 +1078,23 @@ export class Colony {
   }
 
   /**
+   * The front at (x, y) if it is still listed and open to this ant (same
+   * filter as getActiveDigFrontPosition), else null. Lets a digger keep the
+   * front it chose instead of re-picking the straight-line nearest each tick.
+   */
+  getOpenDigFrontAt(x, y, antId) {
+    if (!this._digFronts) return null;
+    for (let i = 0; i < this._digFronts.length; i += 1) {
+      const front = this._digFronts[i];
+      if (front.x !== x || front.y !== y) continue;
+      if (front.staffed === false) return null;
+      if (front.diggerId != null && front.diggerId !== antId) return null;
+      return front;
+    }
+    return null;
+  }
+
+  /**
    * Called by DigSystem each tick to expose active front positions to colony.
    */
   setDigFronts(fronts) {
@@ -2084,6 +2101,7 @@ export class Colony {
         ...(ant.pursuit ? { pursuit: { ...ant.pursuit } } : {}),
         ...(Number.isFinite(ant._recruitBudget) ? { recruitBudget: ant._recruitBudget } : {}),
         ...(ant.nestTask ? { nestTask: { ...ant.nestTask } } : {}),
+        ...(ant.digFront ? { digFront: { x: ant.digFront.x, y: ant.digFront.y } } : {}),
       })),
     };
   }
@@ -2209,6 +2227,8 @@ export class Colony {
       ant.state = a.state || ant.state;
       ant.raiding = a.raiding === true;
       ant._recoveringInNest = a.recoveringInNest === true;
+      ant.digFront = Number.isInteger(a.digFront?.x) && Number.isInteger(a.digFront?.y)
+        ? { x: a.digFront.x, y: a.digFront.y } : null;
       ant._broodReversion = a.broodReversion === true;
       ant.fieldMeal = a.fieldMeal === 'recover' || a.fieldMeal === 'pickup' ? a.fieldMeal : null;
       if (typeof a.pursuit?.targetId === 'string' && Number.isFinite(a.pursuit.until)) {

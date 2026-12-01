@@ -213,3 +213,60 @@ test('a larva is dropped where its carrier dies', () => {
   assert.equal(larva.carriedBy, undefined);
   assert.ok(colony.isChamberTile(larva.x, larva.y));
 });
+
+test('idle nurses and diggers stay inside the nest', () => {
+  const sim = new SimulationCore('idle-stay-in');
+  const config = choreConfig();
+  const { colony, world, rng } = sim;
+  const tile = colony.findBroodTile(colony.homeX + 4, colony.homeY + 6);
+  const larva = fedLarva(tile.x, tile.y);
+  colony.larvae = [larva];
+  colony.queen.brood = 0;
+  const nurse = worker(colony, rng, 'nurse', tile.x, tile.y);
+  const digger = worker(colony, rng, 'dig', tile.x, tile.y);
+  colony.ants = [nurse, digger];
+  colony.setDigFronts([]);
+  colony.rebuildAntGridFromAnts();
+
+  const leash = config.nurseBroodSensingRadius * 0.5;
+  for (let i = 0; i < 1500; i += 1) {
+    for (const ant of colony.ants) ant.hunger = ant.hungerMax;
+    nurse.workFocus = 'nurse';
+    digger.workFocus = 'dig';
+    colony.update(config);
+    larva.nutrition = 50;  // never hungry: the nurse has nothing to do
+    assert.ok(world.isUndergroundTile(nurse.x, nurse.y), `idle nurse left the nest at tick ${i}`);
+    assert.ok(world.isUndergroundTile(digger.x, digger.y), `idle digger left the nest at tick ${i}`);
+  }
+  const live = colony.larvae.find(l => l.carriedBy == null) ?? larva;
+  assert.ok(Math.hypot(nurse.x - live.x, nurse.y - live.y) <= leash + 1.5, 'the idle nurse stays near the brood');
+});
+
+test('a digger keeps the dig front it chose until another digger takes it', () => {
+  const sim = new SimulationCore('dig-commit');
+  const config = choreConfig();
+  const { colony, world, rng } = sim;
+  colony.larvae = [];
+  const start = colony.findBroodTile(colony.homeX + 4, colony.homeY + 6);
+  const far = colony.findBroodTile(start.x + 8, start.y);
+  const near = colony.findBroodTile(start.x - 3, start.y);
+  const dist = p => Math.hypot(p.x - start.x, p.y - start.y);
+  assert.ok(dist(far) > dist(near) && dist(near) > Math.SQRT2, 'the other front is nearer by straight line');
+  const digger = worker(colony, rng, 'dig', start.x, start.y);
+  colony.ants = [digger];
+  colony.rebuildAntGridFromAnts();
+  const front = (p, diggerId = null) => ({ x: p.x, y: p.y, staffed: true, diggerId });
+
+  colony.setDigFronts([front(far), front(near)]);
+  digger.digFront = { x: far.x, y: far.y };
+  const field = colony.getNestDestinationField(far.x, far.y);
+  const before = field.distanceAt(digger.x, digger.y);
+  digger.update(world, colony, rng, config);
+  assert.equal(digger.state, 'DIG_MOVE_TO_FRONT');
+  assert.deepEqual(digger.digFront, { x: far.x, y: far.y }, 'the chosen front is kept');
+  assert.ok(field.distanceAt(digger.x, digger.y) < before, 'and the digger walks toward it');
+
+  colony.setDigFronts([front(far, 'ant-someone-else'), front(near)]);
+  digger.update(world, colony, rng, config);
+  assert.deepEqual(digger.digFront, { x: near.x, y: near.y }, 'a front another digger took is dropped');
+});

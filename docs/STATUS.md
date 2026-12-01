@@ -1,6 +1,19 @@
 # Current Status
 
-**Updated:** 2026-12-01 · **Branch:** `master` · **Release:** `v0.83.0` · **Commit:** the `v0.83.0` commit (`git log --grep v0.83.0`)
+**Updated:** 2026-12-01 · **Branch:** `master` · **Release:** `v0.83.1` · **Commit:** the `v0.83.1` commit (`git log --grep v0.83.1`)
+
+## Idle nurses and diggers stay inside the nest — 2026-12-01, v0.83.1
+
+- Idle nurses and diggers no longer follow the food trail out of the mouth.
+  They rest on nest ground, keep moving while crowded, and nurses stay near
+  the brood. Diggers keep the dig front they chose, which fixes a
+  pre-existing two-tile flip-flop (`docs/nest-chores-experiment.md`).
+- A/B ab1..ab6 × 6,000 ticks vs v0.83.0: nurses out **0.004 → 0**, idle
+  diggers out **0.025 → 0.007**, mouth crowd **0.048 → 0.026**. Clump share
+  0.012 → 0.026 (still 12× below v0.82.1). Ants and store unchanged. 20%
+  slower.
+- Follow-ups: resting foragers crowd the queen's chamber; the
+  destination-field cache (24 entries) thrashes.
 
 ## Nest chores end brood and food clumping — 2026-12-01, v0.83.0
 
@@ -12,8 +25,8 @@
   adjacent larva pairs per larva **5.15 → 0.33**, densest food 3×3 **35.4 →
   16.9**. Ants unchanged (186.7 → 187.5). Store minimum not worse. Ledger
   exact. Same runtime.
-- Follow-ups: idle nurses still wander out of the nest; the destination-field
-  cache (24 entries) thrashes.
+- Follow-ups: idle nurses still wander out of the nest (fixed in v0.83.1); the
+  destination-field cache (24 entries) thrashes.
 
 ## Faster queen laying: +38 ants — 2026-11-30 (no release, decision pending)
 

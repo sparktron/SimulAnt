@@ -416,7 +416,8 @@ function stepAntInDir(ant, colony, dir) {
  * Own-colony ants on the 3x3 block centred on (x,y): a cheap local-density
  * reading, so a healer steps toward open floor rather than a standing group.
  */
-function localCrowd(colony, x, y) {
+/** Ants on the 3×3 around (x, y), the ant standing there included. */
+export function localCrowd(colony, x, y) {
   let total = 0;
   for (let dy = -1; dy <= 1; dy += 1) {
     for (let dx = -1; dx <= 1; dx += 1) total += colony.countAntsAt(x + dx, y + dy);

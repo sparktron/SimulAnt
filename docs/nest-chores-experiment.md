@@ -27,7 +27,7 @@ nurses and diggers when they have nothing else to do.
    cache holds 24 entries. With many distinct nest targets it evicts
    constantly. Runtime is unchanged in this A/B, but it caps how many distinct
    chore targets are cheap.
-8. **Idle nurses wander onto the surface (not fixed, follow-up).** A nurse
+8. **Idle nurses wander onto the surface (fixed in v0.83.1, below).** A nurse
    with no hungry larva and no chore falls through to the generic wander and
    can leave the nest.
 
@@ -102,9 +102,69 @@ or survival gain.
 - `storeSpreadMinDensity` (default 16, 4–36): the 3×3 pellet density at which
   a digger starts thinning a stack.
 
+## v0.83.1: idle nurses and diggers stay inside; diggers keep their dig front
+
+### Defects
+
+1. **The idle fallback led out of the nest.** A nurse or digger with nothing
+   to do fell through to `moveByPheromone(..., 'food', entrance)`, which
+   follows the food trail, and the food trail leads out of the mouth.
+2. **Idle ants piled on the queen's chamber.** The first fix rested them on
+   nest ground (≥ 5 exit steps from the mouth). The queen's chamber is the
+   first such ground in from the mouth, so idle ants stopped there, and clump
+   share rose from 0.012 to 0.052.
+3. **Dig-front flip-flop (pre-existing).** `getActiveDigFrontPosition` picks
+   the straight-line nearest front every tick. Between two fronts whose
+   walking routes lead opposite ways, a digger stepped toward one, became
+   closer to the other, and turned back, forever. Seen on ab1 at
+   (77,152)/(77,153) between fronts (82,155) and (76,158). Defect 1 had hidden
+   this by sending idle diggers outside.
+
+### Fixes
+
+- `idleInNest` (decisions.js): an idle nurse or digger rests on nest ground.
+  While its 3×3 holds ≥ 4 ants (itself included) it drifts to the least
+  crowded neighbour every tick instead of resting.
+- An idle nurse stays within half of `nurseBroodSensingRadius` (10 tiles) of
+  the nearest uncarried larva, or of the queen when there is no brood.
+- A digger keeps `ant.digFront` while `colony.getOpenDigFrontAt` still lists
+  it as open and unclaimed by another digger. It drops the front when it has
+  no route. `digFront` round-trips through save/load.
+
+### A/B
+
+Same setup as above. Old = v0.83.0 (`79ee191`), new = v0.83.1.
+
+- *Nurses out*: share of nurse-focus ants above ground.
+- *Diggers out*: share of dig-focus ants without dirt above ground.
+- *Mouth band*: share of workers within 5 exit steps of the mouth.
+
+| seed | nurses out | diggers out | mouth band | clump | ants | min store | sec |
+|---|---|---|---|---|---|---|---|
+| ab1 | 0.004 → 0.000 | 0.010 → 0.000 | 0.045 → 0.022 | 0.012 → 0.034 | 188 → 200 | 475 → 536 | 42.0 → 53.4 |
+| ab2 | 0.001 → 0.000 | 0.006 → 0.003 | 0.043 → 0.026 | 0.013 → 0.037 | 191 → 190 | 659 → 882 | 38.0 → 51.7 |
+| ab3 | 0.007 → 0.000 | 0.022 → 0.010 | 0.056 → 0.026 | 0.014 → 0.025 | 184 → 206 | 739 → 937 | 43.5 → 52.6 |
+| ab4 | 0.003 → 0.000 | 0.006 → 0.012 | 0.046 → 0.029 | 0.013 → 0.027 | 187 → 188 | 1128 → 165 | 46.5 → 53.1 |
+| ab5 | 0.002 → 0.000 | 0.066 → 0.000 | 0.050 → 0.030 | 0.016 → 0.024 | 183 → 167 | 89 → 506 | 46.2 → 49.6 |
+| ab6 | 0.008 → 0.000 | 0.039 → 0.020 | 0.048 → 0.024 | 0.005 → 0.010 | 192 → 166 | 480 → 127 | 37.4 → 43.9 |
+| **mean** | **0.004 → 0.000** | **0.025 → 0.007** | **0.048 → 0.026** | **0.012 → 0.026** | **187.5 → 186.2** | **595 → 526** | **42.3 → 50.7** |
+
+- No nurse leaves the nest (6/6 seeds). Idle diggers outside fall by 70%.
+- The crowd at the mouth halves (−0.022 ± 0.002, 6/6 seeds).
+- Clump share doubles (+0.014 ± 0.003) but stays 12× below v0.82.1 (0.300).
+  The ants still clumped are mostly foragers in `REST_IN_NEST` around the
+  queen's tile (ab1: 2,677 of about 5,000 clumped samples). Nurses leashed to
+  the brood next to the queen now add to that crowd.
+- Ants (−1.3 ± 7.2) and store minimum (−70 ± 207) show no significant change.
+  The ledger drift is 0.
+- Wall time rises 20% (+8.5 ± 1.5 s per run). More workers now walk to
+  distinct targets inside the nest, so the 24-entry destination-field cache
+  (defect 7) misses more often.
+
 ## Follow-ups
 
-- Keep idle nurses inside the nest (defect 8).
+- Spread resting foragers away from the queen's chamber (the main remaining
+  nest clump).
 - Enlarge or restructure the destination-field cache (defect 7).
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
   brood chore. It could become spacing-based or be retired.

@@ -14,6 +14,7 @@
 import * as steering from './steering.js';
 import * as navigation from './navigation.js';
 import { movementAction, STAY_ACTION } from './action-result.js';
+import { idleInNest } from './decisions.js';
 
 // Nest chores (v0.83.0): idle nurses move misplaced brood to free, spaced
 // tiles; idle diggers thin crowded food stacks. Ticks a chore may run before
@@ -178,10 +179,40 @@ export function runNurseBehavior(ant, world, colony, rng, config, context) {
   const chore = runBroodChore(ant, world, colony, rng, config);
   if (chore) return chore;
 
-  // Default: wander nest exploring.
-  // Phase 3: nurse idle wander uses the correlated random walk too.
-  steering.updateWanderHeading(ant, rng, world, config);
-  return movementAction(steering.moveByPheromone(ant, world, rng, config, 'food', context.entrance));
+  return idleNurse(ant, world, colony, rng, config);
+}
+
+/**
+ * A nurse with no larva to feed or move stays inside, within half its brood
+ * sensing radius of the nearest larva (or the queen, before there is any
+ * brood), so it notices the next hungry larva. It rests on nest ground there.
+ * (Before v0.83.1 the idle fallback followed the food trail, which leads out
+ * through the mouth, so idle nurses shuttled in and out of the nest.)
+ */
+function idleNurse(ant, world, colony, rng, config) {
+  ant.state = 'NURSE';
+  const anchor = nearestBroodAnchor(ant, colony);
+  const leash = Math.max(2, (config.nurseBroodSensingRadius ?? 20) * 0.5);
+  if (anchor && Math.hypot(anchor.x - ant.x, anchor.y - ant.y) > leash) {
+    return movementAction(steering.moveTowardNest(ant, world, colony, anchor, rng));
+  }
+  return idleInNest(ant, world, colony, rng, 'NURSE') ?? STAY_ACTION;
+}
+
+function nearestBroodAnchor(ant, colony) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const larva of colony.larvae) {
+    if (larva.carriedBy != null || !Number.isInteger(larva.x) || !Number.isInteger(larva.y)) continue;
+    const distance = (larva.x - ant.x) ** 2 + (larva.y - ant.y) ** 2;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = larva;
+    }
+  }
+  if (best) return { x: best.x, y: best.y };
+  const queen = colony.queen;
+  return queen?.alive && colony.isChamberTile(queen.x, queen.y) ? { x: queen.x, y: queen.y } : null;
 }
 
 /**
@@ -213,13 +244,21 @@ export function runDiggerBehavior(ant, world, colony, rng, config, context) {
     world.depositToHome(idx, config.depositHome * 1.4, config.pheromoneMaxClamp, colony.id);
   }
 
-  // Move toward the nearest active dig front
-  const digTarget = colony.getActiveDigFrontPosition(ant.x, ant.y, config.digRecruitRadius ?? 16, ant.id);
+  // Keep the front chosen earlier while it stays open; otherwise take the
+  // nearest active one. Re-picking the straight-line nearest every tick made
+  // a digger between two fronts whose walking routes lead opposite ways step
+  // back and forth on two tiles forever (v0.83.1).
+  const kept = ant.digFront ? colony.getOpenDigFrontAt(ant.digFront.x, ant.digFront.y, ant.id) : null;
+  const digTarget = kept
+    ?? colony.getActiveDigFrontPosition(ant.x, ant.y, config.digRecruitRadius ?? 16, ant.id);
+  ant.digFront = digTarget ? { x: digTarget.x, y: digTarget.y } : null;
   if (digTarget) {
     const distToFront = Math.hypot(ant.x - digTarget.x, ant.y - digTarget.y);
     if (distToFront > Math.SQRT2) {
       ant.state = 'DIG_MOVE_TO_FRONT';
-      return movementAction(steering.moveTowardNest(ant, world, colony, digTarget, rng));
+      const moved = steering.moveTowardNest(ant, world, colony, digTarget, rng);
+      if (!moved) ant.digFront = null;  // no route from here: re-pick next tick
+      return movementAction(moved);
     }
     // At the front — wander nearby so DigSystem can assign us
     ant.state = 'DIG_AT_FRONT';
@@ -229,10 +268,9 @@ export function runDiggerBehavior(ant, world, colony, rng, config, context) {
   const chore = runStoreChore(ant, world, colony, rng, config);
   if (chore) return chore;
 
-  // Wander near current position in tunnels.
-  // Phase 3: digger at-front wander uses the correlated random walk too.
-  steering.updateWanderHeading(ant, rng, world, config);
-  return movementAction(steering.moveByPheromone(ant, world, rng, config, 'food', context.entrance));
+  // Nothing to dig or tidy: rest on nest ground away from the mouth (before
+  // v0.83.1 this followed the food trail out of the nest).
+  return idleInNest(ant, world, colony, rng, 'DIG') ?? STAY_ACTION;
 }
 
 function restFromChores(ant, colony) {
