@@ -12,8 +12,14 @@
   diggers out **0.025 → 0.007**, mouth crowd **0.048 → 0.026**. Clump share
   0.012 → 0.026 (still 12× below v0.82.1). Ants and store unchanged. 20%
   slower.
-- Follow-ups: resting foragers crowd the queen's chamber; the
-  destination-field cache (24 entries) thrashes.
+- Follow-ups: the destination-field cache (24 entries) thrashes. The
+  remaining nest clump (3.4% of deep ants) is spread over every role. The
+  largest group is patrolling soldiers that follow the home trail down to the
+  queen's chamber; resting foragers are not the cause. A soldier crowd-drift
+  fix only worked by keeping soldiers below 80% of the time (+34 ants, combat
+  deaths −58%). That is a soldier-garrison decision, so it was not shipped. A
+  surface-only patrol cost 32 ants (do not retry). Details:
+  `docs/nest-chores-experiment.md`.
 
 ## Nest chores end brood and food clumping — 2026-12-01, v0.83.0
 
