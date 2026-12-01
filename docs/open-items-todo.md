@@ -2,6 +2,38 @@
 
 Status checked against landed `master` at **v0.76.0** on 2026-11-28.
 
+## Open questions and pending decisions
+
+Things measured but not decided, and questions raised by experiments but not
+yet tested. Move an entry out when it is decided or answered.
+
+### Decisions waiting on the user
+
+- **Make `queenEggTicks` 15 the default? (raised 2026-11-30)** Default is 20.
+  A/B (`docs/queen-egg-rate-experiment.md`, ab1..ab24 × 16,000 ticks):
+  - 15: +38.17 ± 3.27 ants in ticks 8,001–16,000 (24/24 seeds), mean store
+    unchanged (+4%, n.s.), no queen deaths, starvation 0.77 per colony. Passes
+    every pre-registered test.
+  - 10: +83.96 ants, but starvation 1.13 per colony fails the safety bar.
+  - Cost of 15: the store runs dry at least once in 20 of 48 colonies (8 at
+    default), queen health 0.91 → 0.86, and combat deaths rise almost
+    one-for-one with extra births.
+  - Recommendation: adopt 15. It is a balance change, so it is the user's
+    call. If adopted, 9,000-tick baselines shift by about +42 ants.
+
+### Open questions (not yet tested)
+
+- Do e15's more frequent store stockouts cause trouble over 30,000 ticks?
+- Is there a better laying interval between 10 and 15 (e.g. 12)?
+- Does food value per pellet (E5) still matter, now that food does not limit
+  population? Probably changes stores, not ant counts.
+- Long-run (30,000-tick) effect of the 0.65 courier threshold, and whether a
+  threshold above 0.65 adds anything.
+- Worker heir restore: 1.0 hunger (the breeder setting) or other health
+  levels were not tested.
+- Do queens die under stress (famine, raids)? The natural census found none
+  in normal runs.
+
 ## Completed
 
 1. ✅ Implemented `diffIntervalTicks` cadence gating for diffusion while keeping evaporation active each tick.
@@ -249,4 +281,4 @@ program below.
     - Laying interval A/B (2026-11-30, `docs/queen-egg-rate-experiment.md`):
       `queenEggTicks` 15 vs 20 gives +38.17 ± 3.27 window ants (24/24 seeds)
       with the store intact; 10 gives +84 but fails the starvation bar.
-      **Open:** adopt 15 as the default (user's balance decision).
+      Adoption is pending; see "Open questions and pending decisions" above.
