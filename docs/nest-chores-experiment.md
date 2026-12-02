@@ -23,10 +23,10 @@ nurses and diggers when they have nothing else to do.
    (density 36, the maximum). Some of those stacks sat on the brood tile.
 6. **Carried cargo rendered wrong.** `carryingType` was not synced for food or
    larva cargo in every path (now centralised in `carryingTypeFor`).
-7. **Destination-field LRU thrash (not fixed, follow-up).** The per-target BFS
-   cache holds 24 entries. With many distinct nest targets it evicts
-   constantly. Runtime is unchanged in this A/B, but it caps how many distinct
-   chore targets are cheap.
+7. **Destination-field cache thrash (fixed in v0.83.2, below).** The
+   per-target BFS cache held 24 entries and evicted first-in-first-out. With
+   many distinct nest targets it evicted constantly. Runtime is unchanged in
+   this A/B, but it capped how many distinct chore targets were cheap.
 8. **Idle nurses wander onto the surface (fixed in v0.83.1, below).** A nurse
    with no hungry larva and no chore falls through to the generic wander and
    can leave the nest.
@@ -228,8 +228,76 @@ soldier crowd near the queen is acceptable as long as foragers and workers do
 not clump, and they don't (2–2.5% crowded, table above). Variant C was not
 adopted.
 
+## v0.83.2: destination-field cache (defect 7)
+
+### Measured cost at v0.83.1
+
+Probe: `cache-probe.mjs` (scratchpad), seed ab1, 6,000 ticks, one process.
+
+- `getNestDestinationField` took **3.2 s of a 19.3 s run (16%)**.
+- It was called 173,033 times for 2,265 distinct targets, about 15 distinct
+  targets per tick.
+- **13,175 fields were built from scratch** because the target was not cached.
+  The cache evicted first-in-first-out, so a hit did not protect a target, and
+  each new field allocated two world-sized `Int32Array`s (512 KB).
+- **24,053 cached fields were rebuilt in full because the terrain changed.**
+  Every dug tile bumps `terrainVersion`, which made every cached field stale.
+
+### Fix
+
+- **The cache is least-recently-used and holds 64 targets**
+  (`NEST_DESTINATION_FIELD_CACHE_SIZE`). A hit moves the target to the back.
+  An evicted field's array is reused for the new target.
+- **Fields catch up on dug tiles instead of rebuilding.**
+  - `World` keeps a ring log of the tile each `setTerrain` wrote (the last 256
+    writes, `TERRAIN_LOG_SIZE`). `terrainChangeAt(version)` reads it. A bulk
+    write (`markTerrainDirty`) logs -1.
+  - `NestExitField.ensureCurrent` replays the writes since its version. An
+    opened tile can only shorten paths, so each one is relaxed outward from
+    its reached neighbours. Each queued tile first pulls the smallest of all
+    its reached neighbours.
+  - It rebuilds in full when:
+    - the log does not cover the gap;
+    - a write was a bulk write;
+    - a mouth tile changed;
+    - a reached tile was closed, since that can lengthen paths anywhere.
+  - The result equals a rebuild exactly. It is checked against a fresh
+    rebuild on every cached field of a 1,500-tick run, and by randomised dig
+    tests. The replay hash is unchanged.
+- One BFS queue is shared by all fields, so each field holds only its distance
+  array (256 KB). 64 fields use 16 MB, against 12 MB for 24 fields before.
+- Switching the exit field into lagged-scent mode now forces a rebuild if it
+  ever returns to instant mode. Before, scent values could pass as instant
+  distances until the next terrain change.
+
+### A/B: wall time
+
+Old = v0.83.1 (a worktree of `86b7fc0`), new = v0.83.2. Seeds ab1..ab6,
+6,000 ticks each, two rounds. Both arms ran at the same time (12 processes
+on 20 cores), so they shared the load equally.
+
+| seed | old s (round 1 / round 2) | new s (round 1 / round 2) | change |
+|---|---|---|---|
+| ab1 | 41.2 / 42.2 | 37.2 / 40.2 | −7.2% |
+| ab2 | 41.2 / 42.6 | 37.7 / 38.2 | −9.4% |
+| ab3 | 41.1 / 41.7 | 39.1 / 38.4 | −6.4% |
+| ab4 | 42.1 / 42.0 | 39.6 / 39.6 | −5.8% |
+| ab5 | 40.5 / 40.8 | 36.3 / 38.5 | −8.0% |
+| ab6 | 35.5 / 37.4 | 34.1 / 33.5 | −7.3% |
+| **mean** | **40.7** | **37.7** | **−3.0 ± 0.2 s (−7.4%)** |
+
+- All 6 seeds are faster. Every simulation metric is identical between the
+  arms (ants, clump, store, soldiers, deaths), as expected for a pure cache
+  change.
+- In one process (cache-probe, ab1):
+  - Destination-field time falls from **3.18 s to 0.52 s (−84%)**.
+  - Fields built from scratch fall from 13,175 to 5,097.
+  - The `findChamberTile` field falls from 126 ms to 4 ms.
+  - The whole run falls from 19.3 s to 16.2 s (−16%).
+- Under 12-way load the saving is smaller (−7.4%), as memory bandwidth, not
+  the BFS, limits each process. v0.83.1 had added +20% under the same load.
+
 ## Follow-ups
 
-- Enlarge or restructure the destination-field cache (defect 7).
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
   brood chore. It could become spacing-based or be retired.

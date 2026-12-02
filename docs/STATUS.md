@@ -1,6 +1,19 @@
 # Current Status
 
-**Updated:** 2026-12-01 · **Branch:** `master` · **Release:** `v0.83.1` · **Commit:** the `v0.83.1` commit (`git log --grep v0.83.1`)
+**Updated:** 2026-12-02 · **Branch:** `master` · **Release:** `v0.83.2` · **Commit:** the `v0.83.2` commit (`git log --grep v0.83.2`)
+
+## Destination-field cache stops thrashing — 2026-12-02, v0.83.2
+
+- The per-target nest walking-distance cache is now least-recently-used and
+  holds 64 targets, up from 24 (first-in-first-out). It reuses evicted
+  fields. Stale fields catch up on dug tiles from a terrain-write log instead
+  of rebuilding, with the same distances as a rebuild.
+- Simulation output is bit-identical: the replay hash is unchanged and all
+  metrics match per seed.
+- A/B ab1..ab6 × 6,000 ticks × 2 rounds vs v0.83.1: wall time
+  **40.7 → 37.7 s (−7.4%, 6/6 seeds)** under 12-way load. In one process,
+  destination-field time falls 84% and the run 16%
+  (`docs/nest-chores-experiment.md`).
 
 ## Idle nurses and diggers stay inside the nest — 2026-12-01, v0.83.1
 
@@ -12,8 +25,8 @@
   diggers out **0.025 → 0.007**, mouth crowd **0.048 → 0.026**. Clump share
   0.012 → 0.026 (still 12× below v0.82.1). Ants and store unchanged. 20%
   slower.
-- Follow-ups: the destination-field cache (24 entries) thrashes. The
-  remaining nest clump (3.4% of deep ants) is spread over every role. The
+- Follow-ups: the destination-field cache (24 entries) thrashes (fixed in
+  v0.83.2). The remaining nest clump (3.4% of deep ants) is spread over every role. The
   largest group is patrolling soldiers that follow the home trail down to the
   queen's chamber; resting foragers are not the cause. A soldier crowd-drift
   fix only worked by keeping soldiers below 80% of the time (+34 ants, combat

@@ -1,4 +1,5 @@
 import { DIRS } from '../ant/constants.js';
+import { TERRAIN_LOG_SIZE } from '../world.js';
 
 /*
     Per-colony walking-distance field from every underground tile to the
@@ -29,7 +30,6 @@ export class NestExitField {
   constructor(world) {
     this.world = world;
     this.distance = new Int32Array(world.size).fill(UNREACHABLE);
-    this._queue = new Int32Array(world.size);
     this._terrainVersion = -1;
     this._entranceKey = -1;
     // Lagged-scent mode state (config.exitScentField). Unused in instant mode.
@@ -54,6 +54,7 @@ export class NestExitField {
    */
   stepScent(entrances) {
     const world = this.world;
+    this._terrainVersion = -1;  // scent values are not instant distances
     if (!this._scentSeeded) {
       this._scentSeeded = true;
       this._scentNext = new Int32Array(world.size);
@@ -121,6 +122,7 @@ export class NestExitField {
       distance[idx] = value;
     }
     this.distance = distance;
+    this._terrainVersion = -1;  // scent values are not instant distances
     this._scentNext = new Int32Array(size);
     this._scentSeeded = true;
     this._scentTerrainVersion = -1;  // re-collect scent tiles on the next step
@@ -150,9 +152,101 @@ export class NestExitField {
     const world = this.world;
     const key = entranceKey(entrances, world.width);
     if (this._terrainVersion === world.terrainVersion && this._entranceKey === key) return;
+    const caughtUp = this._entranceKey === key && this.#catchUp(entrances);
     this._terrainVersion = world.terrainVersion;
     this._entranceKey = key;
-    this.#rebuild(entrances);
+    if (!caughtUp) this.#rebuild(entrances);
+  }
+
+  /** Forgets the field, so the next ensureCurrent rebuilds it (for reuse). */
+  invalidate() {
+    this._terrainVersion = -1;
+  }
+
+  /**
+   * Brings an instant field up to date by replaying the terrain writes since
+   * it was built (World.terrainChangeAt) instead of rebuilding. Digging only
+   * opens tiles, and an opened tile can only shorten paths, so each one is
+   * relaxed outward from its reached neighbours. The result is exactly what a
+   * rebuild gives. Returns false, leaving a full rebuild to the caller, when
+   * the log does not cover the gap, a write was a bulk write, a mouth tile
+   * changed, or a reached tile left the domain (a closed tile can lengthen
+   * paths anywhere).
+   */
+  #catchUp(entrances) {
+    const world = this.world;
+    const from = this._terrainVersion;
+    const to = world.terrainVersion;
+    if (from < 0 || to - from >= TERRAIN_LOG_SIZE) return false;
+    const { width } = world;
+    for (let version = from + 1; version <= to; version += 1) {
+      const idx = world.terrainChangeAt(version);
+      if (idx < 0) return false;
+      for (const entrance of entrances) {
+        if (entrance && entrance.y * width + entrance.x === idx) return false;
+      }
+      const x = idx % width;
+      const y = (idx - x) / width;
+      const inDomain = world.isUndergroundTile(x, y) && world.isPassable(x, y);
+      if (this.distance[idx] !== UNREACHABLE) {
+        if (!inDomain) return false;
+        continue;
+      }
+      if (inDomain) this.#relaxFrom(idx);
+    }
+    return true;
+  }
+
+  // Gives a newly opened tile the smallest reached neighbour + 1 and spreads
+  // every resulting improvement outward. Each tile taken off the queue first
+  // pulls the smallest of all its reached neighbours, so a tile first reached
+  // through one neighbour still ends at its true distance; each lowered tile
+  // is queued again (at most once at a time) until nothing improves.
+  #relaxFrom(idx) {
+    const world = this.world;
+    const { width, size } = world;
+    const distance = this.distance;
+    const queue = sharedQueue(size);
+    const queued = sharedMarks(size);
+    let head = 0;
+    let count = 1;
+    queue[0] = idx;
+    queued[idx] = 1;
+    while (count > 0) {
+      const cur = queue[head];
+      head = head + 1 === size ? 0 : head + 1;
+      count -= 1;
+      queued[cur] = 0;
+      const cx = cur % width;
+      const cy = (cur - cx) / width;
+      let best = UNREACHABLE;
+      for (let i = 0; i < DIRS.length; i += 1) {
+        const nx = cx + DIRS[i][0];
+        const ny = cy + DIRS[i][1];
+        if (!world.inBounds(nx, ny)) continue;
+        const d = distance[world.index(nx, ny)];
+        if (d !== UNREACHABLE && (best === UNREACHABLE || d < best)) best = d;
+      }
+      if (best === UNREACHABLE) continue;
+      if (distance[cur] === UNREACHABLE || best + 1 < distance[cur]) distance[cur] = best + 1;
+      const next = distance[cur] + 1;
+      for (let i = 0; i < DIRS.length; i += 1) {
+        const nx = cx + DIRS[i][0];
+        const ny = cy + DIRS[i][1];
+        if (!world.inBounds(nx, ny)) continue;
+        const nIdx = world.index(nx, ny);
+        const d = distance[nIdx];
+        if (d !== UNREACHABLE && d <= next) continue;
+        if (!world.isUndergroundTile(nx, ny) || !world.isPassable(nx, ny)) continue;
+        distance[nIdx] = next;
+        if (queued[nIdx]) continue;
+        queued[nIdx] = 1;
+        let tail = head + count;
+        if (tail >= size) tail -= size;
+        queue[tail] = nIdx;
+        count += 1;
+      }
+    }
   }
 
   distanceAt(x, y) {
@@ -164,7 +258,7 @@ export class NestExitField {
     const world = this.world;
     const { width } = world;
     const distance = this.distance;
-    const queue = this._queue;
+    const queue = sharedQueue(world.size);
     distance.fill(UNREACHABLE);
 
     let head = 0;
@@ -207,4 +301,18 @@ function entranceKey(entrances, width) {
     key = (Math.imul(key, 31) + entrance.y * width + entrance.x) | 0;
   }
   return key >>> 0;
+}
+
+// One BFS work queue shared by every field: a pass runs to completion before
+// the next starts, so fields need not carry a world-sized queue each.
+// The marks (1 = queued) are all back to 0 when a relax pass ends.
+let queueBuffer = null;
+let markBuffer = null;
+function sharedQueue(size) {
+  if (!queueBuffer || queueBuffer.length !== size) queueBuffer = new Int32Array(size);
+  return queueBuffer;
+}
+function sharedMarks(size) {
+  if (!markBuffer || markBuffer.length !== size) markBuffer = new Uint8Array(size);
+  return markBuffer;
 }
