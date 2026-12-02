@@ -17,7 +17,8 @@
   largest group is patrolling soldiers that follow the home trail down to the
   queen's chamber; resting foragers are not the cause. A soldier crowd-drift
   fix only worked by keeping soldiers below 80% of the time (+34 ants, combat
-  deaths −58%). That is a soldier-garrison decision, so it was not shipped. A
+  deaths −58%). The user decided soldiers keep patrolling as now (2026-12-02),
+  since foragers and workers are not clumped. A
   surface-only patrol cost 32 ants (do not retry). Details:
   `docs/nest-chores-experiment.md`.
 
