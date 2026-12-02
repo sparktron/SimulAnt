@@ -20,18 +20,6 @@ yet tested. Move an entry out when it is decided or answered.
     one-for-one with extra births.
   - Recommendation: adopt 15. It is a balance change, so it is the user's
     call. If adopted, 9,000-tick baselines shift by about +42 ants.
-- **Should soldiers garrison the nest? (raised 2026-12-01)** Patrolling
-  soldiers follow the home trail down to the queen's chamber and are the
-  largest group in the remaining nest clump. A crowd drift (5×5 ≥ 4) that
-  keeps them on nest ground gave, over 6 seeds × 6,000 ticks
-  (`docs/nest-chores-experiment.md`):
-  - +34 ± 8 ants and −41 combat deaths, because soldiers stay below 80% of
-    the time instead of 40% and raid less.
-  - Clump only −0.008. Mouth crowding +0.012. The store ran dry on 1 of 6
-    seeds.
-  - This changes soldier behaviour more than it fixes clumping, so it is the
-    user's call. A milder 5×5 ≥ 7 variant gives +7 ants (n.s.) and clump
-    −0.004.
 
 ### Open questions (not yet tested)
 

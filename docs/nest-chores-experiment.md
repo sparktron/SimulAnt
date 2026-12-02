@@ -223,13 +223,13 @@ soldier, starvation and combat metrics added). Δ is the paired mean ± SE.
 
 **Do not retry:** a surface-only soldier patrol (S). It costs about 30 ants.
 
-**Decision pending:** whether soldiers should garrison the nest (variant C).
+**Decided (user, 2026-12-02):** soldiers keep patrolling as they do now. A
+soldier crowd near the queen is acceptable as long as foragers and workers do
+not clump, and they don't (2–2.5% crowded, table above). Variant C was not
+adopted.
 
 ## Follow-ups
 
-- Decide whether soldiers should garrison the nest (variant C above: +34
-  ants, combat deaths −58%, soldiers 80% below). Treat it as a soldier
-  behaviour change, not a clump fix.
 - Enlarge or restructure the destination-field cache (defect 7).
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
   brood chore. It could become spacing-based or be retired.
