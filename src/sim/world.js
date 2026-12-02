@@ -24,6 +24,9 @@ export const TERRAIN = {
   CHAMBER: 6,
 };
 
+// How many recent single-tile terrain writes World keeps for terrainChangeAt.
+export const TERRAIN_LOG_SIZE = 256;
+
 export class World {
   constructor(width, height) {
     this.width = width;
@@ -112,6 +115,10 @@ export class World {
     // the pheromone fields evolve or are bulk-cleared.
     this.terrainVersion = 0;
     this.fieldsVersion = 0;
+    // Ring log of the tile each terrain write touched, slot = version % size,
+    // or -1 for a bulk write. Derived fields (NestExitField) replay it to
+    // catch up on a few dug tiles instead of rebuilding from scratch.
+    this._terrainLog = new Int32Array(TERRAIN_LOG_SIZE).fill(-1);
 
     this.nestX = Math.floor(width * 0.5);
     this.nestY = Math.floor(height * 0.5);
@@ -139,6 +146,7 @@ export class World {
     this.terrain[idx] = value;
     this._passabilityDirty = true;
     this.terrainVersion += 1;
+    this._terrainLog[this.terrainVersion % TERRAIN_LOG_SIZE] = idx;
   }
 
   // Signal that terrain changed via a bulk/direct write (e.g. a fill loop or
@@ -146,6 +154,18 @@ export class World {
   markTerrainDirty() {
     this._passabilityDirty = true;
     this.terrainVersion += 1;
+    this._terrainLog[this.terrainVersion % TERRAIN_LOG_SIZE] = -1;
+  }
+
+  /**
+   * The tile index the terrain write that produced `version` touched, or -1
+   * when that write was a bulk write or has dropped out of the log (only the
+   * last TERRAIN_LOG_SIZE writes are kept). -1 means "rebuild from scratch".
+   */
+  terrainChangeAt(version) {
+    if (version <= 0 || version > this.terrainVersion
+        || this.terrainVersion - version >= TERRAIN_LOG_SIZE) return -1;
+    return this._terrainLog[version % TERRAIN_LOG_SIZE];
   }
 
   // Signal that a pheromone field changed outside updatePheromones(). This

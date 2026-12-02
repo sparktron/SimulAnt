@@ -50,6 +50,11 @@ function stepCrowding(value, overCapacity) {
 
 export const DEFAULT_WORK_ALLOCATION = Object.freeze({ forage: 55, dig: 20, nurse: 25 });
 
+// Distinct nest targets (larva tiles, chore spots, storage tiles) whose
+// walking-distance fields stay cached. Each field is one world-sized
+// Int32Array (256 KB on 256×256).
+export const NEST_DESTINATION_FIELD_CACHE_SIZE = 64;
+
 export class Colony {
   constructor(world, rng, initialAnts = 300, options = {}) {
     this.world = world;
@@ -1144,16 +1149,31 @@ export class Colony {
     return best ? { ...best } : null;
   }
 
+  /**
+   * Walking-distance field to one nest tile, cached per target. The cache is
+   * least-recently-used (a hit moves the target to the back of the Map), and
+   * an evicted field's arrays are reused for the new target. Stale fields
+   * catch up on dug tiles incrementally (NestExitField.ensureCurrent).
+   */
   getNestDestinationField(x, y) {
+    const fields = this._nestDestinationFields;
     const key = this.world.index(x, y);
-    let field = this._nestDestinationFields.get(key);
-    if (!field) {
-      if (this._nestDestinationFields.size >= 24) {
-        this._nestDestinationFields.delete(this._nestDestinationFields.keys().next().value);
-      }
-      field = new NestExitField(this.world);
-      this._nestDestinationFields.set(key, field);
+    let field = fields.get(key);
+    if (field && field.world !== this.world) {
+      fields.clear();
+      field = undefined;
     }
+    if (field) {
+      fields.delete(key);
+    } else if (fields.size >= NEST_DESTINATION_FIELD_CACHE_SIZE) {
+      const oldest = fields.keys().next().value;
+      field = fields.get(oldest);
+      fields.delete(oldest);
+      if (field.world === this.world) field.invalidate();
+      else field = undefined;
+    }
+    field ??= new NestExitField(this.world);
+    fields.set(key, field);
     field.ensureCurrent([{ x, y }]);
     return field;
   }
