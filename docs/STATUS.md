@@ -1,6 +1,27 @@
 # Current Status
 
-**Updated:** 2026-12-04 · **Branch:** `master` · **Release:** `v0.83.4` · **Commit:** the `v0.83.4` commit (`git log --grep v0.83.4`)
+**Updated:** 2026-12-04 · **Branch:** `master` · **Release:** `v0.83.5` · **Commit:** the `v0.83.5` commit (`git log --grep v0.83.5`)
+
+## Cheaper steering step — 2026-12-04, v0.83.5
+
+- `moveByPheromone` was the next cost after the exit scent: about 11% of a
+  run, a third of it crowding checks. Each step made about 200
+  `countAntsAt` calls and 8 entrance scans, and allocated 8 objects.
+- The changes:
+  - One 7×7 ant-count window per step supplies every candidate's 5×5
+    crowding sum.
+  - One entrance-distance check per step skips the per-candidate
+    `nearestEntrance` scan away from the nest.
+  - Weights live in typed arrays.
+  - Values that do not depend on the direction are computed once.
+- Bit-identical: same floating-point expressions and rng order; the replay
+  hash is unchanged. New test: `test/steering-crowd-window.test.mjs`.
+- `moveByPheromone` inclusive time **2.25 → 1.52 s** per ab1 run (−33%).
+- A/B ab1..ab6 × 6,000 ticks × 3 rounds vs v0.83.4: **−3.3%** wall time
+  (38.2 → 36.9 s, 17/18 pairs), with identical outcomes
+  (`docs/nest-chores-experiment.md`).
+- Next largest costs: `#updatePheromonesField` (3.1 s) and
+  `#updateRivalTrail` (1.6 s).
 
 ## Exit scent steps only tiles that can change — 2026-12-04, v0.83.4
 

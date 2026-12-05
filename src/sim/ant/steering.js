@@ -91,28 +91,62 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
   // toward the entrance without erasing all per-step variance, so the
   // fallback is no longer needed.)
 
-  const weights = [];
+  // Per-call constants, hoisted out of the 8-candidate loop. Every value and
+  // every floating-point expression below is the same as when each candidate
+  // computed it, and rng is drawn in the same order (one noise draw per
+  // open candidate, then the pick), so steering is bit-identical (v0.83.5).
+  const weights = STEER_WEIGHT;
+  const scentScale = channel === 'home' ? homeScentWeight : 1;
+  const homeContributionCap = config.homeScentMaxContributionPerStep ?? 999;
+  const dangerAvoidanceWeight = config.dangerAvoidanceWeight ?? 1.25;
+  const dangerSteerScale = config.dangerSteerScale ?? 5;
+  const exploreAvoid = config.explorationField && channel === 'food';
+  const exploreAvoidWeight = config.exploreAvoidWeight ?? 1.0;
+  const antDist = entrance ? Math.hypot(ant.x - entrance.x, ant.y - entrance.y) + 0.001 : 0;
+  const carryingFood = ant.carrying?.type === 'food';
+  const homeTieScale = carryingFood
+    ? (config.homeTieBiasScaleCarrying ?? 0.6)
+    : (config.homeTieBiasScale ?? 0.05);
+  const foodTieScale = config.foodTieBiasScale ?? 0.18;
+  // Reduce wander noise when the ant is already locked onto a trail so it
+  // follows pheromone all the way to the source instead of drifting off.
+  // Strong-trail noise is essentially zero so foragers walk a clean line
+  // along the corridor instead of jittering off and on it every few ticks.
+  const currentTrailValue = field[world.index(ant.x, ant.y)] ?? 0;
+  const trailLockThreshold = config.trailLockThreshold ?? 1.0;
+  const onClearTrail = !carryingFood && channel === 'food' && currentTrailValue > trailLockThreshold;
+  const onWeakTrail = !carryingFood && channel === 'food' && currentTrailValue > 0.1;
+  const noiseReduction = carryingFood ? (config.returnCarryNoiseScale ?? 0.15) : onClearTrail ? 0.0 : onWeakTrail ? 0.25 : 1.0;
+  const noiseMax = config.wanderNoise * noiseReduction;
+  const pherBoost = carryingFood && channel === 'home' ? 2.0 : 1.0;  // 2x home pheromone boost
+  // Trail re-acquisition: if the ant was on a trail recently but lost it,
+  // bias toward the last known trail direction for a few ticks.
+  const reacquireDir = !onWeakTrail && channel === 'food' && ant._ticksSinceOnTrail < 5 && ant._lastTrailDir >= 0
+    ? ant._lastTrailDir
+    : -1;
+  const recruitOn = config.dualPheromone && channel === 'food';
+  const recruitWeight = config.recruitFollowWeight ?? 1.0;
+  const headingBias = config.headingBias ?? 0.40;
+  const cosTheta = channel === 'food' ? Math.cos(ant.theta) : 0;
+  const sinTheta = channel === 'food' ? Math.sin(ant.theta) : 0;
+  const trailBoostScale = config.returnTrailBoostScale ?? 0.15;
+  const trailBoostMax = config.returnTrailBoostMax ?? 3.0;
+  steerCall += 1;
   let total = 0;
 
-  for (let i = 0; i < DIRS.length; i += 1) {
-    const d = i;
+  for (let d = 0; d < DIRS.length; d += 1) {
+    weights[d] = 0;
+    STEER_HAS_COMPONENTS[d] = 0;
     const nx = ant.x + DIRS[d][0];
     const ny = ant.y + DIRS[d][1];
-    if (!world.isPassable(nx, ny)) {
-      weights.push({ d, w: 0 });
-      continue;
-    }
-    if (enforceEntranceCorridor && navigation.violatesEntranceCorridor(ant,nx, ny, entrance)) {
-      weights.push({ d, w: 0 });
-      continue;
-    }
+    if (!world.isPassable(nx, ny)) continue;
+    if (enforceEntranceCorridor && navigation.violatesEntranceCorridor(ant,nx, ny, entrance)) continue;
 
     const nidx = world.index(nx, ny);
     const rawPher = Math.pow(field[nidx] + epsilon, config.followAlpha);
-    const scentScale = channel === 'home' ? homeScentWeight : 1;
     const uncappedPherContribution = rawPher * config.followBeta * scentScale;
     const pherContribution = channel === 'home'
-      ? Math.min(uncappedPherContribution, config.homeScentMaxContributionPerStep ?? 999)
+      ? Math.min(uncappedPherContribution, homeContributionCap)
       : uncappedPherContribution;
     // Angular distance from the ant's last-moved direction.  delta=0 forward,
     // 1 forward-45°, 2 sideways, 3 back-45°, 4 reverse.  Hard-block reverse so
@@ -129,13 +163,10 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     else if (delta === 2) directionalMult = 0.5;   // sideways
     else if (delta === 3) directionalMult = 0.05;  // back-45°
     else directionalMult = 0;                      // reverse — forbidden
-    const momentum = 0;
     const reversePenalty = d === reverseDir ? config.reversePenalty : 0;
 
     // Danger avoidance: reduce weight for tiles with danger pheromone.
     // Configurable so tuning can be tightened without altering steering math.
-    const dangerAvoidanceWeight = config.dangerAvoidanceWeight ?? 1.25;
-    const dangerSteerScale = config.dangerSteerScale ?? 5;
     const dangerPenalty = world.danger[nidx] * dangerAvoidanceWeight;
 
     // Exploration / dispersion repulsion (config.explorationField): searchers AVOID
@@ -144,13 +175,11 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     // food channel only (carriers return on the home channel). Inert when off (the
     // field is empty). The searcher-side complement to depletion-reactive decay.
     // See docs/exploration-field-design.md.
-    let exploredPenalty = 0;
-    if (config.explorationField && channel === 'food') {
-      exploredPenalty = (world.explored[nidx] ?? 0) * (config.exploreAvoidWeight ?? 1.0);
-    }
+    const exploredPenalty = exploreAvoid ? (world.explored[nidx] ?? 0) * exploreAvoidWeight : 0;
 
-    // Crowding avoidance: reduce weight toward congested tiles
-    const crowdingPenalty = colony ? getCrowdingPenalty(ant, nx, ny, colony) : 0;
+    // Crowding avoidance: reduce weight toward congested tiles. The same
+    // value as getCrowdingPenalty(ant, nx, ny, colony), read from the window.
+    const crowdingPenalty = colony ? candidateCrowdingPenalty(colony, ant.x, ant.y, d) : 0;
 
     let tieBias = 0;
     if (entrance) {
@@ -158,53 +187,23 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
       if (channel === 'home') {
         // Normalize by step length so bias is consistent at any distance from nest.
         // progress ≈ +1 stepping directly toward nest, -1 stepping directly away.
-        const antDist = Math.hypot(ant.x - entrance.x, ant.y - entrance.y) + 0.001;
-        const stepLen = Math.hypot(DIRS[d][0], DIRS[d][1]);
-        const progress = (antDist - neighborDist) / stepLen;
         // Boost the home goal-vector bias when carrying food so the nest
         // direction reliably beats momentum (0.3) even on a weakly-trailed
         // tile — otherwise carriers drift in their last wander direction.
-        const carrying = ant.carrying?.type === 'food';
-        const scale = carrying
-          ? (config.homeTieBiasScaleCarrying ?? 0.6)
-          : (config.homeTieBiasScale ?? 0.05);
-        tieBias = progress * scale;
+        const progress = (antDist - neighborDist) / DIR_LENGTH[d];
+        tieBias = progress * homeTieScale;
       } else {
         // Normalize by step length (same pattern as home channel) so the
         // magnitude is ≈ ±scale regardless of how far from the nest the ant
-        // is.  The old formula (neighborDist * scale) produced absolute values
-        // of ~9+ at search distances, swamping headingBias (0.40) and
-        // momentum (0.3) and making all 8 directions nearly equally weighted —
-        // the correlated walk had no influence and ants appeared to bounce
-        // randomly.  outwardProgress ≈ +1 stepping directly away from nest,
+        // is.  outwardProgress ≈ +1 stepping directly away from nest,
         // ≈ -1 stepping directly toward it.
-        const antDist = Math.hypot(ant.x - entrance.x, ant.y - entrance.y) + 0.001;
-        const stepLen = Math.hypot(DIRS[d][0], DIRS[d][1]);
-        const outwardProgress = (neighborDist - antDist) / stepLen;
-        tieBias = outwardProgress * (config.foodTieBiasScale ?? 0.18);
+        const outwardProgress = (neighborDist - antDist) / DIR_LENGTH[d];
+        tieBias = outwardProgress * foodTieScale;
       }
     }
 
-    // Reduce wander noise when the ant is already locked onto a trail so it
-    // follows pheromone all the way to the source instead of drifting off.
-    // Strong-trail noise is essentially zero so foragers walk a clean line
-    // along the corridor instead of jittering off and on it every few ticks.
-    const carryingFood = ant.carrying?.type === 'food';
-    const currentTrailValue = field[world.index(ant.x, ant.y)] ?? 0;
-    const trailLockThreshold = config.trailLockThreshold ?? 1.0;
-    const onClearTrail = !carryingFood && channel === 'food' && currentTrailValue > trailLockThreshold;
-    const onWeakTrail = !carryingFood && channel === 'food' && currentTrailValue > 0.1;
-    const noiseReduction = carryingFood ? (config.returnCarryNoiseScale ?? 0.15) : onClearTrail ? 0.0 : onWeakTrail ? 0.25 : 1.0;
-    const pherBoost = carryingFood && channel === 'home' ? 2.0 : 1.0;  // 2x home pheromone boost
-
-    // Trail re-acquisition: if ant ant was on a trail recently but lost it,
-    // bias toward the last known trail direction for a few ticks.
-    let reacquireBias = 0;
-    if (!onWeakTrail && channel === 'food' && ant._ticksSinceOnTrail < 5 && ant._lastTrailDir >= 0) {
-      reacquireBias = d === ant._lastTrailDir ? 0.4 : 0;
-    }
-
-    const noise = rng.range(0, config.wanderNoise * noiseReduction);
+    const reacquireBias = d === reacquireDir ? 0.4 : 0;
+    const noise = rng.range(0, noiseMax);
     const boostedPherContribution = pherContribution * pherBoost;
 
     // Two-pheromone recruitment (config.dualPheromone): searchers also climb the
@@ -214,9 +213,9 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     // without touching the long-lived route field. Inert in single mode (the
     // recruit field is empty), so single-mode steering is byte-identical.
     let recruitContribution = 0;
-    if (config.dualPheromone && channel === 'food') {
+    if (recruitOn) {
       const rawRecruit = Math.pow((world.recruit[nidx] ?? 0) + epsilon, config.followAlpha);
-      recruitContribution = rawRecruit * config.followBeta * (config.recruitFollowWeight ?? 1.0);
+      recruitContribution = rawRecruit * config.followBeta * recruitWeight;
     }
 
     // Heading alignment: soft bias toward the persistent exploration heading
@@ -226,14 +225,11 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     // not fight goal-directed home-pheromone steering.
     let headingContrib = 0;
     if (channel === 'food') {
-      const headingBias = config.headingBias ?? 0.40;
-      const dirLen = Math.hypot(DIRS[d][0], DIRS[d][1]);
-      const dot = (DIRS[d][0] / dirLen) * Math.cos(ant.theta)
-                + (DIRS[d][1] / dirLen) * Math.sin(ant.theta);
+      const dot = DIR_UNIT_X[d] * cosTheta + DIR_UNIT_Y[d] * sinTheta;
       headingContrib = Math.max(0, dot) * headingBias;
     }
 
-    // Trail corridor lock: when returning with food, multiply ant candidate's
+    // Trail corridor lock: when returning with food, multiply the candidate's
     // weight by a boost proportional to the food trail value on that tile.
     // Multiplicative so it scales with the dominant home-pheromone signal and
     // always tips the balance toward the existing corridor over a blank tile.
@@ -241,7 +237,7 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     if (trailAttractionField) {
       const tv = trailAttractionField[nidx] ?? 0;
       if (tv > 0.1) {
-        trailBoost = 1.0 + Math.min(tv * (config.returnTrailBoostScale ?? 0.15), config.returnTrailBoostMax ?? 3.0);
+        trailBoost = 1.0 + Math.min(tv * trailBoostScale, trailBoostMax);
       }
     }
 
@@ -252,8 +248,7 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     // Lateral pull toward the strongest nearby corridor (see gravitation block).
     let gravContribution = 0;
     if (gravStrength > 0) {
-      const dirLen = Math.hypot(DIRS[d][0], DIRS[d][1]) || 1;
-      const gdot = (DIRS[d][0] / dirLen) * gravUX + (DIRS[d][1] / dirLen) * gravUY;
+      const gdot = DIR_UNIT_X[d] * gravUX + DIR_UNIT_Y[d] * gravUY;
       gravContribution = Math.max(0, gdot) * gravStrength;
     }
     const steerSignal = (boostedPherContribution + recruitContribution + tieBias + reacquireBias + headingContrib + gravContribution) * directionalMult * trailBoost;
@@ -263,28 +258,23 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     // through antlion pits on their own trail. Scaling the whole weight makes
     // the warning bite at any signal strength.
     if (dangerSteerScale > 0) weight /= 1 + world.danger[nidx] * dangerSteerScale;
-    weights.push({
-      d,
-      w: weight,
-      components: {
-        pheromone: pherContribution,
-        momentum,
-        tieBias,
-        noise,
-        reversePenalty,
-        dangerPenalty,
-      },
-    });
+    weights[d] = weight;
+    STEER_HAS_COMPONENTS[d] = 1;
+    STEER_PHEROMONE[d] = pherContribution;
+    STEER_TIE_BIAS[d] = tieBias;
+    STEER_NOISE[d] = noise;
+    STEER_REVERSE[d] = reversePenalty;
+    STEER_DANGER[d] = dangerPenalty;
     total += weight;
   }
 
   let chosenDir = ant.dir;
   if (total > 0.0001) {
     let pick = rng.range(0, total);
-    for (let i = 0; i < weights.length; i += 1) {
-      pick -= weights[i].w;
+    for (let i = 0; i < DIRS.length; i += 1) {
+      pick -= weights[i];
       if (pick <= 0) {
-        chosenDir = weights[i].d;
+        chosenDir = i;
         break;
       }
     }
@@ -316,11 +306,17 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
   const tx = ant.x + DIRS[chosenDir][0];
   const ty = ant.y + DIRS[chosenDir][1];
   if (!world.isPassable(tx, ty)) return false;
-  const chosenWeight = weights.find((weight) => weight.d === chosenDir);
   ant.lastSteeringDebug = {
     channel,
     chosenDir,
-    components: chosenWeight?.components || null,
+    components: STEER_HAS_COMPONENTS[chosenDir] ? {
+      pheromone: STEER_PHEROMONE[chosenDir],
+      momentum: 0,
+      tieBias: STEER_TIE_BIAS[chosenDir],
+      noise: STEER_NOISE[chosenDir],
+      reversePenalty: STEER_REVERSE[chosenDir],
+      dangerPenalty: STEER_DANGER[chosenDir],
+    } : null,
     homeScentWeight: channel === 'home' ? homeScentWeight : 0,
     distanceToEntrance: entrance ? Math.hypot(ant.x - entrance.x, ant.y - entrance.y) : null,
   };
@@ -498,6 +494,91 @@ export function getHomeScentWeight(ant, config, entrance) {
   return (config.homeScentBaseWeight ?? 1.0) * distanceFalloff * stateScale * proximityBoost;
 }
 
+// moveByPheromone's per-candidate scratch, reused across calls (it never
+// re-enters itself), so a step allocates no per-candidate objects.
+const STEER_WEIGHT = new Float64Array(8);
+const STEER_HAS_COMPONENTS = new Uint8Array(8);
+const STEER_PHEROMONE = new Float64Array(8);
+const STEER_TIE_BIAS = new Float64Array(8);
+const STEER_NOISE = new Float64Array(8);
+const STEER_REVERSE = new Float64Array(8);
+const STEER_DANGER = new Float64Array(8);
+// Step length and unit vector of each direction, as each candidate computed
+// them: Math.hypot(dx, dy) and dx / length.
+const DIR_LENGTH = DIRS.map(([dx, dy]) => Math.hypot(dx, dy));
+const DIR_UNIT_X = DIRS.map(([dx], i) => dx / DIR_LENGTH[i]);
+const DIR_UNIT_Y = DIRS.map(([, dy], i) => dy / DIR_LENGTH[i]);
+// Ant counts in the 7x7 window centred on the stepping ant (row-major, centre
+// at 24). Every candidate's 5x5 crowding sweep lies inside it, so one fill of
+// 49 tiles replaces up to 8 x 25 countAntsAt calls. Filled on first use per
+// moveByPheromone call: crowdWindowCall === steerCall means it is current.
+const CROWD_WINDOW = new Int32Array(49);
+let steerCall = 0;
+let crowdWindowCall = -1;
+let entranceCheckCall = -1;
+let entrancesFar = false;
+
+function allEntrancesFar(colony, x, y) {
+  const entrances = colony.nestEntrances;
+  for (let i = 0; i < entrances.length; i += 1) {
+    if (Math.hypot(entrances[i].x - x, entrances[i].y - y) < 6) return false;
+  }
+  return true;
+}
+
+function fillCrowdWindow(colony, x, y) {
+  let k = 0;
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) CROWD_WINDOW[k++] = colony.countAntsAt(x + dx, y + dy);
+  }
+  crowdWindowCall = steerCall;
+}
+
+// getCrowdingPenalty(ant, x + dx, y + dy, colony) for candidate direction d of
+// an ant at (x, y), summed from the window. The counts are integers, so the
+// sum is exact whatever order it is taken in.
+function candidateCrowdingPenalty(colony, x, y, d) {
+  const nx = x + DIRS[d][0];
+  const ny = y + DIRS[d][1];
+  // Exempt when the nearest entrance is under 4 tiles away, i.e. when any
+  // entrance is. A candidate is at most sqrt(2) from the ant, so when every
+  // entrance is at least 6 from the ant no candidate can be exempt and the
+  // per-candidate nearestEntrance scan is skipped.
+  if (entranceCheckCall !== steerCall) {
+    entrancesFar = allEntrancesFar(colony, x, y);
+    entranceCheckCall = steerCall;
+  }
+  if (!entrancesFar) {
+    const near = colony.nearestEntrance(nx, ny);
+    if (near && Math.hypot(nx - near.x, ny - near.y) < 4) return 0;
+  }
+  if (crowdWindowCall !== steerCall) fillCrowdWindow(colony, x, y);
+  const center = (DIRS[d][1] + 3) * 7 + DIRS[d][0] + 3;
+  let nearbyAntCount = 0;
+  for (let oy = -14; oy <= 14; oy += 7) {
+    const row = center + oy;
+    nearbyAntCount += CROWD_WINDOW[row - 2] + CROWD_WINDOW[row - 1] + CROWD_WINDOW[row + 1] + CROWD_WINDOW[row + 2];
+    if (oy !== 0) nearbyAntCount += CROWD_WINDOW[row];
+  }
+  return crowdingPenaltyFromCounts(CROWD_WINDOW[center], nearbyAntCount);
+}
+
+// Test hook: the crowding penalty moveByPheromone uses for candidate d of an
+// ant at (x, y), through the same window path.
+export function windowCrowdingPenalty(colony, x, y, d) {
+  steerCall += 1;
+  return candidateCrowdingPenalty(colony, x, y, d);
+}
+
+// Keep crowding avoidance soft and bounded. A hard quadratic penalty
+// can zero out all pheromone weights near dense nest traffic, causing
+// ants to ignore trails and mill around the entrance basin.
+function crowdingPenaltyFromCounts(onTileCount, nearbyAntCount) {
+  const localPenalty = Math.max(0, onTileCount - 1) * 0.35;
+  const nearbyPenalty = nearbyAntCount * 0.05;
+  return Math.min(3, localPenalty + nearbyPenalty);
+}
+
 export function getCrowdingPenalty(ant, x, y, colony) {
   // Disable crowding penalty near the entrance — entrances are *supposed*
   // to be crowded (they're chokepoints).  The penalty should only apply on
@@ -519,13 +600,7 @@ export function getCrowdingPenalty(ant, x, y, colony) {
       nearbyAntCount += colony.countAntsAt(checkX, checkY);
     }
   }
-  // Keep crowding avoidance soft and bounded. A hard quadratic penalty
-  // can zero out all pheromone weights near dense nest traffic, causing
-  // ants to ignore trails and mill around the entrance basin.
-  const onTileCount = colony.countAntsAt(x, y);
-  const localPenalty = Math.max(0, onTileCount - 1) * 0.35;
-  const nearbyPenalty = nearbyAntCount * 0.05;
-  return Math.min(3, localPenalty + nearbyPenalty);
+  return crowdingPenaltyFromCounts(colony.countAntsAt(x, y), nearbyAntCount);
 }
 
 export function moveTowardNest(ant, world, colony, target, rng) {
