@@ -685,6 +685,112 @@ round). Load average 13–29 on 20 cores.
   `findVisiblePellet` (1.0 s), `seekFight` (1.0 s), `#startDuels` (0.9 s)
   and `#runTrophallaxis` (0.9 s).
 
+## v0.83.7: neighbour-passability table for diffusing ticks
+
+### Measurement
+
+After v0.83.6 the diffusing ticks (every other tick at `diffIntervalTicks` 2)
+held most of `#updatePheromonesField`. For each candidate cell they worked out
+x and y, then checked the grid edge and the passability mask four times, once
+in the candidate build and again in the neighbour sum. The passability mask
+was rebuilt from the whole grid whenever terrain changed, which happened on
+1,067 of 3,000 ticks in an ab1 run.
+
+### Fix
+
+- `World._nbrPassBits` (Uint8Array, one byte per cell) records which
+  4-neighbours are inside the grid and passable: bit 1 left, 2 right,
+  4 up, 8 down.
+- `#computePassabilityMask` now reads the terrain-write log. When every write
+  since the last build is a logged single-tile write, it updates only those
+  tiles' mask entries and the bits of each tile and its in-grid neighbours.
+  A bulk write (`markTerrainDirty`) or a log overrun falls back to the full
+  rebuild.
+- The diffusing path skips impassable source cells in the candidate build
+  and reads one byte per cell instead of the coordinates and four mask
+  lookups. The sums keep the same order (left, right, up, down), so the
+  results are bit-identical.
+- The evaporation-only path from v0.83.6 is unchanged.
+
+### Correctness
+
+- The field hash after 6,000 ticks is unchanged (ab1 `f4d8f013`, ab3
+  `1a7e6d21`, ab4 `1ff81f0`), and the replay baseline passes.
+- `test/pheromone-evap-fastpath.test.mjs` adds a full-sweep comparison at
+  cadence 1 on a map that is a quarter walls, with four cells beside scent
+  changing kind every tick.
+- New `test/passability-nbr-bits.test.mjs` compares the mask and bits with a
+  reference rebuilt from terrain after:
+  - bulk writes;
+  - log overruns;
+  - bulk and single-tile writes mixed;
+  - repeated writes to one tile;
+  - batches of 255 and 256 writes.
+- Mutation check: all 10 mutations fail the tests:
+  - dropping the left or down neighbour refresh;
+  - always rebuilding the bits incrementally;
+  - ignoring a bulk write in the log;
+  - skipping the last logged write;
+  - letting the right bit wrap a row;
+  - not skipping impassable cells;
+  - swapping the left bit;
+  - swapping the up bit in the sub-threshold branch;
+  - dropping the down neighbour from the candidate build.
+- Browser: after 1,500 ticks the home active list equals the non-zero cells
+  (1,907, no duplicates), the bits match a rebuild, and there are no console
+  errors.
+
+### Profile (ab1, 6,000 ticks, inclusive ms)
+
+| function | v0.83.6 | v0.83.7 |
+|---|---|---|
+| `updatePheromones` | 2,108 | 1,707 (−19%) |
+| `#updatePheromonesField` | 1,537 | 1,336 |
+| `#updateRivalTrail` | 780 | 701 |
+| `#applyDepletionDecay` | 288 | 250 |
+| `#computePassabilityMask` | 170 | below the listing |
+
+(Quieter machine than the v0.83.6 profile; total `update` was 13,899 →
+13,219 ms.) `pherMs` with both arms side by side: ab1 2,497 → 2,126 ms,
+ab4 2,670 → 2,295 ms.
+
+### A/B vs v0.83.6
+
+Seeds ab1..ab6, 6,000 ticks, both arms side by side (12 processes per
+round). Load average 9–20.
+
+| seed | v0.83.6 s (r1 / r2 / r3) | v0.83.7 s (r1 / r2 / r3) |
+|---|---|---|
+| ab1 | 38.9 / 31.9 / 39.1 | 38.4 / 31.9 / 38.9 |
+| ab2 | 37.1 / 31.0 / 37.6 | 36.4 / 30.4 / 37.0 |
+| ab3 | 38.9 / 31.7 / 38.7 | 38.2 / 31.3 / 38.8 |
+| ab4 | 38.3 / 31.2 / 38.4 | 38.3 / 30.9 / 38.5 |
+| ab5 | 36.3 / 30.6 / 37.1 | 36.4 / 29.8 / 37.0 |
+| ab6 | 32.7 / 27.0 / 33.6 | 32.7 / 27.0 / 33.3 |
+
+- Mean 35.0 → 34.7 s, **−0.27 ± 0.07 s (−0.8%)**, 11 of 18 pairs faster.
+- Per round: −0.8%, −1.1%, −0.4%.
+- Every outcome field is identical per seed and round.
+- The pheromone update is now about 13% of a run, so a 19% cut in it shows
+  as under 1% of wall time.
+
+### Tried and dropped: fused visit-and-compute
+
+Computing each cell the first time it is visited, with Uint32 generation
+stamps instead of a mark array and no candidate list, was slower than the
+two-pass version. `pherMs` (ab1 / ab3) was 2,842 / 2,843 ms against 2,521 /
+2,475 ms for the two-pass version and 2,874 / 2,802 ms for v0.83.6. The
+mixed visit order seems to cost more than the list saves. Do not retry it.
+
+### What is left
+
+- Self time now: `#updatePheromonesField` 1.3 s, `moveByPheromone` 0.9 s,
+  `MicroPatchEngine.update` 0.7 s, `colony.update` 0.7 s, `seekFight` 0.6 s,
+  `findVisiblePellet` 0.6 s, `#runTrophallaxis` 0.4 s, `#decideAndMove`
+  0.4 s, `#startDuels` 0.4 s.
+- The pheromone update has had its easy wins. The remaining cost is spread
+  across the ant and combat code.
+
 ## Follow-ups
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
