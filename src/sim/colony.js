@@ -21,6 +21,7 @@
 import { Ant, RETIRED_SOLDIER_COLORS } from './ant.js';
 import { TERRAIN } from './world.js';
 import { NestExitField } from './behavior/NestExitField.js';
+import { surfacePelletIndexFor } from './SurfacePelletIndex.js';
 
 const BASE_TICK_SECONDS = 1 / 30;
 const DEBUG_NEST_FOOD_LOGS = false;
@@ -288,13 +289,19 @@ export class Colony {
     this.#rebuildAntGrid();
     this.#rebuildNestFoodTiles();
 
-    for (let i = 0; i < this.ants.length; i += 1) {
-      const ant = this.ants[i];
-      if (ant.alive && ant.role === 'worker' && !ant.carrying?.type
-          && (this.world.isUndergroundTile(ant.x, ant.y) || ant.workFocus !== 'forage')) {
-        ant.workFocus = this.#broodReversionFocus(ant, config) ?? this.workerFocusFor(ant);
+    this._antLoopOpen = true;
+    this._opponentSnapFresh = false;
+    try {
+      for (let i = 0; i < this.ants.length; i += 1) {
+        const ant = this.ants[i];
+        if (ant.alive && ant.role === 'worker' && !ant.carrying?.type
+            && (this.world.isUndergroundTile(ant.x, ant.y) || ant.workFocus !== 'forage')) {
+          ant.workFocus = this.#broodReversionFocus(ant, config) ?? this.workerFocusFor(ant);
+        }
+        ant.update(this.world, this, this.rng, config);
       }
-      ant.update(this.world, this, this.rng, config);
+    } finally {
+      this._antLoopOpen = false;
     }
 
     this.#runTrophallaxis(config);
@@ -314,6 +321,44 @@ export class Colony {
     //   }
     // }
 
+  }
+
+  /**
+   * Positions of the opponent's living ants, in list order, for enemy scans
+   * (v0.83.8, performance only). Only available while this colony's ant loop
+   * runs: the colonies update one after the other and nothing in a colony's
+   * own update moves, kills or adds opponent ants (CombatSystem runs after
+   * both), so one copy per update stays exact. Returns null otherwise, and
+   * callers scan the ant list directly.
+   */
+  opponentSnapshot() {
+    const opponent = this.opponentColony;
+    if (!this._antLoopOpen || !opponent) return null;
+    let snap = this._opponentSnap;
+    if (!snap) {
+      snap = { n: 0, xs: new Float64Array(64), ys: new Float64Array(64), ants: [] };
+      this._opponentSnap = snap;
+    }
+    if (this._opponentSnapFresh) return snap;
+    const list = opponent.ants;
+    if (snap.xs.length < list.length) {
+      const cap = Math.max(list.length, snap.xs.length * 2);
+      snap.xs = new Float64Array(cap);
+      snap.ys = new Float64Array(cap);
+    }
+    let n = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const enemy = list[i];
+      if (!enemy.alive) continue;
+      snap.xs[n] = enemy.x;
+      snap.ys[n] = enemy.y;
+      snap.ants[n] = enemy;
+      n += 1;
+    }
+    snap.ants.length = n;
+    snap.n = n;
+    this._opponentSnapFresh = true;
+    return snap;
   }
 
   removeDeadAnts() {
@@ -1883,6 +1928,9 @@ export class Colony {
   }
   setSurfaceFoodPellets(pellets) {
     this.surfaceFoodPellets = pellets;
+    // Called once per tick: rebuild the pellet index on next use, in case the
+    // list was edited in place since the last tick.
+    surfacePelletIndexFor(pellets).markDirty();
   }
 
   setNestEntrances(nestEntrances) {
@@ -1941,21 +1989,16 @@ export class Colony {
     return nearest;
   }
 
+  // Surface pellet queries go through a spatial index shared with the rival
+  // colony (same pellet array); results match a linear scan of the list.
+  #surfacePelletIndex() {
+    const index = surfacePelletIndexFor(this.surfaceFoodPellets);
+    index.ensureCurrent(this.world.width, this.world.height);
+    return index;
+  }
+
   findVisiblePellet(x, y, radius = 6) {
-    const r2 = radius * radius;
-    let best = null;
-    let bestD2 = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < this.surfaceFoodPellets.length; i += 1) {
-      const pellet = this.surfaceFoodPellets[i];
-      if (pellet.takenByAntId != null) continue;
-      const dx = pellet.x - x;
-      const dy = pellet.y - y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > r2 || d2 >= bestD2 || !this.world.hasClearFoodSight(x, y, pellet.x, pellet.y)) continue;
-      bestD2 = d2;
-      best = pellet;
-    }
-    return best;
+    return this.#surfacePelletIndex().findVisible(this.world, x, y, radius);
   }
 
   countVisiblePellets(x, y, radius = 6) {
@@ -1972,12 +2015,7 @@ export class Colony {
   }
 
   findAvailablePelletAt(x, y) {
-    for (let i = 0; i < this.surfaceFoodPellets.length; i += 1) {
-      const pellet = this.surfaceFoodPellets[i];
-      if (pellet.takenByAntId != null) continue;
-      if (pellet.x === x && pellet.y === y) return pellet;
-    }
-    return null;
+    return this.#surfacePelletIndex().findAvailableAt(x, y);
   }
 
   countAntsAt(x, y) {
@@ -2024,8 +2062,11 @@ export class Colony {
   }
 
   removePelletById(pelletId) {
-    const index = this.surfaceFoodPellets.findIndex((pellet) => pellet.id === pelletId);
-    if (index >= 0) this.surfaceFoodPellets.splice(index, 1);
+    const pellets = this.surfaceFoodPellets;
+    const index = pellets.findIndex((pellet) => pellet.id === pelletId);
+    if (index < 0) return;
+    const [removed] = pellets.splice(index, 1);
+    surfacePelletIndexFor(pellets).remove(removed);
   }
 
   recordExcavation(volume, worldX, depthY) {

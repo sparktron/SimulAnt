@@ -1,6 +1,26 @@
 # Current Status
 
-**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.7` · **Commit:** the `v0.83.7` commit (`git log --grep v0.83.7`)
+**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.8` · **Commit:** the `v0.83.8` commit (`git log --grep v0.83.8`)
+
+## Pellet index and enemy snapshot — 2026-12-05, v0.83.8
+
+- Four linear scans that ran once per ant step cost more than steering:
+  - `findVisiblePellet`, `findAvailablePelletAt` and `recoverAtSurfaceFood`
+    walked the whole surface pellet list (400–500 pellets).
+  - `seekFight` walked the whole opponent ant list.
+- The changes:
+  - New `src/sim/SurfacePelletIndex.js`: 8×8-tile buckets of typed-array
+    linked chains in list order. The two colonies share one index, and
+    pickups keep it current. Same results and tie-breaks as the linear scan.
+  - `Colony.opponentSnapshot()`: the opponent's living ants' positions,
+    built once per ant loop (the opponent cannot move during it).
+- Bit-identical: all A/B outcomes and the replay hash are unchanged.
+  New `test/surface-scan-index.test.mjs` (5 tests, 13/13 mutations caught).
+- A/B ab1..ab6 × 6,000 ticks × 3 rounds vs v0.83.7: **−4.2%** wall time
+  (35.3 → 33.8 s), with all 18 pairs faster. A first index built on Map
+  buckets rebuilt too slowly and was dropped.
+- Next largest costs: `moveByPheromone` (0.9 s), `#startDuels` and
+  `#runTrophallaxis` (0.4 s each).
 
 ## Neighbour-passability table for diffusing ticks — 2026-12-05, v0.83.7
 

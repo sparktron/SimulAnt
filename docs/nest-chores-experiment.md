@@ -791,6 +791,119 @@ mixed visit order seems to cost more than the list saves. Do not retry it.
 - The pheromone update has had its easy wins. The remaining cost is spread
   across the ant and combat code.
 
+## v0.83.8: pellet index and enemy snapshot
+
+### Measurement
+
+Profiling v0.83.7 (ab1, 6,000 ticks) found four linear scans costing more
+than `moveByPheromone`. Each one ran once per ant per step:
+
+- `findVisiblePellet` walked every surface pellet (often 400–500) and ran a
+  line-of-sight check on each candidate that was nearer than the best so far.
+- `findAvailablePelletAt` and `recoverAtSurfaceFood` walked the same list.
+- `seekFight` → `findNearestEnemy` walked the whole opponent ant list, using
+  property loads on each ant.
+
+### Fix
+
+- New `src/sim/SurfacePelletIndex.js`:
+  - One index per pellet array, held in a WeakMap. Both colonies read
+    `SimulationCore.foodPellets`, so they share one index, and a pickup by
+    either colony keeps it current for both.
+  - 8×8-tile buckets. Each bucket is a singly linked chain of list ordinals in
+    ascending order, stored in typed arrays, so a rebuild allocates nothing.
+    Off-grid pellets go on an overflow chain that every query checks.
+  - `findVisible` collects the untaken pellets within the radius from the
+    bucket window. It then tries them nearest first, with ties going to the
+    lower ordinal (list order), and returns the first with clear sight. That
+    is the same pellet the linear scan keeps.
+  - `takenByAntId` is read at query time. `removePelletById` unlinks the
+    pellet. Any other edit is caught by a length check, or by `markDirty()`,
+    which `setSurfaceFoodPellets` calls once per tick.
+- `Colony.opponentSnapshot()`:
+  - Built lazily, at most once per ant loop, and only while `colony.update`
+    is running its ant loop.
+  - Holds Float64Array x/y and the ant list of the opponent's living ants.
+  - The opponent cannot move during this colony's loop: the colonies update
+    in turn, and combat resolves after both.
+  - `findNearestEnemyInSnapshot` uses the same distance, nest-line and
+    tracked-id tests, in the same order. `isUndergroundTile` is still read
+    live, because digging can change terrain during the loop.
+
+### Correctness
+
+- All 18 A/B outcomes are identical to v0.83.7, and the replay baseline
+  passes.
+- New `test/surface-scan-index.test.mjs`:
+  - Randomized index-versus-linear comparison: walls, clustered pellets,
+    off-grid / non-integer / NaN coordinates, claims toggled, in-place
+    edits, terrain flips, radii from −5 to Infinity, and more than 50
+    distance-tie queries.
+  - Shared index across both colonies through alternating pickups,
+    same-length in-place edits between ticks, and a filtered (new) array.
+  - Snapshot contents and lifetime.
+  - A nearer opponent on a TUNNEL tile is skipped by both paths.
+  - A 900-tick fighty run matches a run with the linear scans.
+- Mutation check: all 13 mutations fail the tests:
+  - forward chain order;
+  - no ordinal tie-break;
+  - no unlink;
+  - no length check;
+  - skip overflow;
+  - narrow reach;
+  - findAvailableAt ignores claims;
+  - no `markDirty`;
+  - dead ants in the snapshot;
+  - snapshot never refreshed;
+  - loop flag not cleared;
+  - no tracked-id early return;
+  - no underground check.
+- Browser, after 1,500 ticks: 240 probes around live pellets match the
+  linear scan, with no console errors.
+
+### Profile (ab1, 6,000 ticks, self ms, both arms side by side)
+
+| function | v0.83.7 | v0.83.8 |
+|---|---|---|
+| `findVisiblePellet` | 940 | 79 + `findVisible` 200 |
+| `seekFight` | 942 | 138 + snapshot scan 66 + `opponentSnapshot` 60 |
+| `recoverAtSurfaceFood` | 469 | 31 |
+| `findAvailablePelletAt` | 343 | 77 |
+| total | 25,818 | 24,248 (−6%) |
+
+### A/B vs v0.83.7
+
+Seeds ab1..ab6, 6,000 ticks, both arms side by side (12 processes per
+round). Load average 9–19.
+
+| seed | v0.83.7 s (r1 / r2 / r3) | v0.83.8 s (r1 / r2 / r3) |
+|---|---|---|
+| ab1 | 38.8 / 35.4 / 35.4 | 37.9 / 34.6 / 34.5 |
+| ab2 | 37.8 / 34.2 / 34.2 | 35.9 / 33.2 / 32.6 |
+| ab3 | 38.6 / 35.5 / 35.6 | 37.2 / 34.0 / 34.3 |
+| ab4 | 38.9 / 35.2 / 35.2 | 36.9 / 34.5 / 33.7 |
+| ab5 | 37.5 / 33.8 / 33.5 | 35.8 / 32.1 / 32.3 |
+| ab6 | 33.7 / 30.8 / 30.7 | 31.4 / 28.8 / 28.6 |
+
+- Mean 35.3 → 33.8 s, **−1.47 ± 0.11 s (−4.2%)**, 18 of 18 pairs faster.
+- Per round: −4.5%, −3.8%, −4.2%.
+- Every outcome field is identical per seed and round.
+
+### Tried and dropped: Map buckets
+
+The first index used a `Map` of per-bucket arrays. Rebuilding it, which
+happens about every tick because `setSurfaceFoodPellets` marks it dirty,
+cost about 176 ms per run, eating much of the gain. The typed-array linked
+chains made the rebuild negligible. Do not go back to Map/array buckets.
+
+### What is left
+
+- `moveByPheromone` (about 0.9 s self).
+- `#startDuels` and `#runTrophallaxis` (about 0.4 s each).
+- `findHungryLarva`.
+- `countVisiblePellets` still scans linearly, but it runs only about 0.2
+  times per tick.
+
 ## Follow-ups
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
