@@ -85,6 +85,13 @@ export class World {
     // is static. Any terrain write must flip this — route writes through
     // setTerrain()/markTerrainDirty() so the flag stays in sync.
     this._passabilityDirty = true;
+    // Per cell, which 4-neighbours are inside the grid AND passable (bit 1 =
+    // left, 2 = right, 4 = up, 8 = down). The diffusion loop reads this one
+    // byte instead of deriving x/y and checking edges and four mask cells
+    // (v0.83.7). Kept in step with the mask by #computePassabilityMask;
+    // _maskTerrainVersion is the terrainVersion both reflect (-1 = never built).
+    this._nbrPassBits = new Uint8Array(this.size);
+    this._maskTerrainVersion = -1;
 
     // Active-cell tracking for the pheromone update. The fields are very sparse
     // (~3–9% non-zero; danger usually 0%), so we process only non-zero cells and
@@ -598,16 +605,61 @@ export class World {
   // via setTerrain/markTerrainDirty). On the common static-terrain tick this is
   // a single boolean check instead of an O(size) scan feeding three diffusion
   // passes.
+  //
+  // _nbrPassBits is rebuilt alongside it. Since v0.83.7, when every write since
+  // the last build is a single-tile setTerrain still in the terrain log, only
+  // those tiles' mask entries and the neighbour bits of those tiles and their
+  // 4-neighbours are refreshed; a bulk write (markTerrainDirty) or a log
+  // overrun rebuilds both from scratch.
   #computePassabilityMask() {
     const mask = this._passabilityMask;
     if (!this._passabilityDirty) return mask;
     const terrain = this.terrain;
-    for (let i = 0; i < this.size; i += 1) {
-      const t = terrain[i];
-      mask[i] = (t !== TERRAIN.WALL && t !== TERRAIN.WATER && t !== TERRAIN.SOIL) ? 1 : 0;
+    const from = this._maskTerrainVersion;
+    const to = this.terrainVersion;
+    let incremental = from >= 0 && to - from < TERRAIN_LOG_SIZE;
+    for (let v = from + 1; incremental && v <= to; v += 1) {
+      if (this.terrainChangeAt(v) < 0) incremental = false;
     }
+    if (incremental) {
+      for (let v = from + 1; v <= to; v += 1) {
+        const idx = this.terrainChangeAt(v);
+        const t = terrain[idx];
+        mask[idx] = (t !== TERRAIN.WALL && t !== TERRAIN.WATER && t !== TERRAIN.SOIL) ? 1 : 0;
+      }
+      const w = this.width;
+      for (let v = from + 1; v <= to; v += 1) {
+        const idx = this.terrainChangeAt(v);
+        const x = idx % w;
+        this.#refreshNbrBits(idx);
+        if (x > 0) this.#refreshNbrBits(idx - 1);
+        if (x < w - 1) this.#refreshNbrBits(idx + 1);
+        if (idx >= w) this.#refreshNbrBits(idx - w);
+        if (idx + w < this.size) this.#refreshNbrBits(idx + w);
+      }
+    } else {
+      for (let i = 0; i < this.size; i += 1) {
+        const t = terrain[i];
+        mask[i] = (t !== TERRAIN.WALL && t !== TERRAIN.WATER && t !== TERRAIN.SOIL) ? 1 : 0;
+      }
+      for (let i = 0; i < this.size; i += 1) this.#refreshNbrBits(i);
+    }
+    this._maskTerrainVersion = to;
     this._passabilityDirty = false;
     return mask;
+  }
+
+  #refreshNbrBits(idx) {
+    const w = this.width;
+    const mask = this._passabilityMask;
+    const x = idx % w;
+    const y = (idx - x) / w;
+    let b = 0;
+    if (x > 0 && mask[idx - 1]) b |= 1;
+    if (x < w - 1 && mask[idx + 1]) b |= 2;
+    if (y > 0 && mask[idx - w]) b |= 4;
+    if (y < this.height - 1 && mask[idx + w]) b |= 8;
+    this._nbrPassBits[idx] = b;
   }
 
   /*
@@ -622,7 +674,6 @@ export class World {
   */
   #updatePheromonesField(srcField, dstField, srcActive, dstStale, evaporationLambda, diffusionRate, clampMax, dt, mask) {
     const w = this.width;
-    const h = this.height;
 
     const lambda = Math.max(0, evaporationLambda) * dt;
     const D = Math.max(0, diffusionRate) / 4;
@@ -678,18 +729,23 @@ export class World {
       return newActive;
     }
 
-    // 2. Build the candidate set = srcActive ∪ 4-neighbors, deduped via _candMark.
+    // 2. Build the candidate set = passable cells of srcActive ∪ their passable
+    //    4-neighbours, deduped via _candMark. An impassable cell always ends at
+    //    0 and never feeds a neighbour (neighbour sums skip impassable cells),
+    //    so leaving impassable cells out changes nothing (v0.83.7). nbr bit
+    //    set ⇔ that neighbour is inside the grid and passable.
+    const nbr = this._nbrPassBits;
     const cand = this._candList;
     let n = 0;
     for (let k = 0; k < srcActive.length; k += 1) {
       const idx = srcActive[k];
-      const x = idx % w;
-      const y = (idx - x) / w;
+      if (!mask[idx]) continue;
+      const b = nbr[idx];
       if (!mark[idx]) { mark[idx] = 1; cand[n] = idx; n += 1; }
-      if (x > 0 && !mark[idx - 1]) { mark[idx - 1] = 1; cand[n] = idx - 1; n += 1; }
-      if (x < w - 1 && !mark[idx + 1]) { mark[idx + 1] = 1; cand[n] = idx + 1; n += 1; }
-      if (y > 0 && !mark[idx - w]) { mark[idx - w] = 1; cand[n] = idx - w; n += 1; }
-      if (y < h - 1 && !mark[idx + w]) { mark[idx + w] = 1; cand[n] = idx + w; n += 1; }
+      if ((b & 1) && !mark[idx - 1]) { mark[idx - 1] = 1; cand[n] = idx - 1; n += 1; }
+      if ((b & 2) && !mark[idx + 1]) { mark[idx + 1] = 1; cand[n] = idx + 1; n += 1; }
+      if ((b & 4) && !mark[idx - w]) { mark[idx - w] = 1; cand[n] = idx - w; n += 1; }
+      if ((b & 8) && !mark[idx + w]) { mark[idx + w] = 1; cand[n] = idx + w; n += 1; }
     }
 
     // 3. Process candidates (per-cell math identical to the full sweep), reset
@@ -699,11 +755,11 @@ export class World {
       mark[idx] = 0;
 
       // After step 1 the whole dst buffer reads 0, so a candidate that ends at
-      // 0 needs no write; only non-zero results are stored (v0.83.6).
-      if (!mask[idx]) continue;
-
-      const x = idx % w;
-      const y = (idx - x) / w;
+      // 0 needs no write; only non-zero results are stored (v0.83.6). Every
+      // candidate is passable (step 2), and nbr bit k stands for the old
+      // "inside the grid && mask[neighbour]" test, checked in the same
+      // left, right, up, down order so the sums add in the same order.
+      const b = nbr[idx];
       const center = srcField[idx];
       let value;
       if (center < threshold) {
@@ -711,19 +767,19 @@ export class World {
         let neighborSum = 0;
         let hasNonZeroNeighbor = false;
 
-        if (x > 0 && mask[idx - 1] && srcField[idx - 1] >= threshold) {
+        if ((b & 1) && srcField[idx - 1] >= threshold) {
           neighborSum += srcField[idx - 1];
           hasNonZeroNeighbor = true;
         }
-        if (x < w - 1 && mask[idx + 1] && srcField[idx + 1] >= threshold) {
+        if ((b & 2) && srcField[idx + 1] >= threshold) {
           neighborSum += srcField[idx + 1];
           hasNonZeroNeighbor = true;
         }
-        if (y > 0 && mask[idx - w] && srcField[idx - w] >= threshold) {
+        if ((b & 4) && srcField[idx - w] >= threshold) {
           neighborSum += srcField[idx - w];
           hasNonZeroNeighbor = true;
         }
-        if (y < h - 1 && mask[idx + w] && srcField[idx + w] >= threshold) {
+        if ((b & 8) && srcField[idx + w] >= threshold) {
           neighborSum += srcField[idx + w];
           hasNonZeroNeighbor = true;
         }
@@ -737,10 +793,10 @@ export class World {
         let neighborSum = 0;
         let passableNeighbors = 0;
 
-        if (x > 0 && mask[idx - 1]) { neighborSum += srcField[idx - 1]; passableNeighbors += 1; }
-        if (x < w - 1 && mask[idx + 1]) { neighborSum += srcField[idx + 1]; passableNeighbors += 1; }
-        if (y > 0 && mask[idx - w]) { neighborSum += srcField[idx - w]; passableNeighbors += 1; }
-        if (y < h - 1 && mask[idx + w]) { neighborSum += srcField[idx + w]; passableNeighbors += 1; }
+        if (b & 1) { neighborSum += srcField[idx - 1]; passableNeighbors += 1; }
+        if (b & 2) { neighborSum += srcField[idx + 1]; passableNeighbors += 1; }
+        if (b & 4) { neighborSum += srcField[idx - w]; passableNeighbors += 1; }
+        if (b & 8) { neighborSum += srcField[idx + w]; passableNeighbors += 1; }
 
         // No-flux boundary (review bug #8): a cell can only diffuse OUT into its
         // passable neighbors, so it loses D per passable neighbor — not a flat 4D.

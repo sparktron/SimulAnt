@@ -1,6 +1,28 @@
 # Current Status
 
-**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.6` · **Commit:** the `v0.83.6` commit (`git log --grep v0.83.6`)
+**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.7` · **Commit:** the `v0.83.7` commit (`git log --grep v0.83.7`)
+
+## Neighbour-passability table for diffusing ticks — 2026-12-05, v0.83.7
+
+- After v0.83.6 the diffusing pheromone ticks held most of the field update.
+  Each candidate cell worked out its coordinates and checked four edges and
+  four mask entries twice. The whole mask was rebuilt on every terrain change.
+- The changes:
+  - A per-cell byte, `World._nbrPassBits`, records which neighbours are in
+    the grid and passable.
+  - The mask and the bits are updated tile by tile from the terrain-write
+    log. A bulk write or a log overrun falls back to a full rebuild.
+  - Diffusing ticks read that byte and skip impassable source cells.
+- Bit-identical: the field hashes and the replay hash are unchanged. Tests:
+  a walled, churning-terrain full-sweep case in
+  `test/pheromone-evap-fastpath.test.mjs`, and the new
+  `test/passability-nbr-bits.test.mjs` (10/10 mutations caught).
+- `updatePheromones` inclusive time **2.11 → 1.71 s** per ab1 run (−19%).
+- A/B ab1..ab6 × 6,000 ticks × 3 rounds vs v0.83.6: **−0.8%** wall time
+  (35.0 → 34.7 s), with identical outcomes. A fused visit-and-compute
+  variant was slower and was dropped (`docs/nest-chores-experiment.md`).
+- Next largest self costs: `moveByPheromone` (0.9 s), `colony.update`
+  (0.7 s), `seekFight` and `findVisiblePellet` (0.6 s each).
 
 ## Cheaper pheromone field update — 2026-12-05, v0.83.6
 

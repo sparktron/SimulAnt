@@ -62,7 +62,7 @@ function assertListMatchesField(size, list, field, label) {
   }
 }
 
-function runScenario({ cadence, evapFood, ticks, seed }) {
+function runScenario({ cadence, evapFood, ticks, seed, wallDensity = 0, churn = 0 }) {
   const W = 32; const H = 28;
   const world = new World(W, H);
   world.terrain.fill(TERRAIN.GROUND);
@@ -70,6 +70,12 @@ function runScenario({ cadence, evapFood, ticks, seed }) {
     world.terrain[world.index(x, y)] = TERRAIN.WALL;
   }
   world.markTerrainDirty();
+
+  let s = seed >>> 0;
+  const rand = () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) / 0x1000000; };
+  if (wallDensity > 0) {
+    for (let i = 0; i < world.size; i += 1) if (rand() < wallDensity) world.setTerrain(i, TERRAIN.WALL);
+  }
 
   const config = {
     tickSeconds: 1 / 30,
@@ -95,8 +101,6 @@ function runScenario({ cadence, evapFood, ticks, seed }) {
   };
   refreshMask();
 
-  let s = seed >>> 0;
-  const rand = () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) / 0x1000000; };
   const deposit = (channel, idx, amt) => {
     if (channel === 'food') world.depositToFood(idx, amt, clampMax);
     else if (channel === 'home') world.depositToHome(idx, amt, clampMax);
@@ -132,6 +136,16 @@ function runScenario({ cadence, evapFood, ticks, seed }) {
       world.setTerrain(idx, TERRAIN.GROUND);
       refreshMask();
     }
+    // Terrain churn: flip cells next to scent between passable and blocked
+    // kinds, so neighbour passability changes under live diffusion.
+    const kinds = [TERRAIN.WALL, TERRAIN.GROUND, TERRAIN.SOIL, TERRAIN.TUNNEL, TERRAIN.WATER];
+    for (let c = 0; c < churn; c += 1) {
+      const list = world._activeFood.length ? world._activeFood : world._activeHome;
+      const base = list.length ? list[Math.floor(rand() * list.length)] : Math.floor(rand() * world.size);
+      const near = base + [0, -1, 1, -W, W][Math.floor(rand() * 5)];
+      if (near >= 0 && near < world.size) world.setTerrain(near, kinds[Math.floor(rand() * kinds.length)]);
+    }
+    if (churn) refreshMask();
 
     world.updatePheromones(config, tick);
 
@@ -182,4 +196,12 @@ test('a rate that empties a cell in one tick clears it on evaporation-only ticks
   // evapFood 45 → lambda 1.5: keep = max(0, 1 - lambda) = 0, so every food
   // cell must vanish (and leave the active list) on the next update.
   runScenario({ cadence: 2, evapFood: 45, ticks: 80, seed: 0xabcdef });
+});
+
+test('diffusing ticks match the full sweep on a walled map with terrain changing every tick', () => {
+  // Cadence 1: every tick diffuses. A quarter of the cells start as walls and
+  // several cells beside scent change kind each tick, so the per-cell
+  // neighbour-passability bits (v0.83.7) are refreshed from the terrain log
+  // under live scent.
+  runScenario({ cadence: 1, evapFood: 0.25, ticks: 200, seed: 0x7a11ed, wallDensity: 0.25, churn: 4 });
 });

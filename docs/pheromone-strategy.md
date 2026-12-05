@@ -289,3 +289,4 @@ trailLockThreshold: 1.0
 | v0.76.0 | `dangerSteerScale` 5: danger divides step weights so carriers leave pit-crossing trails; +8.9 ants/colony over 24 seeds, predation −14%. |
 | v0.64.2 | Not a foraging change: nest-exit routing A/B, instant field vs lagged exit scent (`exitScentField`, off). Scent no worse over 24 seeds. See `docs/exit-field-experiment.md`. |
 | v0.83.6 | Not a foraging change: evaporation-only fast path and reused active lists in `#updatePheromonesField`; bit-identical fields, −5.2% wall time. See `docs/nest-chores-experiment.md`. |
+| v0.83.7 | Not a foraging change: per-cell neighbour-passability bits, updated from the terrain log, for diffusing ticks; bit-identical fields, −19% pheromone update, −0.8% wall time. A fused visit-and-compute variant was slower. See `docs/nest-chores-experiment.md`. |
