@@ -1,5 +1,5 @@
 import { DIRS } from '../ant/constants.js';
-import { TERRAIN_LOG_SIZE } from '../world.js';
+import { TERRAIN, TERRAIN_LOG_SIZE } from '../world.js';
 
 /*
     Per-colony walking-distance field from every underground tile to the
@@ -35,9 +35,26 @@ export class NestExitField {
     // Lagged-scent mode state (config.exitScentField). Unused in instant mode.
     this._scentSeeded = false;
     this._scentNext = null;
+    // The scent's domain (TUNNEL/CHAMBER tiles) as a list in any order, a
+    // membership mask, and each member's slot in the list for swap-removal.
+    // Kept current from World's terrain-write log (v0.83.3).
     this._scentTiles = null;
+    this._scentMember = null;
+    this._scentSlot = null;
     this._scentTileCount = 0;
     this._scentTerrainVersion = -1;
+    // Each step writes every domain tile, so the other tiles of the buffer it
+    // writes must already be UNREACHABLE. These keep that true without
+    // clearing the whole buffer every tick:
+    // - _scentFullClears: steps that still clear the whole buffer (after a
+    //   seed, a load, a full rebuild or a full re-collect).
+    // - _scentLeft / _scentLeftBefore: tiles that left the domain before this
+    //   step and before the last one. Each buffer clears them once.
+    // - _scentMouths: every tile ever set as a mouth.
+    this._scentFullClears = 0;
+    this._scentLeft = [];
+    this._scentLeftBefore = [];
+    this._scentMouths = [];
   }
 
   get scentSeeded() {
@@ -59,34 +76,62 @@ export class NestExitField {
       this._scentSeeded = true;
       this._scentNext = new Int32Array(world.size);
       this.#rebuild(entrances);
+      this._scentFullClears = 2;
       return;
     }
-    if (this._scentTerrainVersion !== world.terrainVersion) this.#collectScentTiles();
+    if (this._scentTerrainVersion !== world.terrainVersion) this.#updateScentTiles();
 
-    const { width } = world;
+    const { width, height } = world;
     const prev = this.distance;
     const next = this._scentNext;
-    next.fill(UNREACHABLE);
+    const member = this._scentMember;
+    if (this._scentFullClears > 0) {
+      next.fill(UNREACHABLE);
+      this._scentFullClears -= 1;
+    } else {
+      for (const idx of this._scentLeft) if (!member[idx]) next[idx] = UNREACHABLE;
+      for (const idx of this._scentLeftBefore) if (!member[idx]) next[idx] = UNREACHABLE;
+      for (const idx of this._scentMouths) if (!member[idx]) next[idx] = UNREACHABLE;
+    }
+    const left = this._scentLeftBefore;
+    left.length = 0;
+    this._scentLeftBefore = this._scentLeft;
+    this._scentLeft = left;
+
+    // Every domain tile: smallest neighbour from the previous tick + 1, or
+    // UNREACHABLE when no neighbour is reached or it passes the cap.
+    const tiles = this._scentTiles;
+    const lastX = width - 1;
+    const lastY = height - 1;
+    for (let t = 0; t < this._scentTileCount; t += 1) {
+      const idx = tiles[t];
+      const x = idx % width;
+      const y = (idx - x) / width;
+      let best = SCENT_DISTANCE_CAP;
+      let d;
+      if (y > 0) {
+        const up = idx - width;
+        if (x > 0 && (d = prev[up - 1]) !== UNREACHABLE && d < best) best = d;
+        if ((d = prev[up]) !== UNREACHABLE && d < best) best = d;
+        if (x < lastX && (d = prev[up + 1]) !== UNREACHABLE && d < best) best = d;
+      }
+      if (x > 0 && (d = prev[idx - 1]) !== UNREACHABLE && d < best) best = d;
+      if (x < lastX && (d = prev[idx + 1]) !== UNREACHABLE && d < best) best = d;
+      if (y < lastY) {
+        const down = idx + width;
+        if (x > 0 && (d = prev[down - 1]) !== UNREACHABLE && d < best) best = d;
+        if ((d = prev[down]) !== UNREACHABLE && d < best) best = d;
+        if (x < lastX && (d = prev[down + 1]) !== UNREACHABLE && d < best) best = d;
+      }
+      next[idx] = best < SCENT_DISTANCE_CAP ? best + 1 : UNREACHABLE;
+    }
+    // Mouths are 0, whether or not they are domain tiles.
     for (const entrance of entrances) {
       if (!entrance || !world.inBounds(entrance.x, entrance.y)) continue;
       if (!world.isPassable(entrance.x, entrance.y)) continue;
-      next[world.index(entrance.x, entrance.y)] = 0;
-    }
-    const tiles = this._scentTiles;
-    for (let t = 0; t < this._scentTileCount; t += 1) {
-      const idx = tiles[t];
-      if (next[idx] === 0) continue;
-      const x = idx % width;
-      const y = (idx - x) / width;
-      let best = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < DIRS.length; i += 1) {
-        const nx = x + DIRS[i][0];
-        const ny = y + DIRS[i][1];
-        if (!world.inBounds(nx, ny)) continue;
-        const d = prev[world.index(nx, ny)];
-        if (d !== UNREACHABLE && d < best) best = d;
-      }
-      if (best + 1 <= SCENT_DISTANCE_CAP) next[idx] = best + 1;
+      const idx = world.index(entrance.x, entrance.y);
+      next[idx] = 0;
+      if (!this._scentMouths.includes(idx)) this._scentMouths.push(idx);
     }
     this.distance = next;
     this._scentNext = prev;
@@ -126,22 +171,81 @@ export class NestExitField {
     this._scentNext = new Int32Array(size);
     this._scentSeeded = true;
     this._scentTerrainVersion = -1;  // re-collect scent tiles on the next step
+    this._scentFullClears = 2;
     return true;
+  }
+
+  // Brings the domain list up to date: replays the terrain writes since the
+  // last step from World's log, or re-scans the terrain when the log does not
+  // cover them. The list's order does not matter: each step reads only the
+  // previous tick's buffer.
+  #updateScentTiles() {
+    const world = this.world;
+    const from = this._scentTerrainVersion;
+    const to = world.terrainVersion;
+    this._scentTerrainVersion = to;
+    if (this._scentTiles && from >= 0 && to - from < TERRAIN_LOG_SIZE) {
+      let replayed = true;
+      for (let version = from + 1; version <= to; version += 1) {
+        if (world.terrainChangeAt(version) < 0) { replayed = false; break; }
+      }
+      if (replayed) {
+        for (let version = from + 1; version <= to; version += 1) {
+          this.#setScentMember(world.terrainChangeAt(version));
+        }
+        return;
+      }
+    }
+    this.#collectScentTiles();
+  }
+
+  #setScentMember(idx) {
+    const t = this.world.terrain[idx];
+    const inDomain = t === TERRAIN.TUNNEL || t === TERRAIN.CHAMBER;
+    const member = this._scentMember;
+    if (inDomain === (member[idx] === 1)) return;
+    const tiles = this._scentTiles;
+    const slot = this._scentSlot;
+    if (inDomain) {
+      member[idx] = 1;
+      slot[idx] = this._scentTileCount;
+      tiles[this._scentTileCount++] = idx;
+      return;
+    }
+    member[idx] = 0;
+    const last = tiles[--this._scentTileCount];
+    tiles[slot[idx]] = last;
+    slot[last] = slot[idx];
+    this._scentLeft.push(idx);
   }
 
   #collectScentTiles() {
     const world = this.world;
-    this._scentTerrainVersion = world.terrainVersion;
-    if (!this._scentTiles) this._scentTiles = new Int32Array(world.size);
+    const size = world.size;
+    if (!this._scentTiles) {
+      this._scentTiles = new Int32Array(size);
+      this._scentMember = new Uint8Array(size);
+      this._scentSlot = new Int32Array(size);
+    }
+    const terrain = world.terrain;
+    const tiles = this._scentTiles;
+    const member = this._scentMember;
+    const slot = this._scentSlot;
     let count = 0;
-    for (let y = 0; y < world.height; y += 1) {
-      for (let x = 0; x < world.width; x += 1) {
-        if (world.isUndergroundTile(x, y) && world.isPassable(x, y)) {
-          this._scentTiles[count++] = world.index(x, y);
-        }
+    for (let idx = 0; idx < size; idx += 1) {
+      const t = terrain[idx];
+      if (t === TERRAIN.TUNNEL || t === TERRAIN.CHAMBER) {
+        member[idx] = 1;
+        slot[idx] = count;
+        tiles[count++] = idx;
+      } else {
+        member[idx] = 0;
       }
     }
     this._scentTileCount = count;
+    this._scentLeft.length = 0;
+    this._scentLeftBefore.length = 0;
+    this._scentFullClears = 2;
   }
 
   /**
@@ -260,6 +364,7 @@ export class NestExitField {
     const distance = this.distance;
     const queue = sharedQueue(world.size);
     distance.fill(UNREACHABLE);
+    this._scentFullClears = 2;  // if this field steps scent later
 
     let head = 0;
     let tail = 0;
