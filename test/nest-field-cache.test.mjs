@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World, TERRAIN, TERRAIN_LOG_SIZE } from '../src/sim/world.js';
 import { SeededRng } from '../src/sim/rng.js';
 import { SimulationCore } from '../src/sim/SimulationCore.js';
-import { NestExitField } from '../src/sim/behavior/NestExitField.js';
+import { NestExitField, UNREACHABLE } from '../src/sim/behavior/NestExitField.js';
 import { NEST_DESTINATION_FIELD_CACHE_SIZE } from '../src/sim/colony.js';
 
 // 48x48 world: surface above nestY (24), soil below, one shaft from the
@@ -170,11 +170,13 @@ test('the lagged exit scent stepped from the terrain log equals a full sweep', (
   for (let step = 0; step < 600; step += 1) {
     const roll = rng.next();
     if (roll < 0.02) {
-      // More writes than the log holds: the field re-collects its tiles.
+      // More writes than the log holds: the next step sweeps every tile.
       for (let i = 0; i < TERRAIN_LOG_SIZE + 5; i += 1) world.setTerrain(randomUnderground(), TERRAIN.TUNNEL);
     } else if (roll < 0.04) {
-      world.terrain[randomUnderground()] = TERRAIN.CHAMBER;
-      world.markTerrainDirty();  // a bulk write
+      // A bulk write that closes an open tile: not in the log, so the next
+      // step must sweep every tile to see it.
+      world.terrain[open[rng.int(open.length)]] = TERRAIN.SOIL;
+      world.markTerrainDirty();
     } else if (roll < 0.10) {
       // A second mouth on the surface over a dug shaft, or back to one mouth.
       if (rng.chance(0.5)) {
@@ -186,10 +188,11 @@ test('the lagged exit scent stepped from the terrain log equals a full sweep', (
         entrances = [{ x: 24, y: 24 }];
       }
     } else if (roll < 0.12) {
-      // Save and reload: the reloaded field carries on identically.
-      const reloaded = new NestExitField(world);
-      assert.ok(reloaded.loadScent(field.serializeScent()));
-      field = reloaded;
+      // Save and reload, into a new field or the same one: the reloaded field
+      // carries on identically.
+      const saved = field.serializeScent();
+      if (rng.chance(0.5)) field = new NestExitField(world);
+      assert.ok(field.loadScent(saved));
     }
     // Dig next to open ground (reached tiles), sometimes closing or walling
     // an open tile, so tiles join and leave the scented domain.
@@ -209,11 +212,38 @@ test('the lagged exit scent stepped from the terrain log equals a full sweep', (
     }
     reference = referenceScentStep(world, reference, entrances);
     field.stepScent(entrances);
-    for (let i = 0; i < world.size; i += 1) {
-      if (field.distance[i] !== reference[i]) {
-        assert.fail(`step ${step}: tile (${i % world.width},${Math.floor(i / world.width)}) `
-          + `is ${field.distance[i]}, a full sweep gives ${reference[i]}`);
-      }
+    assertScentEqual(world, field, reference, `step ${step}`);
+  }
+});
+
+function assertScentEqual(world, field, reference, label) {
+  for (let i = 0; i < world.size; i += 1) {
+    if (field.distance[i] !== reference[i]) {
+      assert.fail(`${label}: tile (${i % world.width},${Math.floor(i / world.width)}) `
+        + `is ${field.distance[i]}, a full sweep gives ${reference[i]}`);
     }
   }
+}
+
+test('a cut-off pocket climbs to the cap and fades, then comes back when reopened', () => {
+  // Only tiles next to last tick's changes are stepped, so a pocket that keeps
+  // climbing with no terrain writes must keep being stepped until it fades.
+  const world = soilWorld();
+  const entrances = [{ x: 24, y: 24 }];
+  const field = new NestExitField(world);
+  field.stepScent(entrances);
+  let reference = Int32Array.from(field.distance);
+  const step = (label) => {
+    reference = referenceScentStep(world, reference, entrances);
+    field.stepScent(entrances);
+    assertScentEqual(world, field, reference, label);
+  };
+  world.setTerrain(world.index(24, 28), TERRAIN.SOIL);  // cut the shaft
+  for (let t = 0; t < 1100; t += 1) step(`cut tick ${t}`);
+  assert.equal(field.distanceAt(24, 34), UNREACHABLE, 'the pocket has faded');
+  assert.equal(field.distanceAt(24, 27), 3, 'the shaft above the cut keeps its scent');
+  world.setTerrain(world.index(24, 28), TERRAIN.TUNNEL);  // reopen it
+  for (let t = 0; t < 20; t += 1) step(`reopened tick ${t}`);
+  assert.equal(field.distanceAt(24, 34), 10, 'the chamber smells of the exit again');
+  for (let t = 0; t < 5; t += 1) step(`settled tick ${t}`);
 });

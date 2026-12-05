@@ -1,6 +1,19 @@
 # Current Status
 
-**Updated:** 2026-12-04 · **Branch:** `master` · **Release:** `v0.83.3` · **Commit:** the `v0.83.3` commit (`git log --grep v0.83.3`)
+**Updated:** 2026-12-04 · **Branch:** `master` · **Release:** `v0.83.4` · **Commit:** the `v0.83.4` commit (`git log --grep v0.83.4`)
+
+## Exit scent steps only tiles that can change — 2026-12-04, v0.83.4
+
+- On average only 0.6 of the ~2,000 exit-scent tiles change per tick.
+  `NestExitField.stepScent` now recomputes only the tiles next to last tick's
+  changes, plus written tiles and mouths: about 4 per tick. It sweeps the
+  whole map only after a seed, load, bulk write or log overflow. The output
+  is bit-identical to a full sweep; the replay hash is unchanged.
+- `stepScent` falls **~650 → 61 ms per run** (−90%).
+- A/B ab1..ab6 × 6,000 ticks × 4 rounds vs v0.83.3, under outside load:
+  **−1.4%** over all rounds (19/24 pairs faster). The two quiet rounds give
+  **−1.6%** (46.8 → 46.0 s, 12/12 pairs). Outcomes are identical
+  (`docs/nest-chores-experiment.md`).
 
 ## Exit-scent step goes incremental — 2026-12-04, v0.83.3
 
