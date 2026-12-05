@@ -1,6 +1,16 @@
 # Current Status
 
-**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.9` · **Commit:** the `v0.83.9` commit (`git log --grep v0.83.9`)
+**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.10` · **Commit:** the `v0.83.10` commit (`git log --grep v0.83.10`)
+
+## Direct-terrain nest-field BFS and one fit-worker pass for digging — 2026-12-05, v0.83.10
+
+- `NestExitField.#rebuild` reads terrain directly instead of making three
+  World calls per neighbour.
+- `DigSystem.update` tests each ant once per update, not once per front.
+- Identical outcomes in all 18 A/B runs. The wall-time change was −0.6%
+  (SE 1.2%), within noise. New tests in
+  `test/dig-and-nest-field-scans.test.mjs`. Details are in
+  `docs/nest-chores-experiment.md`.
 
 ## Numeric tile buckets and cheaper scans — 2026-12-05, v0.83.9
 

@@ -26,6 +26,9 @@ export const UNREACHABLE = -1;
 // fade to UNREACHABLE once they pass this cap, like a scent dying out.
 export const SCENT_DISTANCE_CAP = 1000;
 
+const DIR_DX = Int32Array.from(DIRS, ([dx]) => dx);
+const DIR_DY = Int32Array.from(DIRS, ([, dy]) => dy);
+
 export class NestExitField {
   constructor(world) {
     this.world = world;
@@ -387,18 +390,24 @@ export class NestExitField {
       queue[tail++] = idx;
     }
 
+    // Breadth-first over TUNNEL/CHAMBER tiles (underground tiles are always
+    // passable), reading terrain directly: the same visits in the same order
+    // as world.inBounds/isUndergroundTile/isPassable per neighbour (v0.83.10).
+    const { height } = world;
+    const terrain = world.terrain;
     while (head < tail) {
       const idx = queue[head++];
       const x = idx % width;
       const y = (idx - x) / width;
       const next = distance[idx] + 1;
-      for (let i = 0; i < DIRS.length; i += 1) {
-        const nx = x + DIRS[i][0];
-        const ny = y + DIRS[i][1];
-        if (!world.inBounds(nx, ny)) continue;
-        const nIdx = world.index(nx, ny);
+      for (let i = 0; i < 8; i += 1) {
+        const nx = x + DIR_DX[i];
+        const ny = y + DIR_DY[i];
+        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+        const nIdx = ny * width + nx;
         if (distance[nIdx] !== UNREACHABLE) continue;
-        if (!world.isUndergroundTile(nx, ny) || !world.isPassable(nx, ny)) continue;
+        const t = terrain[nIdx];
+        if (t !== TERRAIN.TUNNEL && t !== TERRAIN.CHAMBER) continue;
         distance[nIdx] = next;
         queue[tail++] = nIdx;
       }

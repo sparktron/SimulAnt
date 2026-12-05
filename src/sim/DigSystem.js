@@ -22,6 +22,15 @@ import { TERRAIN } from './world.js';
 import { isFamineForagingDigger } from './ant/vitals.js';
 import { carryingTypeFor } from './ant/constants.js';
 
+// Alive, an idle-handed worker, not too hurt or hungry, and not pulled off
+// digging by famine. Written as "not below" so a NaN vital passes, as it
+// always has in the digger search.
+function isFitToDig(ant, colony, config) {
+  return ant.alive && ant.role === 'worker' && !ant.carrying?.type
+    && !(ant.health < ant.healthMax * 0.35 || ant.hunger < ant.hungerMax * 0.25)
+    && !isFamineForagingDigger(ant, colony, config);
+}
+
 const CARDINAL_DIRS = [
   [1, 0],
   [0, 1],
@@ -74,14 +83,19 @@ export class DigSystem {
     // digWorkersPerFront (lower = more aggressive). Floor at the legacy
     // one-front-per-24-workers baseline so low dig allocations are unaffected.
     const digWorkersPerFront = Math.max(1, config.digWorkersPerFront ?? 4);
+    // Workers fit to dig, in list order: counted here and searched once per
+    // front below. Nothing in this update changes the fields the test reads
+    // except the chosen digger's cargo, and a chosen digger is skipped anyway
+    // (v0.83.10).
+    const fit = this._fitWorkers ??= [];
+    fit.length = 0;
     let digFocusAvailable = 0;
     for (let i = 0; i < this.colony.ants.length; i += 1) {
       const ant = this.colony.ants[i];
-      if (ant.alive && ant.role === 'worker' && ant.workFocus === 'dig' && !ant.carrying?.type
-        && ant.health >= ant.healthMax * 0.35 && ant.hunger >= ant.hungerMax * 0.25
-        && !isFamineForagingDigger(ant, this.colony, config)) {
-        digFocusAvailable += 1;
-      }
+      if (!isFitToDig(ant, this.colony, config)) continue;
+      fit.push(ant);
+      if (ant.workFocus === 'dig' && ant.health >= ant.healthMax * 0.35
+          && ant.hunger >= ant.hungerMax * 0.25) digFocusAvailable += 1;
     }
     const baselineFronts = Math.max(1, Math.floor(activeWorkers / 24));
     const supplyFronts = Math.ceil(digFocusAvailable / digWorkersPerFront);
@@ -98,7 +112,7 @@ export class DigSystem {
 
     for (let i = 0; i < assignedFronts; i += 1) {
       const front = this.fronts[i];
-      const digger = this.#findNearestAvailableWorker(front, activeDiggerIds, config);
+      const digger = this.#findNearestAvailableWorker(front, activeDiggerIds, fit);
       if (!digger) continue;
       front.diggerId = digger.id;
 
@@ -167,8 +181,7 @@ export class DigSystem {
     }
   }
 
-  #findNearestAvailableWorker(front, unavailableIds, config) {
-    const ants = this.colony.ants;
+  #findNearestAvailableWorker(front, unavailableIds, ants) {
     let nearestDigger = null;
     // Recruitment guides walking. Work starts only when an ant can reach the front.
     let nearestDiggerDist2 = DIGGER_ASSIGNMENT_RADIUS2 + 1;
@@ -177,11 +190,7 @@ export class DigSystem {
 
     for (let i = 0; i < ants.length; i += 1) {
       const ant = ants[i];
-      if (!ant.alive || ant.role !== 'worker') continue;
-      if (ant.carrying?.type) continue;
-      if (ant.health < ant.healthMax * 0.35 || ant.hunger < ant.hungerMax * 0.25) continue;
       if (unavailableIds.has(ant.id)) continue;
-      if (isFamineForagingDigger(ant, this.colony, config)) continue;
 
       const dx = ant.x - front.x;
       const dy = ant.y - front.y;
