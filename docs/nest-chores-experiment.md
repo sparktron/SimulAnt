@@ -158,9 +158,10 @@ Same setup as above. Old = v0.83.0 (`79ee191`), new = v0.83.1.
   below.)
 - Ants (−1.3 ± 7.2) and store minimum (−70 ± 207) show no significant change.
   The ledger drift is 0.
-- Wall time rises 20% (+8.5 ± 1.5 s per run). More workers now walk to
-  distinct targets inside the nest, so the 24-entry destination-field cache
-  (defect 7) misses more often.
+- ~~Wall time rises 20% (+8.5 ± 1.5 s per run).~~ **Wrong, corrected
+  2026-12-04 (see "v0.83.3" below):** the two arms ran in separate batches
+  under different load, and the v0.83.1 arm was an earlier draft. Run side by
+  side, the committed v0.83.1 is **16% faster** than v0.83.0.
 
 ## Follow-up investigation: who is still clumped at v0.83.1 (not shipped)
 
@@ -295,7 +296,91 @@ on 20 cores), so they shared the load equally.
   - The `findChamberTile` field falls from 126 ms to 4 ms.
   - The whole run falls from 19.3 s to 16.2 s (−16%).
 - Under 12-way load the saving is smaller (−7.4%), as memory bandwidth, not
-  the BFS, limits each process. v0.83.1 had added +20% under the same load.
+  the BFS, limits each process. (The +20% this section once attributed to
+  v0.83.1 was a measuring error; see v0.83.3.)
+
+## v0.83.3: what v0.83.1 cost, and the exit-scent step
+
+### v0.83.1 did not slow the simulation
+
+All three versions ran side by side: seeds ab1..ab6, 6,000 ticks, 18
+processes on 20 cores, `tick-probe.mjs` (bare ticks, scratchpad).
+
+| version | mean s | vs v0.83.0 |
+|---|---|---|
+| v0.83.0 (`79ee191`) | 84.9 | |
+| v0.83.1 (`2ba03ef`) | 71.4 | −16% |
+| v0.83.2 (`7e73109`) | 66.1 | −22% |
+
+The "+20%" in the v0.83.1 A/B compared runs from separate batches under
+different load, and its v0.83.1 arm was an uncommitted draft with different
+ant counts.
+
+v0.83.0 is slower because its idle nurses and diggers walked the food trail
+out of the nest. The single-process profile on ab1:
+
+- `NestExitField.#rebuild` took 8.0 s in v0.83.0 and 0.4 s in v0.83.2.
+- `stepScent` took 2.5 s in v0.83.0 and 1.4 s in v0.83.2.
+
+The code v0.83.1 added (`idleNurse`, `nearestBroodAnchor`, `idleInNest`,
+`driftWhileHealing`, `restOnNestGround`) costs about **0.4 s of a 17 s run
+(2–3%)**.
+
+### Biggest remaining cost: the lagged exit scent
+
+The v0.83.2 profile (ab1, single process, 17.1 s self time) puts the
+pheromone diffusion first at 2.2 s. It already updates only active cells and
+is tuned (`docs/pheromone-strategy.md`). Next is **`stepScent` at 1.4–1.7 s**
+(both colonies, every tick). Each tick it:
+
+- re-scanned all 65,536 tiles with `isUndergroundTile` and `isPassable` after
+  every terrain change: 3,326 re-scans in 6,000 ticks;
+- cleared the whole 256 KB buffer;
+- read 8 neighbours of about 1,900 domain tiles through `DIRS`, `inBounds`
+  and `index` calls.
+
+### Fix
+
+- **The domain list follows World's terrain-write log** (from v0.83.2). Each
+  logged tile joins or leaves the list: a member mask plus each tile's slot,
+  so a tile that leaves is swap-removed. The list's order does not matter,
+  since a step reads only the previous tick's buffer. It re-scans the terrain
+  array directly only when the log does not cover the gap or holds a bulk
+  write: 3 times in 6,000 ticks on ab1.
+- **No full buffer clear.** Every domain tile is written each step. The other
+  tiles are already UNREACHABLE except for:
+  - tiles that left the domain, cleared once in each buffer;
+  - former mouths.
+  A full clear runs only for the 2 steps after a seed, load, rebuild or
+  re-scan.
+- **The neighbour loop works on flat offsets with edge checks.**
+- The result equals the old full sweep exactly. A 600-step randomised test
+  compares it with a copy of the old step. The test covers digs, closes,
+  walls, bulk writes, log overflow, a second mouth coming and going, and
+  save/load. Each part of the clearing is mutation-checked. The replay hash
+  is unchanged.
+- `stepScent` falls from **1.69 s to 0.65 s per run** (ab1, both colonies).
+
+### A/B: wall time against v0.83.2
+
+Seeds ab1..ab6, 6,000 ticks, two rounds, both arms side by side (12
+processes per round).
+
+| seed | v0.83.2 s (round 1 / round 2) | v0.83.3 s (round 1 / round 2) | change |
+|---|---|---|---|
+| ab1 | 45.0 / 48.7 | 44.4 / 46.8 | −2.6% |
+| ab2 | 44.0 / 47.2 | 42.5 / 45.7 | −3.4% |
+| ab3 | 44.8 / 47.9 | 43.4 / 47.5 | −2.0% |
+| ab4 | 45.0 / 48.6 | 43.9 / 47.1 | −2.8% |
+| ab5 | 42.8 / 46.8 | 41.6 / 45.1 | −3.2% |
+| ab6 | 38.8 / 42.3 | 37.9 / 40.0 | −3.9% |
+| **mean** | **45.2** | **43.8** | **−1.34 ± 0.10 s (−3.0%)** |
+
+All 6 seeds are faster. Ants and food are identical per seed and round.
+
+What remains in `stepScent` (0.65 s) is the neighbour loop itself. A further
+cut would step only tiles next to a tile that changed last tick. A settled
+nest changes almost nowhere, but the buffer bookkeeping is harder; not tried.
 
 ## Follow-ups
 

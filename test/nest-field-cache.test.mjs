@@ -128,3 +128,92 @@ test('the destination-field cache keeps recently used targets and reuses evicted
   assertMatchesRebuild(world, reused, [{ x: at(tiles[NEST_DESTINATION_FIELD_CACHE_SIZE])[0],
     y: at(tiles[NEST_DESTINATION_FIELD_CACHE_SIZE])[1] }], 'reused field');
 });
+
+// The lagged exit scent as it was stepped before v0.83.3: clear the whole
+// buffer, set the mouths, then give every TUNNEL/CHAMBER tile its smallest
+// neighbour + 1 from the previous tick.
+function referenceScentStep(world, prev, entrances) {
+  const next = new Int32Array(world.size).fill(-1);
+  for (const e of entrances) {
+    if (world.inBounds(e.x, e.y) && world.isPassable(e.x, e.y)) next[world.index(e.x, e.y)] = 0;
+  }
+  for (let idx = 0; idx < world.size; idx += 1) {
+    const x = idx % world.width;
+    const y = Math.floor(idx / world.width);
+    if (next[idx] === 0 || !world.isUndergroundTile(x, y)) continue;
+    let best = Infinity;
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if ((dx || dy) && world.inBounds(x + dx, y + dy)) {
+          const d = prev[world.index(x + dx, y + dy)];
+          if (d !== -1 && d < best) best = d;
+        }
+      }
+    }
+    if (best + 1 <= 1000) next[idx] = best + 1;
+  }
+  return next;
+}
+
+test('the lagged exit scent stepped from the terrain log equals a full sweep', () => {
+  const world = soilWorld();
+  const rng = new SeededRng('scent-log');
+  let entrances = [{ x: 24, y: 24 }];
+  let field = new NestExitField(world);
+  field.stepScent(entrances);  // seeds the steady state
+  let reference = Int32Array.from(field.distance);
+  const randomUnderground = () => world.index(rng.int(world.width), world.nestY + 1 + rng.int(world.height - world.nestY - 1));
+  const open = [];
+  for (let i = (world.nestY + 1) * world.width; i < world.size; i += 1) {
+    if (world.terrain[i] !== TERRAIN.SOIL) open.push(i);
+  }
+  for (let step = 0; step < 600; step += 1) {
+    const roll = rng.next();
+    if (roll < 0.02) {
+      // More writes than the log holds: the field re-collects its tiles.
+      for (let i = 0; i < TERRAIN_LOG_SIZE + 5; i += 1) world.setTerrain(randomUnderground(), TERRAIN.TUNNEL);
+    } else if (roll < 0.04) {
+      world.terrain[randomUnderground()] = TERRAIN.CHAMBER;
+      world.markTerrainDirty();  // a bulk write
+    } else if (roll < 0.10) {
+      // A second mouth on the surface over a dug shaft, or back to one mouth.
+      if (rng.chance(0.5)) {
+        const x = 2 + rng.int(world.width - 4);
+        world.setTerrain(world.index(x, world.nestY + 1), TERRAIN.TUNNEL);
+        open.push(world.index(x, world.nestY + 1));
+        entrances = [{ x: 24, y: 24 }, { x, y: world.nestY }];
+      } else {
+        entrances = [{ x: 24, y: 24 }];
+      }
+    } else if (roll < 0.12) {
+      // Save and reload: the reloaded field carries on identically.
+      const reloaded = new NestExitField(world);
+      assert.ok(reloaded.loadScent(field.serializeScent()));
+      field = reloaded;
+    }
+    // Dig next to open ground (reached tiles), sometimes closing or walling
+    // an open tile, so tiles join and leave the scented domain.
+    const writes = rng.int(4);
+    for (let w = 0; w < writes; w += 1) {
+      const r = rng.next();
+      const from = open[rng.int(open.length)];
+      if (r < 0.25) {
+        world.setTerrain(from, r < 0.18 ? TERRAIN.SOIL : TERRAIN.WALL);
+        continue;
+      }
+      const x = (from % world.width) + rng.int(3) - 1;
+      const y = Math.floor(from / world.width) + rng.int(3) - 1;
+      if (y <= world.nestY || !world.inBounds(x, y)) continue;
+      world.setTerrain(world.index(x, y), r < 0.4 ? TERRAIN.CHAMBER : TERRAIN.TUNNEL);
+      open.push(world.index(x, y));
+    }
+    reference = referenceScentStep(world, reference, entrances);
+    field.stepScent(entrances);
+    for (let i = 0; i < world.size; i += 1) {
+      if (field.distance[i] !== reference[i]) {
+        assert.fail(`step ${step}: tile (${i % world.width},${Math.floor(i / world.width)}) `
+          + `is ${field.distance[i]}, a full sweep gives ${reference[i]}`);
+      }
+    }
+  }
+});

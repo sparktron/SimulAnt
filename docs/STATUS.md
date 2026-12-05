@@ -1,6 +1,21 @@
 # Current Status
 
-**Updated:** 2026-12-02 · **Branch:** `master` · **Release:** `v0.83.2` · **Commit:** the `v0.83.2` commit (`git log --grep v0.83.2`)
+**Updated:** 2026-12-04 · **Branch:** `master` · **Release:** `v0.83.3` · **Commit:** the `v0.83.3` commit (`git log --grep v0.83.3`)
+
+## Exit-scent step goes incremental — 2026-12-04, v0.83.3
+
+- Profiling corrected the record: v0.83.1 did not slow the simulation.
+  Running side by side, v0.83.0 / v0.83.1 / v0.83.2 average 84.9 / 71.4 /
+  66.1 s. The "+20%" compared runs from separate batches. The code v0.83.1
+  added costs about 0.4 s of a 17 s run.
+- Biggest remaining cost that can be fixed: the lagged exit scent
+  (`NestExitField.stepScent`). It re-scanned the whole map on every dug tile
+  and cleared its buffer every tick. It now follows the terrain-write log and
+  clears only tiles that left the domain. The result is identical; it falls
+  from 1.69 s to 0.65 s per run.
+- A/B ab1..ab6 × 6,000 ticks × 2 rounds vs v0.83.2: wall time
+  **45.2 → 43.8 s (−3.0%, 6/6 seeds)**, identical outcomes
+  (`docs/nest-chores-experiment.md`).
 
 ## Destination-field cache stops thrashing — 2026-12-02, v0.83.2
 
@@ -23,8 +38,9 @@
   pre-existing two-tile flip-flop (`docs/nest-chores-experiment.md`).
 - A/B ab1..ab6 × 6,000 ticks vs v0.83.0: nurses out **0.004 → 0**, idle
   diggers out **0.025 → 0.007**, mouth crowd **0.048 → 0.026**. Clump share
-  0.012 → 0.026 (still 12× below v0.82.1). Ants and store unchanged. 20%
-  slower.
+  0.012 → 0.026 (still 12× below v0.82.1). Ants and store unchanged.
+  (A "20% slower" figure here was a measuring error: side by side, v0.83.1
+  is 16% faster than v0.83.0; see v0.83.3.)
 - Follow-ups: the destination-field cache (24 entries) thrashes (fixed in
   v0.83.2). The remaining nest clump (3.4% of deep ants) is spread over every role. The
   largest group is patrolling soldiers that follow the home trail down to the
