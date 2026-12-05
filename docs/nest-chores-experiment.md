@@ -459,6 +459,116 @@ directions, so they mostly show that noise.
 The saving matches the ~0.6 s that `stepScent` lost per run. The exit scent
 is now about 0.3% of a run and no longer worth optimising.
 
+## v0.83.5: cheaper steering step (moveByPheromone)
+
+### Measurement
+
+Profile of v0.83.4 on ab1 (6,000 ticks, single process, ~22 s). Exit scent
+is gone from the top of the list. The largest costs are the pheromone field
+update (4.2 s inclusive, about two thirds of it `#updatePheromonesField`)
+and `moveByPheromone` (2.3–2.4 s inclusive, about 11% of the run). The
+user asked for the next cost after `stepScent`, so this release takes
+`moveByPheromone`.
+
+Inside `moveByPheromone`:
+
+- **Crowding: 0.71–0.75 s.** For each of up to 8 candidate tiles,
+  `getCrowdingPenalty` scanned the nest entrances (`nearestEntrance`) and
+  then the 5×5 window round the candidate: about 200 `countAntsAt` calls
+  per step.
+- **Allocation.** Each step allocated 8 `{d, w, components: {...}}`
+  objects. It also recomputed per candidate values that do not depend on the
+  direction: the ant's distance to the entrance, its trail state, its noise
+  scale, `cos`/`sin` of its heading, and about ten config lookups.
+
+### Fix
+
+The result stays bit-identical:
+
+- **One 7×7 count window per step.** It holds the ant counts round the
+  stepping ant and is filled on first use (49 `countAntsAt` calls). Every
+  candidate's 5×5 sweep lies inside it. Each candidate's on-tile count and
+  24-neighbour sum are read from it. The counts are integers, so the sums
+  are exact in any order.
+- **One entrance check per step.** A candidate is exempt from crowding when
+  the nearest entrance is under 4 tiles away, which is the same as any
+  entrance being under 4 away. A candidate is at most √2 from the ant. So
+  if every entrance is at least 6 from the ant, no candidate can be exempt
+  and the per-candidate `nearestEntrance` scan is skipped. It still runs
+  near the nest.
+- **No per-candidate objects.** Weights and debug components live in
+  module-level typed arrays. `lastSteeringDebug.components` is built only
+  for the chosen direction, as before.
+- **Hoisted constants.** Values that do not depend on the direction are
+  computed once per step. Step lengths and unit vectors are precomputed per
+  direction from the same `Math.hypot` and division as before. Every
+  floating-point expression keeps its operands and order, and rng draws stay
+  in the same order: one noise draw per open candidate, then the pick.
+
+Correctness:
+
+- The replay-baseline test is unchanged and passes, along with the other
+  544 tests.
+- New `test/steering-crowd-window.test.mjs`:
+  - 19,200 candidates in random crowds, with two entrances and the map
+    corner, all equal to `getCrowdingPenalty`;
+  - an alternating far/near sequence that fails if the window or the
+    entrance check carries over from the previous ant.
+- Deliberate code breaks all caught:
+  - centre tile counted as a neighbour;
+  - window axes swapped;
+  - no entrance exemption;
+  - window centred on the candidate;
+  - entrance check never treating an entrance as near;
+  - threshold 5 (below 4 + √2);
+  - entrance check computed once;
+  - window filled once;
+  - test hook not advancing.
+- `moveByPheromone` not advancing its call counter (stale window across
+  ants) is caught by the replay baseline.
+
+Profile, ab1, both arms side by side:
+
+| | v0.83.4 | v0.83.5 |
+|---|---|---|
+| `moveByPheromone` inclusive | 2.25 s | 1.52 s (−33%) |
+| crowding (`getCrowdingPenalty` → window path) | 0.71 s | 0.31 s + 0.10 s fill |
+| `nearestEntrance` | 0.22 s | 0.12 s |
+
+### A/B: wall time against v0.83.4
+
+Seeds ab1..ab6, 6,000 ticks, both arms side by side (12 processes per
+round). Outside load average 12–27 on 20 cores.
+
+Final version (window + entrance check), rounds 5–7:
+
+| seed | v0.83.4 s (r5 / r6 / r7) | v0.83.5 s (r5 / r6 / r7) |
+|---|---|---|
+| ab1 | 40.4 / 39.6 / 38.9 | 39.0 / 38.5 / 39.1 |
+| ab2 | 38.6 / 37.7 / 38.4 | 37.6 / 37.1 / 37.2 |
+| ab3 | 40.3 / 39.5 / 39.5 | 38.7 / 37.8 / 38.2 |
+| ab4 | 40.1 / 39.1 / 38.7 | 38.6 / 38.1 / 37.6 |
+| ab5 | 37.9 / 37.6 / 37.6 | 36.6 / 36.6 / 36.3 |
+| ab6 | 34.5 / 34.7 / 34.4 | 33.5 / 32.1 / 32.1 |
+
+- Mean 38.2 → 36.9 s, **−1.27 ± 0.14 s (−3.3%)**, 17 of 18 pairs faster.
+- Every outcome field (ants, food, clump and nurse metrics) is identical per
+  seed and round.
+
+The window without the entrance check (rounds 1–4) gave −1.5% to −2.1% in
+the three quiet rounds. Outcomes were also identical.
+
+### What is left
+
+- `#updatePheromonesField` (3.1 s self) and `#updateRivalTrail` (1.6 s) are
+  now the largest single costs.
+- After them come `forageSearch` / `findVisiblePellet` (0.8 s self),
+  `seekFight` (0.7 s), `#runTrophallaxis` (0.6 s) and `#startDuels`
+  (0.6 s).
+- Inside `moveByPheromone` itself, the remaining cost is the
+  per-candidate `Math.pow(field + ε, followAlpha)` and one rng draw per
+  candidate. Neither can be removed without changing outcomes.
+
 ## Follow-ups
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
