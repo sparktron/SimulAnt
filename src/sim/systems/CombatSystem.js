@@ -17,6 +17,8 @@
  * takes a random finishing wound (combatWoundMin/MaxHealthFraction). If
  * either ant dies early (damage, starvation, a predator), the other is freed.
  */
+import { AntTileBuckets, isGridTile } from '../AntTileBuckets.js';
+
 const NEIGHBOR_OFFSETS = Object.freeze([
   [0, 0],
   [-1, -1], [0, -1], [1, -1],
@@ -24,11 +26,16 @@ const NEIGHBOR_OFFSETS = Object.freeze([
   [-1, 1], [0, 1], [1, 1],
 ]);
 
+function isFreeFighter(ant) {
+  return ant.alive && !ant.inDuel;
+}
+
 export class CombatSystem {
   constructor(rng) {
     this.rng = rng;
     this.battles = 0;
     this.duels = [];
+    this._redBuckets = new AntTileBuckets();
   }
 
   resolve(blackColony, redColony, config) {
@@ -54,7 +61,59 @@ export class CombatSystem {
 
   #startDuels(blackColony, redColony, config) {
     if (!(config.combatEngageChance > 0)) return 0;
+    const world = blackColony.world;
+    const buckets = this._redBuckets;
+    if (!world || !buckets.build(redColony.ants, world.width, world.height, isFreeFighter)) {
+      return this.#startDuelsByKey(blackColony, redColony, config);
+    }
+    if (buckets.count === 0) return 0;
+    for (const blackAnt of blackColony.ants) {
+      if (isFreeFighter(blackAnt) && !isGridTile(blackAnt.x, blackAnt.y, world.width, world.height)) {
+        return this.#startDuelsByKey(blackColony, redColony, config);
+      }
+    }
 
+    const aggression = redColony.id === 'red' ? (config.redAggressionMultiplier ?? 2) : 1;
+    const workerChance = Math.min(1, config.combatEngageChance * aggression);
+    const totalTicks = CombatSystem.duelTicks(config);
+    const reds = buckets.ants;
+    const next = buckets.next;
+    let started = 0;
+
+    // Same scan as #startDuelsByKey: tiles in NEIGHBOR_OFFSETS order, each
+    // tile's red ants in list order, rng drawn at the same points.
+    for (const blackAnt of blackColony.ants) {
+      if (!blackAnt.alive || blackAnt.inDuel) continue;
+      const blackHunts = isHunter(blackAnt);
+      let engaged = false;
+
+      for (let o = 0; o < NEIGHBOR_OFFSETS.length; o += 1) {
+        const dx = NEIGHBOR_OFFSETS[o][0];
+        const dy = NEIGHBOR_OFFSETS[o][1];
+        const adjacent = dx !== 0 || dy !== 0;
+        for (let j = buckets.first(blackAnt.x + dx, blackAnt.y + dy); j >= 0; j = next[j]) {
+          const redAnt = reds[j];
+          if (!redAnt.alive || redAnt.inDuel) continue;
+          if (adjacent && !blackHunts && !isHunter(redAnt)) continue;
+          const soldierInvolved = blackAnt.role === 'soldier' || redAnt.role === 'soldier';
+          if (!soldierInvolved && this.rng.next() >= workerChance) continue;
+
+          this.#beginDuel(blackAnt, redAnt, totalTicks);
+          if (config.enablePheromones !== false) {
+            world.depositCombatAlarm(blackAnt.x, blackAnt.y, Math.min(totalTicks, 45));
+          }
+          started += 1;
+          engaged = true;
+          break;
+        }
+        if (engaged) break;
+      }
+    }
+    return started;
+  }
+
+  // The pre-v0.83.9 scan, kept for ants off integer grid tiles.
+  #startDuelsByKey(blackColony, redColony, config) {
     const redByTile = new Map();
     for (const ant of redColony.ants) {
       if (!ant.alive || ant.inDuel) continue;

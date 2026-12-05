@@ -58,20 +58,8 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
   if (config.trailGravitation && trailAttractionField && entrance && ant.carrying?.type === 'food') {
     const R = config.trailGravitationRadius ?? 3;
     const here = trailAttractionField[world.index(ant.x, ant.y)] ?? 0;
-    const antDistToEntrance = Math.hypot(ant.x - entrance.x, ant.y - entrance.y);
-    let bestV = here, bx = ant.x, by = ant.y;
-    for (let oy = -R; oy <= R; oy += 1) {
-      for (let ox = -R; ox <= R; ox += 1) {
-        if (ox === 0 && oy === 0) continue;
-        const sx = ant.x + ox, sy = ant.y + oy;
-        if (!world.inBounds(sx, sy) || !world.isPassable(sx, sy)) continue;
-        // Homeward-only: skip tiles no closer to the nest than the ant. This is
-        // what prevents the self-deposit orbit described above.
-        if (Math.hypot(sx - entrance.x, sy - entrance.y) >= antDistToEntrance) continue;
-        const v = trailAttractionField[world.index(sx, sy)] ?? 0;
-        if (v > bestV) { bestV = v; bx = sx; by = sy; }
-      }
-    }
+    const pick = strongestHomewardTrailTile(ant, world, entrance, trailAttractionField, R, here);
+    const bestV = pick.value, bx = pick.x, by = pick.y;
     // Only gravitate toward a clearly stronger corridor than the ant's own tile,
     // so carriers already on the dominant line aren't pulled off it.
     if (bestV > here && bestV > (config.trailGravitationMinTrail ?? 0.5)) {
@@ -131,6 +119,13 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
   const sinTheta = channel === 'food' ? Math.sin(ant.theta) : 0;
   const trailBoostScale = config.returnTrailBoostScale ?? 0.15;
   const trailBoostMax = config.returnTrailBoostMax ?? 3.0;
+  // pow(0 + epsilon, followAlpha) for blank tiles, the common case; the same
+  // call the loop would make, cached per followAlpha (v0.83.9).
+  if (!Object.is(config.followAlpha, powEpsilonAlpha)) {
+    powEpsilonAlpha = config.followAlpha;
+    powEpsilonValue = Math.pow(epsilon, config.followAlpha);
+  }
+  const powEpsilon = powEpsilonValue;
   steerCall += 1;
   let total = 0;
 
@@ -143,7 +138,8 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     if (enforceEntranceCorridor && navigation.violatesEntranceCorridor(ant,nx, ny, entrance)) continue;
 
     const nidx = world.index(nx, ny);
-    const rawPher = Math.pow(field[nidx] + epsilon, config.followAlpha);
+    const fieldValue = field[nidx];
+    const rawPher = fieldValue === 0 ? powEpsilon : Math.pow(fieldValue + epsilon, config.followAlpha);
     const uncappedPherContribution = rawPher * config.followBeta * scentScale;
     const pherContribution = channel === 'home'
       ? Math.min(uncappedPherContribution, homeContributionCap)
@@ -214,7 +210,8 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     // recruit field is empty), so single-mode steering is byte-identical.
     let recruitContribution = 0;
     if (recruitOn) {
-      const rawRecruit = Math.pow((world.recruit[nidx] ?? 0) + epsilon, config.followAlpha);
+      const recruitValue = world.recruit[nidx] ?? 0;
+      const rawRecruit = recruitValue === 0 ? powEpsilon : Math.pow(recruitValue + epsilon, config.followAlpha);
       recruitContribution = rawRecruit * config.followBeta * recruitWeight;
     }
 
@@ -343,6 +340,48 @@ export function moveByPheromone(ant, world, rng, config, channel, entrance, colo
     colony.moveAntInGrid(prevX, prevY, ant.x, ant.y);
   }
   return true;
+}
+
+const GRAVITATION_PICK = { value: 0, x: 0, y: 0 };
+
+/**
+ * Trail gravitation's target: the strongest `field` tile within `R` of the
+ * ant that is passable and strictly closer to `entrance` than the ant, or
+ * the ant's own tile (value `here`) when none beats it. Scan order is rows
+ * top to bottom, left to right; ties keep the first. Returns a shared object.
+ */
+export function strongestHomewardTrailTile(ant, world, entrance, field, R, here) {
+  const antDistToEntrance = Math.hypot(ant.x - entrance.x, ant.y - entrance.y);
+  // On integer tiles the homeward test is settled by squared distances
+  // (exact integers): sqrt values of different integers differ by far more
+  // than hypot's rounding, so only equal squares need the hypot compare.
+  // Same tiles pass as with hypot alone (v0.83.9).
+  const exactSquares = Number.isInteger(ant.x) && Number.isInteger(ant.y)
+    && Number.isInteger(entrance.x) && Number.isInteger(entrance.y);
+  const antD2 = (ant.x - entrance.x) * (ant.x - entrance.x) + (ant.y - entrance.y) * (ant.y - entrance.y);
+  let bestV = here, bx = ant.x, by = ant.y;
+  for (let oy = -R; oy <= R; oy += 1) {
+    for (let ox = -R; ox <= R; ox += 1) {
+      if (ox === 0 && oy === 0) continue;
+      const sx = ant.x + ox, sy = ant.y + oy;
+      // Homeward-only: skip tiles no closer to the nest than the ant. This is
+      // what prevents the self-deposit orbit described in moveByPheromone.
+      if (exactSquares) {
+        const tdx = sx - entrance.x;
+        const tdy = sy - entrance.y;
+        const tileD2 = tdx * tdx + tdy * tdy;
+        if (tileD2 > antD2) continue;
+        if (tileD2 === antD2 && Math.hypot(tdx, tdy) >= antDistToEntrance) continue;
+      } else if (Math.hypot(sx - entrance.x, sy - entrance.y) >= antDistToEntrance) continue;
+      if (!world.inBounds(sx, sy) || !world.isPassable(sx, sy)) continue;
+      const v = field[world.index(sx, sy)] ?? 0;
+      if (v > bestV) { bestV = v; bx = sx; by = sy; }
+    }
+  }
+  GRAVITATION_PICK.value = bestV;
+  GRAVITATION_PICK.x = bx;
+  GRAVITATION_PICK.y = by;
+  return GRAVITATION_PICK;
 }
 
 export function moveThroughEntranceShaft(ant, world, entrance, targetY, rng) {
@@ -514,6 +553,8 @@ const DIR_UNIT_Y = DIRS.map(([, dy], i) => dy / DIR_LENGTH[i]);
 // moveByPheromone call: crowdWindowCall === steerCall means it is current.
 const CROWD_WINDOW = new Int32Array(49);
 let steerCall = 0;
+let powEpsilonAlpha = Number.NaN;
+let powEpsilonValue = Number.NaN;
 let crowdWindowCall = -1;
 let entranceCheckCall = -1;
 let entrancesFar = false;

@@ -22,8 +22,15 @@ import { Ant, RETIRED_SOLDIER_COLORS } from './ant.js';
 import { TERRAIN } from './world.js';
 import { NestExitField } from './behavior/NestExitField.js';
 import { surfacePelletIndexFor } from './SurfacePelletIndex.js';
+import { AntTileBuckets } from './AntTileBuckets.js';
 
 const BASE_TICK_SECONDS = 1 / 30;
+
+const HUNGRY_LARVA_PICKS = 8;
+
+function isAlive(ant) {
+  return ant.alive;
+}
 const DEBUG_NEST_FOOD_LOGS = false;
 
 // Shared accumulate/decay shape for the [0,1] crowding accumulators
@@ -555,6 +562,55 @@ export class Colony {
     const donorMinFraction = Math.max(0, Math.min(1, config.trophallaxisDonorMinHungerFraction ?? 0.6));
     const recipientMaxFraction = Math.max(0, Math.min(1, config.trophallaxisRecipientMaxHungerFraction ?? 0.4));
 
+    // Tile buckets are built on the first recipient: positions and `alive`
+    // do not change in this loop, so a late build holds what an early one
+    // would (v0.83.9). Ants off integer tiles fall back to the keyed scan.
+    const buckets = this._trophallaxisBuckets ??= new AntTileBuckets();
+    let built = false;
+    for (let i = 0; i < this.ants.length; i += 1) {
+      const recipient = this.ants[i];
+      if (!recipient.alive) continue;
+      const recipientThreshold = recipient.hungerMax * recipientMaxFraction;
+      if (recipient.hunger >= recipientThreshold) continue;
+      if (!built) {
+        if (!buckets.build(this.ants, this.world.width, this.world.height, isAlive)) {
+          this.#runTrophallaxisByKey(i, maxTransferThisTick, donorMinFraction, recipientMaxFraction);
+          return;
+        }
+        built = true;
+      }
+
+      const members = buckets.ants;
+      const next = buckets.next;
+      let bestDonor = null;
+      let bestSpare = 0;
+      for (let dx = -1; dx <= 1; dx += 1) {
+        for (let dy = -1; dy <= 1; dy += 1) {
+          for (let j = buckets.first(recipient.x + dx, recipient.y + dy); j >= 0; j = next[j]) {
+            const candidate = members[j];
+            if (candidate === recipient || !candidate.alive) continue;
+            const donorThreshold = candidate.hungerMax * donorMinFraction;
+            if (candidate.hunger <= donorThreshold) continue;
+            const spare = candidate.hunger - donorThreshold;
+            if (spare > bestSpare) {
+              bestSpare = spare;
+              bestDonor = candidate;
+            }
+          }
+        }
+      }
+
+      if (!bestDonor) continue;
+      const capacity = recipient.hungerMax - recipient.hunger;
+      const transfer = Math.min(maxTransferThisTick, bestSpare, capacity);
+      if (transfer <= 0) continue;
+      bestDonor.hunger -= transfer;
+      recipient.hunger += transfer;
+    }
+  }
+
+  // The pre-v0.83.9 keyed scan, from recipient index `start` on.
+  #runTrophallaxisByKey(start, maxTransferThisTick, donorMinFraction, recipientMaxFraction) {
     const locMap = new Map();
     for (let i = 0; i < this.ants.length; i += 1) {
       const ant = this.ants[i];
@@ -568,7 +624,7 @@ export class Colony {
       bucket.push(ant);
     }
 
-    for (let i = 0; i < this.ants.length; i += 1) {
+    for (let i = start; i < this.ants.length; i += 1) {
       const recipient = this.ants[i];
       if (!recipient.alive) continue;
       const recipientThreshold = recipient.hungerMax * recipientMaxFraction;
@@ -1231,19 +1287,56 @@ export class Colony {
    */
   findHungryLarva(x, y, radius = 20, ant = null) {
     const underground = this.world.isUndergroundTile(x, y);
-    const candidates = [];
+    // Candidates in parallel arrays, visited nearest first with ties in larva
+    // order: the order the old stable sort gave. Most calls stop after a few
+    // candidates, so they are picked one at a time, and the rest are sorted
+    // only if the walk goes past HUNGRY_LARVA_PICKS (v0.83.9).
+    const candLarva = this._larvaCandLarva ??= [];
+    const candStraight = this._larvaCandStraight ??= [];
+    const candOrder = this._larvaCandOrder ??= [];
+    let n = 0;
     for (const larva of this.larvae) {
       if (larva.stage > 4 || (larva.nutrition ?? 0) >= 1 || larva.carriedBy != null
           || !this.isChamberTile(larva.x, larva.y)) continue;
       const straight = Math.hypot(x - larva.x, y - larva.y);
-      if (straight <= radius) candidates.push({ larva, straight });
+      if (straight <= radius) {
+        candLarva[n] = larva;
+        candStraight[n] = straight;
+        candOrder[n] = n;
+        n += 1;
+      }
     }
-    candidates.sort((a, b) => a.straight - b.straight);
     let hungryPerTile = null;
     const own = ant ? this.#ownFeedTarget(ant) : -1;
     let target = null;
     let best = Infinity;
-    for (const { larva, straight } of candidates) {
+    let remaining = n;
+    let sorted = null;
+    for (let step = 0; step < n; step += 1) {
+      let larva;
+      let straight;
+      if (step < HUNGRY_LARVA_PICKS) {
+        let pick = 0;
+        for (let k = 1; k < remaining; k += 1) {
+          if (candStraight[k] < candStraight[pick]
+              || (candStraight[k] === candStraight[pick] && candOrder[k] < candOrder[pick])) pick = k;
+        }
+        larva = candLarva[pick];
+        straight = candStraight[pick];
+        remaining -= 1;
+        candLarva[pick] = candLarva[remaining];
+        candStraight[pick] = candStraight[remaining];
+        candOrder[pick] = candOrder[remaining];
+      } else {
+        if (!sorted) {
+          sorted = [];
+          for (let k = 0; k < remaining; k += 1) sorted.push(k);
+          sorted.sort((a, b) => (candStraight[a] - candStraight[b]) || (candOrder[a] - candOrder[b]));
+        }
+        const k = sorted[step - HUNGRY_LARVA_PICKS];
+        larva = candLarva[k];
+        straight = candStraight[k];
+      }
       if (straight >= best) break;
       if (ant) {
         const idx = this.world.index(larva.x, larva.y);
