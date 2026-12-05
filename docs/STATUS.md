@@ -1,6 +1,29 @@
 # Current Status
 
-**Updated:** 2026-12-04 · **Branch:** `master` · **Release:** `v0.83.5` · **Commit:** the `v0.83.5` commit (`git log --grep v0.83.5`)
+**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.6` · **Commit:** the `v0.83.6` commit (`git log --grep v0.83.6`)
+
+## Cheaper pheromone field update — 2026-12-05, v0.83.6
+
+- The pheromone update was the largest cost after v0.83.5, about 20% of a
+  run. Half of all ticks only evaporate (`diffIntervalTicks` 2), yet they
+  still built the full candidate set (active cells plus neighbours) and
+  summed neighbours.
+- The changes:
+  - On evaporation-only ticks, walk the active list once, skipping duplicate
+    entries.
+  - Reuse the active-list arrays instead of allocating seven new ones per
+    tick.
+  - Skip writing zeros into the already-cleared buffer.
+- Bit-identical: the field hash after 6,000 ticks and the replay hash are
+  unchanged. New test: `test/pheromone-evap-fastpath.test.mjs` (full-sweep
+  comparison, all five fields, list lockstep, 8/8 mutations caught).
+- `#updatePheromonesField` inclusive time **4.08 → 2.80 s** per ab1 run
+  (−31%).
+- A/B ab1..ab6 × 6,000 ticks × 3 rounds vs v0.83.5: **−5.2%** wall time
+  (49.2 → 46.7 s under heavy outside load, 17/18 pairs), with identical
+  outcomes (`docs/nest-chores-experiment.md`).
+- Next largest costs: `#updatePheromonesField` diffusing ticks (2.8 s
+  self), `colony.update` (1.6 s), `moveByPheromone` (1.5 s).
 
 ## Cheaper steering step — 2026-12-04, v0.83.5
 

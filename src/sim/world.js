@@ -641,8 +641,44 @@ export class World {
     //    last live, so every non-candidate cell reads 0.
     for (let k = 0; k < dstStale.length; k += 1) dstField[dstStale[k]] = 0;
 
-    // 2. Build the candidate set = srcActive ∪ 4-neighbors, deduped via _candMark.
+    // The new active list is written into the stale list's array: its entries
+    // were just consumed, and reusing it keeps its capacity instead of growing
+    // a fresh array from empty every tick (v0.83.6). The caller swaps it in as
+    // the live list and the old live list becomes the next scratch list.
+    const newActive = dstStale;
+    let m = 0;
     const mark = this._candMark;
+
+    // Evaporation-only tick (no diffusion: D === 0, e.g. every other tick at
+    // diffIntervalTicks 2). A zero cell can then only stay zero, so only the
+    // cells already in srcActive can be non-zero, and their neighbours need
+    // not be visited. Per cell this is exactly the general path with D = 0:
+    // localDecay = max(0, 1 - lambda - 0 * passable) = max(0, 1 - lambda),
+    // and newValue = localDecay * center + 0 * neighborSum, which is
+    // localDecay * center (both >= 0, neighborSum finite since every field
+    // is clamped). Cells below threshold, impassable cells and neighbours
+    // stay at the 0 the buffer already holds. srcActive can repeat a cell
+    // (each deposit appends), so marks keep newActive free of duplicates.
+    if (D === 0) {
+      const keep = Math.max(0, 1 - lambda);
+      for (let k = 0; k < srcActive.length; k += 1) {
+        const idx = srcActive[k];
+        if (mark[idx]) continue;
+        mark[idx] = 1;
+        if (!mask[idx]) continue;
+        const center = srcField[idx];
+        if (center < threshold) continue;
+        const clampedValue = Math.max(0, Math.min(clampMax, keep * center));
+        const value = clampedValue < 1e-5 ? 0 : clampedValue;
+        dstField[idx] = value;
+        if (value !== 0) newActive[m++] = idx;
+      }
+      for (let k = 0; k < srcActive.length; k += 1) mark[srcActive[k]] = 0;
+      newActive.length = m;
+      return newActive;
+    }
+
+    // 2. Build the candidate set = srcActive ∪ 4-neighbors, deduped via _candMark.
     const cand = this._candList;
     let n = 0;
     for (let k = 0; k < srcActive.length; k += 1) {
@@ -658,25 +694,20 @@ export class World {
 
     // 3. Process candidates (per-cell math identical to the full sweep), reset
     //    the markers, and collect the new non-zero indices.
-    const newActive = [];
     for (let k = 0; k < n; k += 1) {
       const idx = cand[k];
       mark[idx] = 0;
 
-      if (!mask[idx]) {
-        dstField[idx] = 0;
-        continue;
-      }
+      // After step 1 the whole dst buffer reads 0, so a candidate that ends at
+      // 0 needs no write; only non-zero results are stored (v0.83.6).
+      if (!mask[idx]) continue;
 
       const x = idx % w;
       const y = (idx - x) / w;
       const center = srcField[idx];
       let value;
       if (center < threshold) {
-        if (D === 0) {
-          dstField[idx] = 0;
-          continue;
-        }
+        // (D > 0 here: the D === 0 tick returned above.)
         let neighborSum = 0;
         let hasNonZeroNeighbor = false;
 
@@ -697,10 +728,7 @@ export class World {
           hasNonZeroNeighbor = true;
         }
 
-        if (!hasNonZeroNeighbor) {
-          dstField[idx] = 0;
-          continue;
-        }
+        if (!hasNonZeroNeighbor) continue;
 
         const newValue = D * neighborSum;
         const clampedValue = Math.max(0, Math.min(clampMax, newValue));
@@ -725,10 +753,13 @@ export class World {
         value = clampedValue < 1e-5 ? 0 : clampedValue;
       }
 
-      dstField[idx] = value;
-      if (value !== 0) newActive.push(idx);
+      if (value !== 0) {
+        dstField[idx] = value;
+        newActive[m++] = idx;
+      }
     }
 
+    newActive.length = m;
     return newActive;
   }
 
