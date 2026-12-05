@@ -1,6 +1,20 @@
 # Current Status
 
-**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.8` · **Commit:** the `v0.83.8` commit (`git log --grep v0.83.8`)
+**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.9` · **Commit:** the `v0.83.9` commit (`git log --grep v0.83.9`)
+
+## Numeric tile buckets and cheaper scans — 2026-12-05, v0.83.9
+
+- Duels and trophallaxis used to bucket ants with `"x,y"` string keys every
+  tick. They now use `src/sim/AntTileBuckets.js` (typed-array per-tile
+  chains in list order). The old keyed scans remain as the fallback for ants
+  off integer tiles.
+- `findHungryLarva` picks the nearest candidate one at a time instead of
+  sorting every candidate on every call.
+- `moveByPheromone` caches pow() for blank tiles. Trail gravitation
+  (`strongestHomewardTrailTile`) compares squared distances.
+- Outcomes are bit-identical to v0.83.8 (18/18 A/B runs). Wall time −3.0%.
+  Tests: `test/neighbour-scans.test.mjs`. Details are in
+  `docs/nest-chores-experiment.md`.
 
 ## Pellet index and enemy snapshot — 2026-12-05, v0.83.8
 

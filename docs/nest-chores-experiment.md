@@ -904,6 +904,50 @@ chains made the rebuild negligible. Do not go back to Map/array buckets.
 - `countVisiblePellets` still scans linearly, but it runs only about 0.2
   times per tick.
 
+## v0.83.9: numeric tile buckets and cheaper scans
+
+Performance only; simulation outcomes are bit-identical to v0.83.8.
+
+- **Profile (v0.83.8, 6,000 ticks):** after the pheromone field update, the
+  biggest self-time costs were `moveByPheromone` (`Math.pow` per direction
+  and a hypot per tile in trail gravitation), `#startDuels` and
+  `#runTrophallaxis` (both built a `Map<"x,y", Ant[]>` every tick), and
+  `findHungryLarva` (sorted every candidate larva on every call).
+- **Changes:**
+  - New `src/sim/AntTileBuckets.js`: per-tile chains of ants in typed arrays,
+    each chain in list order, so scans meet ants exactly as they met the Map
+    bucket. A build only resets the tiles the previous build used.
+    `build()` refuses when a kept ant is off an integer in-grid tile, and the
+    caller then runs its original keyed scan (kept as `#startDuelsByKey` and
+    `#runTrophallaxisByKey`).
+  - Trophallaxis builds its buckets at the first hungry recipient. Positions
+    and `alive` do not change inside the loop, so a late build is exact.
+  - `findHungryLarva` picks the nearest candidate (ties in larva order) one at
+    a time for the first 8 steps and sorts the rest only if the walk goes
+    further. That is the order the old stable sort gave, and most calls stop
+    within a few candidates.
+  - `moveByPheromone` caches `pow(epsilon, followAlpha)` for blank tiles,
+    refreshed whenever `followAlpha` changes.
+  - Trail gravitation's scan moved to `strongestHomewardTrailTile`. On integer
+    ant and entrance tiles, squared distances settle the homeward test, with
+    hypot only for equal squares. Square roots of different integers differ
+    by far more than rounding, so the same tiles pass.
+- **Tests:** `test/neighbour-scans.test.mjs` covers:
+  - bucket contents and row wrap;
+  - bucket runs against forced keyed runs, both spread out and with ants
+    piled on a few tiles;
+  - `findHungryLarva` against the old sorted scan, including tie-heavy long
+    walks;
+  - gravitation against the old hypot scan;
+  - the pow cache across `followAlpha` changes.
+
+  Mutation check: 19 of 20 mutants caught. The survivor (keyed fallback
+  restarting at index 0) behaves the same, because the ants it re-reads were
+  already skipped.
+- **A/B (3 rounds × ab1–ab6 × 6,000 ticks, against v0.83.8):** outcomes
+  identical in 18/18 runs. Wall time −3.0% (SE 0.5); 17/18 faster, 1 tie;
+  rounds −3.8%, −2.8%, −2.4%.
+
 ## Follow-ups
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
