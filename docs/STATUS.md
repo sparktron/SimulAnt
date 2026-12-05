@@ -1,6 +1,14 @@
 # Current Status
 
-**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.10` · **Commit:** the `v0.83.10` commit (`git log --grep v0.83.10`)
+**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.11` · **Commit:** the `v0.83.11` commit (`git log --grep v0.83.11`)
+
+## In-place evaporation-only pheromone ticks — 2026-12-05, v0.83.11
+
+- On ticks without diffusion (every other tick at `diffIntervalTicks` 2), each
+  pheromone field evaporates in place instead of being written into the
+  scratch buffer and swapped.
+- Bit-identical fields; new tests in `test/pheromone-inplace.test.mjs`.
+  Identical outcomes in all 18 A/B runs; wall time +1.5% (SE 1.4%), within noise (the pheromone step itself is 2–8% faster on a micro-benchmark). Details are in `docs/nest-chores-experiment.md`.
 
 ## Direct-terrain nest-field BFS and one fit-worker pass for digging — 2026-12-05, v0.83.10
 
