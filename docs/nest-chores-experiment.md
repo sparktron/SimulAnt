@@ -948,6 +948,36 @@ Performance only; simulation outcomes are bit-identical to v0.83.8.
   identical in 18/18 runs. Wall time −3.0% (SE 0.5); 17/18 faster, 1 tie;
   rounds −3.8%, −2.8%, −2.4%.
 
+## v0.83.10: direct-terrain nest-field BFS and one fit-worker pass for digging
+
+Profile of v0.83.9 (6,000 ticks): NestExitField `#rebuild` was 506 ms self
+(called through the per-colony destination-field LRU), and DigSystem.update
+416 ms, mostly from re-testing every ant for every staffed front.
+
+- `NestExitField.#rebuild` reads `world.terrain` and bounds directly instead
+  of calling `inBounds` / `isUndergroundTile` / `isPassable` per neighbour.
+  The domain test is TUNNEL or CHAMBER (underground tiles are always
+  passable), so it visits the same tiles in the same order.
+- `DigSystem.update` builds the list of fit-to-dig workers once
+  (`isFitToDig`, written as "not below" so a NaN vital passes exactly as it did
+  in the old search) and searches that list per front. Inside the front loop
+  only the chosen digger's cargo changes, and a chosen digger is already
+  excluded, so every front picks the same digger. The staffing count keeps its
+  own `>=` vitals test, so NaN vitals still count as before.
+
+Checks: `test/dig-and-nest-field-scans.test.mjs` compares both with copies of
+the old code (150 random worlds with odd/duplicate/off-grid mouths; 200 random
+workforces, with NaN vitals, cargo, famine and stacked fronts, two updates
+each). Mutation check: 13 of 15 mutants caught. The two survivors
+(dropping the `ny >= height` bound, since an out-of-range typed-array read is
+`undefined` and skips anyway, and `distance <= next` in place of "visited")
+behave the same as the original.
+
+A/B against v0.83.9, 3 rounds × ab1–ab6 × 6,000 ticks: identical outcomes in
+all 18 runs; wall time −0.6% (SE 1.2%, 11/18 faster), within noise. The two
+spots were only about 5% of the profile, so this is a small, safe cleanup
+rather than a measurable win.
+
 ## Follow-ups
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
