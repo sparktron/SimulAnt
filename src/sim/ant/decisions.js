@@ -54,8 +54,11 @@ function isFitToFight(ant, config) {
 // Nearest living opponent on a surface tile within `radius`. Scans the
 // opponent's ant list (bounded by population) rather than every tile in the
 // radius, which keeps wide soldier sensing cheap. Ties keep list order, so the
-// pick is deterministic.
-function findNearestEnemy(ant, world, opponent, radius, trackedId) {
+// pick is deterministic. During the colony's ant loop it reads the colony's
+// snapshot of opponent positions (same ants, same order) instead of the ant
+// objects (v0.83.8).
+function findNearestEnemy(ant, world, opponent, radius, trackedId, snapshot = null) {
+  if (snapshot) return findNearestEnemyInSnapshot(ant, world, snapshot, radius, trackedId);
   let target = null;
   let bestDistance = radius * radius + 1;
   for (const enemy of opponent.ants) {
@@ -65,6 +68,32 @@ function findNearestEnemy(ant, world, opponent, radius, trackedId) {
     const distance = dx * dx + dy * dy;
     if (distance > radius * radius) continue;
     if (enemy.y > world.nestY || world.isUndergroundTile(enemy.x, enemy.y)) continue;
+    if (enemy.id === trackedId) return { target: enemy, distance };
+    if (distance < bestDistance) {
+      target = enemy;
+      bestDistance = distance;
+    }
+  }
+  return target ? { target, distance: bestDistance } : null;
+}
+
+function findNearestEnemyInSnapshot(ant, world, snapshot, radius, trackedId) {
+  const { n, xs, ys, ants } = snapshot;
+  const ax = ant.x;
+  const ay = ant.y;
+  const r2 = radius * radius;
+  const nestY = world.nestY;
+  let target = null;
+  let bestDistance = r2 + 1;
+  for (let i = 0; i < n; i += 1) {
+    const ex = xs[i];
+    const ey = ys[i];
+    const dx = ex - ax;
+    const dy = ey - ay;
+    const distance = dx * dx + dy * dy;
+    if (distance > r2) continue;
+    if (ey > nestY || world.isUndergroundTile(ex, ey)) continue;
+    const enemy = ants[i];
     if (enemy.id === trackedId) return { target: enemy, distance };
     if (distance < bestDistance) {
       target = enemy;
@@ -88,7 +117,8 @@ export function seekFight(ant, world, colony, rng, config, context) {
     return null;
   }
 
-  const found = findNearestEnemy(ant, world, opponent, combatSenseRadiusFor(ant, config), ant.pursuit?.targetId);
+  const found = findNearestEnemy(ant, world, opponent, combatSenseRadiusFor(ant, config), ant.pursuit?.targetId,
+    colony.opponentSnapshot?.() ?? null);
   if (!found) {
     ant.pursuit = null;
     return null;
