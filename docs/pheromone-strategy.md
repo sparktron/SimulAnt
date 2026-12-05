@@ -143,6 +143,12 @@ times faster than baseline, retracting from the dead tip inward. Code:
   rose monotonically with `foodVisionRadius`: 8→−16%, 12→−7%, 16→−4%, 24→+9%.
   Rich-source recruitment needs ≥3 pellets visible at once, which low vision
   rarely provides. (Default is 18 by user choice; net-positive since v0.47.0.)
+- **Evaporation-only ticks have a fast path (v0.83.6, performance only).**
+  At `diffIntervalTicks` 2, every other tick has D = 0, and
+  `#updatePheromonesField` then visits only the active cells (no neighbour
+  pass). It is bit-identical to the general kernel, and
+  `test/pheromone-evap-fastpath.test.mjs` checks it against a full sweep.
+  A cadence change now also changes cost: cadence 1 loses the fast path.
 
 ---
 
@@ -282,3 +288,4 @@ trailLockThreshold: 1.0
 | v0.45.1 | Homeward filter on gravitation → kills spirals (circling below baseline); convergence settles at PR ~726. |
 | v0.76.0 | `dangerSteerScale` 5: danger divides step weights so carriers leave pit-crossing trails; +8.9 ants/colony over 24 seeds, predation −14%. |
 | v0.64.2 | Not a foraging change: nest-exit routing A/B, instant field vs lagged exit scent (`exitScentField`, off). Scent no worse over 24 seeds. See `docs/exit-field-experiment.md`. |
+| v0.83.6 | Not a foraging change: evaporation-only fast path and reused active lists in `#updatePheromonesField`; bit-identical fields, −5.2% wall time. See `docs/nest-chores-experiment.md`. |

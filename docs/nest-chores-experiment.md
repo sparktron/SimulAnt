@@ -569,6 +569,122 @@ the three quiet rounds. Outcomes were also identical.
   per-candidate `Math.pow(field + ε, followAlpha)` and one rng draw per
   candidate. Neither can be removed without changing outcomes.
 
+## v0.83.6: cheaper pheromone field update
+
+### Measurement
+
+After v0.83.5 the pheromone update was the largest single cost. In a
+6,000-tick ab1 run, `World.updatePheromones` took 5.4 s of a 26 s run (about
+20%). `#updatePheromonesField` accounted for 4.1 s, and 2.3 s of that was the
+two rival-colony trail fields, which share the same updater. Average active
+cells per tick:
+
+| field | active cells |
+|---|---|
+| toFood | 2,815 |
+| toHome | 3,765 |
+| danger | 585 |
+| rival food | 3,469 |
+| rival home | 4,036 |
+
+The default `diffIntervalTicks` is 2, so half of all ticks only evaporate
+(diffusion rate 0). Those ticks still did all the work of a diffusing tick:
+
+- built the candidate set (the active cells plus their four neighbours, about
+  three times as many cells);
+- summed neighbours for every candidate.
+
+Every tick also allocated a fresh array for each of the seven active lists
+and grew it from empty.
+
+### Fix (`src/sim/world.js`, `#updatePheromonesField`)
+
+- **Evaporation-only fast path.** When D is 0, a zero cell stays zero, so only
+  the cells already in the active list can be non-zero. The fast path walks
+  that list once, using the existing marks to skip duplicate entries (each
+  deposit appends its cell, so a cell can appear several times). It skips
+  impassable cells and cells below the 1e-4 threshold, and writes
+  `max(0, min(clamp, max(0, 1 - λ) · center))`, cut to 0 below 1e-5. This is
+  the general formula with D = 0:
+  - `localDecay = max(0, 1 − λ − 0 · passable)`
+  - `newValue = localDecay · center + 0 · neighborSum`, where `0 · neighborSum`
+    is +0 for any finite sum, and every field is clamped to 150.
+- **Reused list arrays.** The new active list is written by index into the
+  stale list's array; its entries were consumed when the stale cells were
+  cleared. The live and scratch lists are always separate array objects
+  (constructor, `#rebuildActiveLists`, rival-trail `createField`), so the
+  swap stays correct.
+- **No redundant zero writes.** After the stale cells are cleared the whole
+  destination buffer reads 0, so candidates that end at 0 are not written.
+  The `D === 0` branch inside the candidate loop could no longer run, so it
+  was removed.
+
+The fast path visits cells in active-list order rather than candidate order,
+so the new active list is ordered differently. Nothing observes that order:
+
+- field values do not depend on it;
+- `#applyExtraFoodDecay` acts per cell on a list without duplicates;
+- `serialize` sorts;
+- the tests compare the lists as sets.
+
+### Correctness
+
+- Field hash after 6,000 ticks (toFood, toHome, danger, both rival trails) is
+  unchanged: ab1 `f4d8f013`, ab4 `1ff81f0`, identical to v0.83.5.
+- The replay-baseline test and all 549 tests pass.
+- New `test/pheromone-evap-fastpath.test.mjs` compares all five updated fields
+  cell by cell against a full-grid sweep and checks every active list (same
+  set as the non-zero cells, no duplicates) every tick. Three scenarios cover
+  cadences 2 and 3, a decay fast enough to cross the 1e-4 and 1e-5 cut-offs,
+  and a rate with λ > 1 (keep = 0). Each scenario also includes:
+  - repeated deposits on one cell;
+  - sub-threshold deposits;
+  - scented cells turning into walls, and walls opening;
+  - grid edges.
+  The test also passes against v0.83.5.
+- Mutation check: all 8 mutations fail the tests (5 in the fast path, both
+  list truncations, and the stale clear): dropping deduplication, the mask
+  check, the threshold check, the mark reset, either list truncation or the
+  stale clear, or perturbing the decay factor.
+
+### Profile (ab1, 6,000 ticks, inclusive ms)
+
+| function | v0.83.5 | v0.83.6 |
+|---|---|---|
+| `updatePheromones` | 5,419 | 3,783 |
+| `#updatePheromonesField` (all 7 fields) | 4,084 | 2,797 |
+| `#updateRivalTrail` | 2,285 | 1,439 |
+
+`pherMs` (time inside `updatePheromones`, two seeds run side by side) fell
+from 5.5–6.0 s to 4.0–4.1 s.
+
+### A/B vs v0.83.5
+
+Seeds ab1..ab6, 6,000 ticks, both arms side by side (12 processes per
+round). Load average 13–29 on 20 cores.
+
+| seed | v0.83.5 s (r1 / r2 / r3) | v0.83.6 s (r1 / r2 / r3) |
+|---|---|---|
+| ab1 | 49.4 / 48.1 / 53.5 | 46.3 / 46.8 / 51.5 |
+| ab2 | 50.3 / 46.6 / 51.0 | 46.8 / 44.1 / 47.5 |
+| ab3 | 49.4 / 50.9 / 53.8 | 48.5 / 45.5 / 51.1 |
+| ab4 | 49.7 / 47.5 / 55.0 | 49.3 / 45.8 / 51.7 |
+| ab5 | 46.7 / 46.4 / 52.4 | 47.0 / 46.2 / 48.6 |
+| ab6 | 44.5 / 44.9 / 46.2 | 42.3 / 39.6 / 41.7 |
+
+- Mean 49.2 → 46.7 s, **−2.56 ± 0.39 s (−5.2%)**, 17 of 18 pairs faster.
+- Per round: −3.4%, −5.8%, −6.3%.
+- Every outcome field is identical per seed and round.
+
+### What is left
+
+- `#updatePheromonesField` is still the largest self cost (2.8 s). The
+  diffusing ticks now hold most of it; the candidate build visits each
+  active cell's four neighbours.
+- After it come `colony.update` (1.6 s self), `moveByPheromone` (1.5 s),
+  `findVisiblePellet` (1.0 s), `seekFight` (1.0 s), `#startDuels` (0.9 s)
+  and `#runTrophallaxis` (0.9 s).
+
 ## Follow-ups
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
