@@ -114,6 +114,10 @@ export class World {
     // Reusable scratch for deduping the candidate set each tick (avoids a Set).
     this._candMark = new Uint8Array(this.size);
     this._candList = new Int32Array(this.size);
+    // Dedupe stamps for in-place evaporation (#evaporateInPlace): a cell was
+    // seen in this call when its stamp equals the call's epoch.
+    this._evapStamp = new Uint32Array(this.size);
+    this._evapEpoch = 0;
 
     // Render-cache versions: renderers compare these to skip rebuilding their
     // terrain/overlay bitmaps on frames where nothing they depict changed
@@ -497,38 +501,22 @@ export class World {
     // where λ is evaporation per tick and D is diffusion coefficient. Each call
     // processes only that channel's active cells and returns the new non-zero
     // index list for the freshly written (scratch) buffer.
-    const nf = this.#updatePheromonesField(this.toFood, this._toFoodNext, this._activeFood, this._activeFoodScratch, config.evapFood, foodDiff, config.pheromoneMaxClamp, dt, mask);
-    const nh = this.#updatePheromonesField(this.toHome, this._toHomeNext, this._activeHome, this._activeHomeScratch, config.evapHome, homeDiff, config.pheromoneMaxClamp, dt, mask);
-    const nd = this.#updatePheromonesField(this.danger, this._dangerNext, this._activeDanger, this._activeDangerScratch, config.evapDanger, dangerDiff, config.pheromoneMaxClamp, dt, mask);
+    // Each channel either diffuses into its scratch buffer and swaps it in, or
+    // (no diffusion this tick) evaporates in place; see #stepChannel. The
+    // channels are independent, so stepping them one after another is the same
+    // as computing all five and then swapping.
+    const clampMax = config.pheromoneMaxClamp;
+    this.#stepChannel(this, 'toFood', '_toFoodNext', '_activeFood', '_activeFoodScratch', config.evapFood, foodDiff, clampMax, dt, mask);
+    this.#stepChannel(this, 'toHome', '_toHomeNext', '_activeHome', '_activeHomeScratch', config.evapHome, homeDiff, clampMax, dt, mask);
+    this.#stepChannel(this, 'danger', '_dangerNext', '_activeDanger', '_activeDangerScratch', config.evapDanger, dangerDiff, clampMax, dt, mask);
     // Recruitment channel: same diffusion kernel, faster evaporation (config.evapRecruit).
     // In single mode (dualPheromone off) nothing deposits here, so its active list
     // is empty and this is a no-op — single-mode results stay byte-identical.
-    const nr = this.#updatePheromonesField(this.recruit, this._recruitNext, this._activeRecruit, this._activeRecruitScratch, config.evapRecruit ?? config.evapFood, recruitDiff, config.pheromoneMaxClamp, dt, mask);
+    this.#stepChannel(this, 'recruit', '_recruitNext', '_activeRecruit', '_activeRecruitScratch', config.evapRecruit ?? config.evapFood, recruitDiff, clampMax, dt, mask);
     // Exploration channel: slow evaporation (config.evapExplored) so a swept/dead
     // spot stays repulsive for a while. Empty + no-op until explorationField wires
     // deposits (increment 3), so single-mode results stay byte-identical.
-    const ne = this.#updatePheromonesField(this.explored, this._exploredNext, this._activeExplored, this._activeExploredScratch, config.evapExplored ?? 0.1, exploredDiff, config.pheromoneMaxClamp, dt, mask);
-
-    // Double-buffer: each field updater fully defined its *Next scratch buffer
-    // (writing every candidate, with all non-candidates left at 0), so swap the
-    // freshly computed buffer into the live slot instead of copying it back.
-    // Every reader accesses world.toFood/toHome/danger per-call, so swapping the
-    // reference is transparent — nothing caches the array across ticks.
-    const tf = this.toFood; this.toFood = this._toFoodNext; this._toFoodNext = tf;
-    const th = this.toHome; this.toHome = this._toHomeNext; this._toHomeNext = th;
-    const td = this.danger; this.danger = this._dangerNext; this._dangerNext = td;
-    const tr = this.recruit; this.recruit = this._recruitNext; this._recruitNext = tr;
-    const te = this.explored; this.explored = this._exploredNext; this._exploredNext = te;
-
-    // Swap active lists in lockstep with the buffers: the new live list is the
-    // freshly computed non-zeros; the new scratch list is the old live list
-    // (those cells still sit non-zero in the buffer that just became scratch,
-    // and will be cleared on its next write).
-    this._activeFoodScratch = this._activeFood; this._activeFood = nf;
-    this._activeHomeScratch = this._activeHome; this._activeHome = nh;
-    this._activeDangerScratch = this._activeDanger; this._activeDanger = nd;
-    this._activeRecruitScratch = this._activeRecruit; this._activeRecruit = nr;
-    this._activeExploredScratch = this._activeExplored; this._activeExplored = ne;
+    this.#stepChannel(this, 'explored', '_exploredNext', '_activeExplored', '_activeExploredScratch', config.evapExplored ?? 0.1, exploredDiff, clampMax, dt, mask);
 
     if (this._rivalTrails) {
       this.#updateRivalTrail(this._rivalTrails.food, config.evapFood, foodDiff, config, dt, mask);
@@ -544,11 +532,75 @@ export class World {
   }
 
   #updateRivalTrail(field, evap, diff, config, dt, mask) {
-    const active = this.#updatePheromonesField(field.values, field.next, field.active, field.scratch,
-      evap, diff, config.pheromoneMaxClamp, dt, mask);
-    [field.values, field.next] = [field.next, field.values];
-    field.scratch = field.active;
-    field.active = active;
+    this.#stepChannel(field, 'values', 'next', 'active', 'scratch', evap, diff, config.pheromoneMaxClamp, dt, mask);
+  }
+
+  /*
+      One channel's pheromone step. `owner[valuesKey]` is the live buffer,
+      `owner[nextKey]` the scratch buffer, and `owner[activeKey]` /
+      `owner[scratchKey]` their non-zero lists.
+
+      Diffusing tick: #updatePheromonesField writes the scratch buffer, which
+      is swapped in as the live buffer. The new live list is the freshly
+      computed non-zeros, and the old live list becomes the scratch list
+      (those cells still sit non-zero in the buffer that just became scratch,
+      and are cleared on its next write).
+
+      Evaporation-only tick (D === 0): each new value depends only on the same
+      cell's old value, so the live buffer is updated in place and the scratch
+      buffer and its list are left alone (v0.83.11). The live list holds every
+      non-zero cell (deposits append, and the only other writes zero cells),
+      so this is the value the swap path would give at every cell.
+  */
+  #stepChannel(owner, valuesKey, nextKey, activeKey, scratchKey, evaporationLambda, diffusionRate, clampMax, dt, mask) {
+    if (Math.max(0, diffusionRate) / 4 === 0) {
+      this.#evaporateInPlace(owner[valuesKey], owner[activeKey], evaporationLambda, clampMax, dt, mask);
+      return;
+    }
+    const fresh = this.#updatePheromonesField(owner[valuesKey], owner[nextKey], owner[activeKey], owner[scratchKey],
+      evaporationLambda, diffusionRate, clampMax, dt, mask);
+    const live = owner[valuesKey];
+    owner[valuesKey] = owner[nextKey];
+    owner[nextKey] = live;
+    owner[scratchKey] = owner[activeKey];
+    owner[activeKey] = fresh;
+  }
+
+  /*
+      Evaporation-only step, in place. Per cell this is exactly the general
+      update with D = 0: localDecay = max(0, 1 - lambda - 0 * passable) =
+      max(0, 1 - lambda), and newValue = localDecay * center + 0 * neighborSum,
+      which is localDecay * center (both >= 0, neighborSum finite since every
+      field is clamped). A zero cell stays zero, so only listed cells can
+      change: impassable and below-threshold cells become 0, and the rest are
+      scaled and clamped. The list is compacted in place to the non-zero
+      results, in list order, each cell once: the list can repeat a cell (each
+      deposit appends), and stamps make sure a repeat is not evaporated twice.
+  */
+  #evaporateInPlace(field, active, evaporationLambda, clampMax, dt, mask) {
+    const lambda = Math.max(0, evaporationLambda) * dt;
+    const keep = Math.max(0, 1 - lambda);
+    const threshold = 1e-4;
+    const stamp = this._evapStamp;
+    let epoch = this._evapEpoch + 1;
+    if (epoch > 0xFFFFFFFF) { stamp.fill(0); epoch = 1; }
+    this._evapEpoch = epoch;
+    let m = 0;
+    for (let k = 0; k < active.length; k += 1) {
+      const idx = active[k];
+      if (stamp[idx] === epoch) continue;
+      stamp[idx] = epoch;
+      const center = field[idx];
+      if (!mask[idx] || center < threshold) {
+        field[idx] = 0;
+        continue;
+      }
+      const clampedValue = Math.max(0, Math.min(clampMax, keep * center));
+      const value = clampedValue < 1e-5 ? 0 : clampedValue;
+      field[idx] = value;
+      if (value !== 0) active[m++] = idx;
+    }
+    active.length = m;
   }
 
   depositCombatAlarm(x, y, ticks) {
@@ -700,34 +752,8 @@ export class World {
     let m = 0;
     const mark = this._candMark;
 
-    // Evaporation-only tick (no diffusion: D === 0, e.g. every other tick at
-    // diffIntervalTicks 2). A zero cell can then only stay zero, so only the
-    // cells already in srcActive can be non-zero, and their neighbours need
-    // not be visited. Per cell this is exactly the general path with D = 0:
-    // localDecay = max(0, 1 - lambda - 0 * passable) = max(0, 1 - lambda),
-    // and newValue = localDecay * center + 0 * neighborSum, which is
-    // localDecay * center (both >= 0, neighborSum finite since every field
-    // is clamped). Cells below threshold, impassable cells and neighbours
-    // stay at the 0 the buffer already holds. srcActive can repeat a cell
-    // (each deposit appends), so marks keep newActive free of duplicates.
-    if (D === 0) {
-      const keep = Math.max(0, 1 - lambda);
-      for (let k = 0; k < srcActive.length; k += 1) {
-        const idx = srcActive[k];
-        if (mark[idx]) continue;
-        mark[idx] = 1;
-        if (!mask[idx]) continue;
-        const center = srcField[idx];
-        if (center < threshold) continue;
-        const clampedValue = Math.max(0, Math.min(clampMax, keep * center));
-        const value = clampedValue < 1e-5 ? 0 : clampedValue;
-        dstField[idx] = value;
-        if (value !== 0) newActive[m++] = idx;
-      }
-      for (let k = 0; k < srcActive.length; k += 1) mark[srcActive[k]] = 0;
-      newActive.length = m;
-      return newActive;
-    }
+    // (Evaporation-only ticks, D === 0, never come here: #stepChannel sends
+    // them to #evaporateInPlace.)
 
     // 2. Build the candidate set = passable cells of srcActive ∪ their passable
     //    4-neighbours, deduped via _candMark. An impassable cell always ends at
@@ -763,7 +789,7 @@ export class World {
       const center = srcField[idx];
       let value;
       if (center < threshold) {
-        // (D > 0 here: the D === 0 tick returned above.)
+        // (D > 0 here: D === 0 ticks go to #evaporateInPlace instead.)
         let neighborSum = 0;
         let hasNonZeroNeighbor = false;
 

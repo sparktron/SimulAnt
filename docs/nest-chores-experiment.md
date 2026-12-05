@@ -978,6 +978,43 @@ all 18 runs; wall time −0.6% (SE 1.2%, 11/18 faster), within noise. The two
 spots were only about 5% of the profile, so this is a small, safe cleanup
 rather than a measurable win.
 
+## v0.83.11: in-place evaporation-only ticks
+
+Profile of v0.83.10 (6,000 ticks): `#updatePheromonesField` was 2,416 ms self
+of 25,054. Its hottest line was the loop that clears the scratch buffer at its
+stale cells before every write; the D = 0 (evaporation-only) path came next.
+
+- On a D = 0 tick each channel (and both rival trails) now evaporates **in
+  place** (`World.#evaporateInPlace`, routed by `#stepChannel`). Each new value
+  depends only on the same cell's old value, so the live buffer is updated where
+  it is and its list compacted in place, in list order. A Uint32 stamp/epoch
+  dedupes cells deposited more than once. The scratch buffer and its list are
+  not touched and stay valid for the next diffusing tick, which still writes the
+  scratch buffer and swaps it in. This skips both the stale clear and the writes
+  to the cold buffer on half of all ticks.
+- Exactness rests on one invariant: every non-zero cell of a live buffer is on
+  its list. Deposits append; the only other writes (Erase/clear tools,
+  `clearPheromones`, loads that rebuild the lists) set cells to zero.
+
+Tried first and dropped: fusing candidate building and processing into one
+diffusion loop (a `_candStamp` epoch in place of the mark array, with a switch
+over the five neighbours). It was identical but about 8% slower on the
+pheromone micro-benchmark than the two tight loops. Using `dst !== 0` as the
+D = 0 dedupe was only 1–5% faster.
+
+Checks: identical summaries against v0.83.10 on ab1/ab3/ab5 at 3,000 ticks;
+`test/pheromone-inplace.test.mjs` (all seven channels against a full-grid
+kernel with repeated deposits, Erase-style zero writes and mask flips; buffer
+identity per tick kind; scratch left alone; epoch wrap; the clamp and 1e-5
+floor on this path). Mutation check: 14 of 14 mutants caught. Micro-benchmark
+(4 `updatePheromones` calls from a 2,500-tick snapshot): median 2–8% faster.
+
+A/B against v0.83.10, 3 rounds × ab1–ab6 × 6,000 ticks: identical outcomes in
+all 18 runs; wall time +1.5% (SE 1.4%, 7/18 faster), within noise. The
+pheromone update is about a tenth of a tick, so a 2–8% gain there is below
+what the end-to-end A/B can resolve on this machine. Kept because it is exact,
+covered by tests, and consistently faster on the micro-benchmark.
+
 ## Follow-ups
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the

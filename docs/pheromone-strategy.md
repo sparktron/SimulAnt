@@ -149,6 +149,11 @@ times faster than baseline, retracting from the dead tip inward. Code:
   pass). It is bit-identical to the general kernel, and
   `test/pheromone-evap-fastpath.test.mjs` checks it against a full sweep.
   A cadence change now also changes cost: cadence 1 loses the fast path.
+  Since v0.83.11 those ticks evaporate **in place** (no buffer swap), which
+  relies on every non-zero cell of a live buffer being on its active list:
+  new code that writes a non-zero value into a live field must append the
+  cell to that list (as the deposit methods do). Zero writes are always safe.
+  `test/pheromone-inplace.test.mjs` covers it.
 
 ---
 
@@ -292,3 +297,4 @@ trailLockThreshold: 1.0
 | v0.83.7 | Not a foraging change: per-cell neighbour-passability bits, updated from the terrain log, for diffusing ticks; bit-identical fields, −19% pheromone update, −0.8% wall time. A fused visit-and-compute variant was slower. See `docs/nest-chores-experiment.md`. |
 | v0.83.8 | Not a foraging change: spatial index for surface pellet queries and a per-loop opponent snapshot for enemy scans; identical outcomes, −4.2% wall time. Pellet vision semantics (radius, line of sight, nearest-first, list-order ties) are unchanged. Map-based buckets rebuilt too slowly. See `docs/nest-chores-experiment.md`. |
 | v0.83.9 | Not a foraging change: `moveByPheromone` caches `pow(epsilon, followAlpha)` for blank tiles and trail gravitation settles its homeward test with squared distances; same steering and same gravitation picks; identical outcomes, −3.0% wall time together with the duel/trophallaxis/larva scan changes. See `docs/nest-chores-experiment.md`. |
+| v0.83.11 | Not a foraging change: evaporation-only ticks update each field in place instead of writing the scratch buffer and swapping; bit-identical fields. A fused one-loop diffusion pass was also tried and was ~8% slower. See `docs/nest-chores-experiment.md`. |
