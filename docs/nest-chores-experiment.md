@@ -380,7 +380,84 @@ All 6 seeds are faster. Ants and food are identical per seed and round.
 
 What remains in `stepScent` (0.65 s) is the neighbour loop itself. A further
 cut would step only tiles next to a tile that changed last tick. A settled
-nest changes almost nowhere, but the buffer bookkeeping is harder; not tried.
+nest changes almost nowhere, but the buffer bookkeeping is harder. (Tried in
+v0.83.4, below.)
+
+## v0.83.4: step only the exit-scent tiles that can change
+
+### Measurement
+
+On ab1 and ab4 (6,000 ticks, both colonies) the scent's domain holds about
+1,900–2,100 tiles, but only **0.6 tiles change per step** on average. The
+tiles that changed plus their 8 neighbours number only **3.5–3.7 per step**.
+v0.83.3 still recomputed all ~2,000 domain tiles every tick.
+
+### Fix
+
+A tile's next value depends only on three things: its 8 neighbours' previous
+values, its own terrain, and whether it is a mouth. So a step recomputes only:
+
+- each tile that changed in the last step, with its 8 neighbours;
+- each tile written since the last step (from the terrain-write log);
+- the old and new mouths.
+
+Every other tile keeps its value. The buffer being written (two ticks old)
+already holds that value, because a tile that changed in the last step is
+itself recomputed, which brings the older buffer up to date. A step records
+which of its tiles changed, for the next step. A stamp array keeps the work
+list free of duplicates.
+
+A **full sweep** of the map recomputes every tile and lists every difference
+from the previous buffer as a change. It runs after a seed, a load, a
+rebuild, a bulk write or a log overflow: 2 steps in 6,000 ticks on ab1.
+
+The domain list, membership mask and left-tile clearing from v0.83.3 are
+gone. Membership is read straight from the terrain.
+
+Correctness:
+
+- The 600-step randomised test now also covers reloads into the same field
+  object and bulk writes that close an open tile.
+- A new test cuts the shaft to the chamber and runs 1,100 quiet ticks. The
+  pocket climbs to the cap and fades with no terrain writes. Then it reopens
+  the shaft. Every tick is compared with a full sweep.
+- Seven deliberate code breaks are all caught:
+  - no neighbours;
+  - neighbours without the changed tile itself;
+  - old mouths not queued;
+  - written tiles not queued;
+  - no full sweep on load;
+  - no change list after a full sweep;
+  - bulk writes ignored.
+- The replay hash is unchanged.
+
+`stepScent` on ab1 (single process, both colonies): **632 / 681 ms →
+62 / 61 ms** (−90%).
+
+### A/B: wall time against v0.83.3
+
+Seeds ab1..ab6, 6,000 ticks, four rounds, both arms side by side (12
+processes per round). Other work was running on the machine (load average
+about 25 on 20 cores). Rounds 1 and 3 swung by ±5 s per run in both
+directions, so they mostly show that noise.
+
+| seed | v0.83.3 s (r1 / r2 / r3 / r4) | v0.83.4 s (r1 / r2 / r3 / r4) |
+|---|---|---|
+| ab1 | 59.6 / 49.2 / 53.9 / 47.9 | 61.7 / 48.5 / 56.7 / 47.2 |
+| ab2 | 57.1 / 47.3 / 47.4 / 46.4 | 61.8 / 46.4 / 56.2 / 45.4 |
+| ab3 | 59.6 / 48.7 / 55.0 / 47.7 | 52.3 / 48.5 / 53.7 / 46.8 |
+| ab4 | 62.0 / 49.1 / 56.9 / 47.7 | 58.9 / 48.2 / 55.3 / 47.2 |
+| ab5 | 60.4 / 46.9 / 55.5 / 45.6 | 61.9 / 46.6 / 52.8 / 45.2 |
+| ab6 | 56.2 / 42.4 / 48.2 / 42.4 | 49.9 / 42.0 / 42.2 / 40.4 |
+
+- All four rounds: 51.4 → 50.7 s, **−0.72 ± 0.69 s (−1.4%)**, 19 of 24
+  pairs faster.
+- Quiet rounds 2 and 4: 46.8 → 46.0 s, **−0.74 ± 0.14 s (−1.6%)**, 12 of 12
+  pairs faster.
+- Ants, food and every other metric are identical per seed and round.
+
+The saving matches the ~0.6 s that `stepScent` lost per run. The exit scent
+is now about 0.3% of a run and no longer worth optimising.
 
 ## Follow-ups
 
