@@ -420,6 +420,10 @@ export class Ant {
 
     if (this.role !== 'worker') return STAY_ACTION;
 
+    if (colony.isQueenHeirWalking(this.id)) {
+      return roles.runHeirWalk(this, world, colony, rng);
+    }
+
     if (this.carrying?.type === 'brood-food' || this.carrying?.type === 'larva') {
       return roles.runNurseBehavior(this, world, colony, rng, config, context);
     }

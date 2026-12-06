@@ -35,6 +35,12 @@ export function isQueenFoodCourier(ant, colony) {
   return colony.isQueenFoodCourier(ant.id);
 }
 
+// A succession heir walks to the royal chamber before it takes the throne.
+export function runHeirWalk(ant, world, colony, rng) {
+  ant.state = 'HEIR_WALK';
+  return movementAction(steering.moveTowardNest(ant, world, colony, colony.queen, rng));
+}
+
 export function runQueenCourierBehavior(ant, world, colony, rng, config, context) {
   const queen = colony.queen;
   if (!queen?.alive) {

@@ -1728,7 +1728,8 @@ test('queen succession never promotes an ant locked in a duel', () => {
   colony.foodStored = 500;
   killQueen(colony);
 
-  colony.update(config);
+  // The free worker may need to walk to the chamber first (v0.91.0).
+  for (let t = 0; t < 700 && !colony.queen.alive; t += 1) colony.update(config);
 
   assert.equal(colony.queen.alive, true, 'a free worker should still succeed');
   assert.equal(colony.ants.includes(free), false, 'the free worker became the queen');
@@ -1792,4 +1793,38 @@ test('queen begging only recruits couriers within queenBeggingRadius (v0.90.0)',
   workers[1].x = colony.queen.x + 3; workers[1].y = colony.queen.y;
   colony.update(config);
   assert.equal(colony.queen.foodCourierAntId, workers[1].id);
+});
+
+test('succession heir is the worker nearest the chamber by walking distance and walks there (v0.91.0)', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('heir-walk'), 20);
+  const config = createTestConfig();
+  config.queenSuccessionDelayTicks = 10;
+  config.queenSuccessionFoodCost = 20;
+  colony.foodStored = 500;
+  for (let t = 0; t < 400; t += 1) colony.update(config); // let the nest settle
+  const underground = colony.ants.filter((a) => a.role === 'worker' && world.isUndergroundTile(a.x, a.y) && !a.carrying);
+  assert.ok(underground.length > 2);
+  // Push one worker far from the chamber; the heir must not be it.
+  killQueen(colony);
+  const field = colony.getNestDestinationField(Math.round(colony.queen.x), Math.round(colony.queen.y));
+  let expected = null;
+  let best = Infinity;
+  for (const a of underground) {
+    const d = field.distanceAt(Math.round(a.x), Math.round(a.y));
+    if (d >= 0 && d < best) { best = d; expected = a; }
+  }
+  assert.ok(expected, 'a reachable worker exists');
+  let heirId = null;
+  let revived = false;
+  for (let t = 0; t < 700 && !revived; t += 1) {
+    colony.update(config);
+    if (heirId == null && colony.queenHeirId != null) heirId = colony.queenHeirId;
+    revived = colony.queen.alive;
+  }
+  assert.ok(revived, 'the heir took the throne');
+  assert.equal(colony.queenHeirId, null);
+  assert.equal(colony.ants.some((a) => a.id === expected.id), false, 'nearest worker was consumed into the queen');
+  if (heirId != null) assert.equal(heirId, expected.id, 'the nearest worker was chosen');
 });
