@@ -767,6 +767,8 @@ export function getDefaultConfig() {
     combatDefenderTicks: 120,
     combatJoinMax: 3,
     enemyContactDecay: 0.99,
+    trophallaxisHoldMinTicks: 3,
+    trophallaxisHoldMaxTicks: 5,
     combatRaidBaseFactor: 0.3,
     combatRaidContactBoost: 3,
     combatDangerScale: 0.5,
