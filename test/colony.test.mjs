@@ -1881,3 +1881,36 @@ test('a nurse carries a stray tunnel larva back to the chamber (v0.92.0)', () =>
   }
   assert.ok(home, 'larva was carried to the chamber by a nurse');
 });
+
+test('an alarm near the mouth sends a few nest workers out as defenders (v0.94.0)', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('defenders'), 30);
+  const config = createTestConfig();
+  config.combatEngageChance = 0.25;
+  config.combatDefenderChance = 1;
+  colony.foodStored = 500;
+  for (let t = 0; t < 100; t += 1) colony.update(config);
+  colony.setNestEntrances([{ x: 48, y: world.nestY }]);
+  const mouth = colony.nestEntrances[0];
+  assert.ok(mouth, 'colony has an entrance');
+  // Park three idle nest workers just under the mouth.
+  const candidates = colony.ants.filter((a) => a.role === 'worker' && world.isUndergroundTile(a.x, a.y));
+  assert.ok(candidates.length >= 5);
+  const noAlarm = colony.ants.filter((a) => a._defenderUntil > a.stepCounter).length;
+  assert.equal(noAlarm, 0);
+  for (const a of candidates) { a.workFocus = 'nurse'; a.x = mouth.x; a.y = mouth.y + 2; a.health = a.healthMax; a.carrying = null; }
+  world.depositCombatAlarm(mouth.x + 3, mouth.y - 2, 45);
+  colony.update(config);
+  const defending = colony.ants.filter((a) => a._defenderUntil > a.stepCounter);
+  assert.equal(defending.length, 3, 'capped at combatDefenderMax');
+  assert.ok(defending.every((a) => a.workFocus === 'forage'), 'defenders use the forager exit');
+  // Far alarm: nobody new is called.
+  const c2 = new Colony(world, new SeededRng('defenders2'), 30);
+  world.combatAlarms.length = 0;
+  world.depositCombatAlarm(mouth.x + 30, mouth.y, 45);
+  for (const a of colony.ants) a._defenderUntil = 0;
+  colony.update(config);
+  assert.equal(colony.ants.filter((a) => a._defenderUntil > a.stepCounter).length, 0);
+  assert.ok(c2);
+});
