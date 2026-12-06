@@ -238,7 +238,7 @@ test('Auto-dig does not excavate when no worker is near any dig front', () => {
 
 
 
-test('Single-entrance dirt deposit does not duplicate direct excavation credit', () => {
+test('A dirt hauler drops its load on the mound rim and the deposit grows the mound', () => {
   const sim = new SimulationCore('seed-dirt-surface-deposit');
   const ant = sim.colony.ants[0];
   const entrance = sim.nestEntrances[0];
@@ -280,13 +280,17 @@ test('Single-entrance dirt deposit does not duplicate direct excavation credit',
 
   sim.colony.setNestEntrances(sim.nestEntrances);
   sim.colony.setSurfaceFoodPellets([]);
-  ant.update(sim.world, sim.colony, sim.rng, cfg);
+  for (let i = 0; i < 20 && ant.carrying; i += 1) ant.update(sim.world, sim.colony, sim.rng, cfg);
 
   assert.equal(ant.carrying, null, 'Ant should have deposited dirt');
-  assert.equal(sim.nestEntrances[0].soilOnSurface, beforeSoil, 'Deposit should not add a second mound credit');
+  assert.ok(Math.abs(sim.nestEntrances[0].soilOnSurface - (beforeSoil + 2 * 0.7)) < 1e-9,
+    'the deposit adds the load to the mound');
+  assert.ok(ant.y < entrance.y, 'the load is dropped on the surface, out of the hole');
+  const fromMouth = Math.hypot(ant.x - entrance.x, ant.y - entrance.y);
+  assert.ok(fromMouth >= 2, `dropped ${fromMouth.toFixed(1)} tiles from the mouth, on the rim`);
 });
 
-test('Single-entrance auto-dig workers haul dirt while excavation credits surface soil once', () => {
+test('Single-entrance auto-dig workers haul dirt and their deposits grow the mound', () => {
   const sim = new SimulationCore('seed-auto-dig-haul');
   const cfg = {
     antCap: 300,

@@ -2270,7 +2270,9 @@ export class Colony {
         dir: ant.dir,
         hunger: ant.hunger,
         health: ant.health,
-        carrying: ant.carrying,
+        // A copy: cargo is mutated in place (drop points, haul timers), and a
+        // snapshot that shared it with the live ant would change after saving.
+        carrying: ant.carrying ? structuredClone(ant.carrying) : ant.carrying,
         carryingType: ant.carryingType,
         baseColor: ant.baseColor,
         originalBaseColor: ant.originalBaseColor,
