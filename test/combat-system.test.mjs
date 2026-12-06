@@ -302,3 +302,60 @@ test('a worker within 3 tiles of an alarm panics away, then cools down (v0.93.0)
   const nester = new Ant(11, 8, rng, 'worker');
   assert.equal(panicDash(nester, world, rng, config, { inNest: true }), null);
 });
+
+test('free hunters next to a duel join it: damage sums on the target and splits among attackers (v0.95.0)', () => {
+  const c = createCollision('soldier', 'worker');
+  const blackRng = new SeededRng('join-extra');
+  const extras = [new Ant(13, 8, blackRng, 'soldier'), new Ant(11, 9, blackRng, 'soldier'), new Ant(14, 8, blackRng, 'soldier')];
+  for (const a of extras) a.health = 100;
+  const config = { ...CONFIG, combatJoinMax: 3 };
+  const combat = new CombatSystem(scriptedRng([]));
+  combat.resolve(c.blackColony, c.redColony, config); // 1v1 duel starts, no extras yet
+  c.blackColony.ants.push(...extras);
+  combat.resolve(c.blackColony, c.redColony, config);
+  assert.equal(combat.activeDuelCount, 1);
+  const joined = extras.filter((a) => a.inDuel);
+  assert.equal(joined.length, 2, 'side caps at 3 attackers in total');
+  assert.ok(!extras[2].inDuel, 'the fourth soldier is left out');
+  assert.ok(joined.every((a) => a.state === 'FIGHT'));
+
+  const redBefore = c.redAnt.health;
+  const joinerBefore = joined[0].health;
+  combat.resolve(c.blackColony, c.redColony, config);
+  const redLoss = redBefore - c.redAnt.health;
+  assert.ok(Math.abs(redLoss - (3 * 16) / DUEL_TICKS) < 1e-9, 'target takes the summed damage');
+  const joinerLoss = joinerBefore - joined[0].health;
+  assert.ok(Math.abs(joinerLoss - 8 / 3 / DUEL_TICKS) < 1e-9, 'target damage is split among attackers');
+
+  for (let i = 0; i < DUEL_TICKS; i += 1) combat.resolve(c.blackColony, c.redColony, config);
+  assert.equal(combat.activeDuelCount, 0);
+  assert.ok(![c.blackAnt, ...joined].some((a) => a.inDuel), 'everyone is released');
+});
+
+test('combatJoinMax 1 keeps duels strictly 1v1', () => {
+  const c = createCollision('soldier', 'worker');
+  const extra = new Ant(13, 8, new SeededRng('join-off'), 'soldier');
+  c.blackColony.ants.push(extra);
+  const combat = new CombatSystem(scriptedRng([]));
+  const config = { ...CONFIG, combatJoinMax: 1 };
+  combat.resolve(c.blackColony, c.redColony, config);
+  combat.resolve(c.blackColony, c.redColony, config);
+  assert.equal(extra.inDuel, false);
+});
+
+test('duels with joiners survive a serialize/load round trip', () => {
+  const c = createCollision('soldier', 'worker');
+  const extra = new Ant(13, 8, new SeededRng('join-ser'), 'soldier');
+  c.blackColony.ants.push(extra);
+  const combat = new CombatSystem(scriptedRng([]));
+  const config = { ...CONFIG, combatJoinMax: 3 };
+  combat.resolve(c.blackColony, c.redColony, config);
+  combat.resolve(c.blackColony, c.redColony, config);
+  assert.equal(extra.inDuel, true);
+  const data = JSON.parse(JSON.stringify(combat.serialize()));
+  for (const a of [c.blackAnt, c.redAnt, extra]) a.inDuel = false;
+  const restored = new CombatSystem(scriptedRng([]));
+  restored.loadFromSerialized(data, c.blackColony, c.redColony);
+  assert.equal(restored.activeDuelCount, 1);
+  assert.equal(extra.inDuel, true);
+});

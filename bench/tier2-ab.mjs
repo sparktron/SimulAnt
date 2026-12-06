@@ -20,6 +20,7 @@ const TICKS = Number(ticksArg) || 8000;
 // KILLQUEEN=<tick>: kill both queens at that tick to exercise succession.
 const KILL = Number(process.env.KILLQUEEN) || 0;
 const config = sanitizeTickConfig({ ...getDefaultConfig() });
+if (process.env.JOINMAX) config.combatJoinMax = Number(process.env.JOINMAX);
 const sim = new SimulationCore(seed);
 const colonies = [sim.colony, sim.rivalColony];
 const round = (x) => Math.round(x * 100) / 100;

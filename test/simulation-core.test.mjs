@@ -728,7 +728,9 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // targets drawn from the colony rng).
   // v0.91.0: serialized colony state gains queenHeirId (heir walk).
   // v0.93.0: duels leave danger scent and workers near an alarm panic-dash.
-  assert.equal(replayHash, 3697251223);
+  // v0.95.0: free hunters join adjacent duels (summed/split damage; duel
+  // save entries gain blackExtras/redExtras).
+  assert.equal(replayHash, 4256347386);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

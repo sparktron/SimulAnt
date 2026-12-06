@@ -36,12 +36,15 @@ export class CombatSystem {
     this.battles = 0;
     this.duels = [];
     this._redBuckets = new AntTileBuckets();
+    this._deadInDuel = false;
   }
 
   resolve(blackColony, redColony, config) {
     const finished = this.#advanceDuels(blackColony, redColony, config);
     const started = this.#startDuels(blackColony, redColony, config);
-    if (finished > 0) {
+    this.#joinDuels(blackColony, redColony, config);
+    if (finished > 0 || this._deadInDuel) {
+      this._deadInDuel = false;
       blackColony.removeDeadAnts();
       redColony.removeDeadAnts();
     }
@@ -169,12 +172,45 @@ export class CombatSystem {
       totalTicks,
       blackResume: resumeStateFor(blackAnt),
       redResume: resumeStateFor(redAnt),
+      blackExtras: [],
+      redExtras: [],
     });
     for (const ant of [blackAnt, redAnt]) {
       ant.inDuel = true;
       ant.state = 'FIGHT';
     }
     this.battles += 1;
+  }
+
+  // v0.95.0: a free hunter next to a duelling enemy joins that duel (each side
+  // caps at combatJoinMax attackers in total). Damage on a side is the sum of
+  // the opposing side's damage, split evenly among the side's members.
+  #joinDuels(blackColony, redColony, config) {
+    if (this.duels.length === 0) return;
+    const maxSide = Math.max(1, Math.floor(config.combatJoinMax ?? 3));
+    if (maxSide <= 1) return;
+    for (const duel of this.duels) {
+      for (const [colony, side, foes] of [
+        [blackColony, 'black', duel.red],
+        [redColony, 'red', duel.black],
+      ]) {
+        const extras = side === 'black' ? duel.blackExtras : duel.redExtras;
+        if (extras.length + 1 >= maxSide) continue;
+        const foeSide = side === 'black'
+          ? [duel.red, ...duel.redExtras.map((e) => e.ant)]
+          : [duel.black, ...duel.blackExtras.map((e) => e.ant)];
+        for (const ant of colony.ants) {
+          if (extras.length + 1 >= maxSide) break;
+          if (!isFreeFighter(ant) || !isHunter(ant)) continue;
+          if (!foeSide.some((f) => f.alive && Math.abs(f.x - ant.x) <= 1 && Math.abs(f.y - ant.y) <= 1)) continue;
+          extras.push({ ant, resume: resumeStateFor(ant) });
+          ant.inDuel = true;
+          ant.state = 'FIGHT';
+          if (config.enablePheromones !== false) colony.world.depositCombatAlarm(ant.x, ant.y, Math.min(duel.totalTicks, 45));
+        }
+        void foes;
+      }
+    }
   }
 
   #advanceDuels(blackColony, redColony, config) {
@@ -194,44 +230,73 @@ export class CombatSystem {
 
   // Returns true when the duel is over.
   #stepDuel(duel, blackColony, redColony, config) {
-    const { black, red } = duel;
-    if (!black.alive || !red.alive) {
+    const blackSide = [{ ant: duel.black, resume: duel.blackResume }, ...duel.blackExtras].filter((m) => m.ant.alive);
+    const redSide = [{ ant: duel.red, resume: duel.redResume }, ...duel.redExtras].filter((m) => m.ant.alive);
+    if (blackSide.length === 0 || redSide.length === 0) {
       this.#endDuel(duel);
       return true;
     }
 
-    black.health = Math.max(0, black.health - damageFor(red, config) / duel.totalTicks);
-    red.health = Math.max(0, red.health - damageFor(black, config) / duel.totalTicks);
+    const onBlack = redSide.reduce((sum, m) => sum + damageFor(m.ant, config), 0) / blackSide.length;
+    const onRed = blackSide.reduce((sum, m) => sum + damageFor(m.ant, config), 0) / redSide.length;
+    for (const m of blackSide) m.ant.health = Math.max(0, m.ant.health - onBlack / duel.totalTicks);
+    for (const m of redSide) m.ant.health = Math.max(0, m.ant.health - onRed / duel.totalTicks);
     duel.ticksLeft -= 1;
 
-    if (black.health <= 0 || red.health <= 0) {
-      if (black.health <= 0) kill(black, blackColony);
-      if (red.health <= 0) kill(red, redColony);
-      this.#endDuel(duel);
-      return true;
+    let anyDied = false;
+    for (const m of blackSide) if (m.ant.health <= 0) { kill(m.ant, blackColony); anyDied = true; }
+    for (const m of redSide) if (m.ant.health <= 0) { kill(m.ant, redColony); anyDied = true; }
+    if (anyDied) {
+      const blackLeft = blackSide.filter((m) => m.ant.alive);
+      const redLeft = redSide.filter((m) => m.ant.alive);
+      if (blackLeft.length === 0 || redLeft.length === 0) {
+        this.#endDuel(duel);
+        return true;
+      }
+      // A side lost a member but fights on: drop the dead, promote a survivor.
+      this.#reseat(duel, blackLeft, redLeft);
+      this._deadInDuel = true;
+      return false;
     }
     if (duel.ticksLeft > 0) return false;
 
+    const blackHealth = blackSide.reduce((sum, m) => sum + m.ant.health, 0);
+    const redHealth = redSide.reduce((sum, m) => sum + m.ant.health, 0);
     let blackLoses;
-    const healthGap = Math.abs(black.health - red.health);
-    const healthierIsBlack = black.health > red.health;
+    const healthGap = Math.abs(blackHealth - redHealth);
+    const healthierIsBlack = blackHealth > redHealth;
     if (healthGap === 0) blackLoses = this.rng.next() < 0.5;
-    else if (healthGap <= Math.max(black.health, red.health) * config.combatCloseFightMargin) {
+    else if (healthGap <= Math.max(blackHealth, redHealth) * config.combatCloseFightMargin) {
       const healthierWins = this.rng.next() < config.combatCloseFightWinChance;
       blackLoses = healthierWins !== healthierIsBlack;
     } else blackLoses = !healthierIsBlack;
-    const winner = blackLoses ? red : black;
+    const winners = blackLoses ? redSide : blackSide;
+    const losers = blackLoses ? blackSide : redSide;
     const { combatWoundMinHealthFraction: woundMin, combatWoundMaxHealthFraction: woundMax } = config;
-    winner.health *= woundMax - this.rng.next() * (woundMax - woundMin);
-    if (blackLoses) kill(black, blackColony);
-    else kill(red, redColony);
+    const wound = woundMax - this.rng.next() * (woundMax - woundMin);
+    for (const m of winners) m.ant.health *= wound;
+    // The weakest member of the losing side dies (the lone defender in 1v1).
+    let doomed = losers[0];
+    for (const m of losers) if (m.ant.health < doomed.ant.health) doomed = m;
+    kill(doomed.ant, blackLoses ? blackColony : redColony);
     this.#endDuel(duel);
     return true;
+  }
+
+  #reseat(duel, blackLeft, redLeft) {
+    duel.black = blackLeft[0].ant;
+    duel.blackResume = blackLeft[0].resume;
+    duel.blackExtras = blackLeft.slice(1);
+    duel.red = redLeft[0].ant;
+    duel.redResume = redLeft[0].resume;
+    duel.redExtras = redLeft.slice(1);
   }
 
   #endDuel(duel) {
     release(duel.black, duel.blackResume);
     release(duel.red, duel.redResume);
+    for (const m of duel.blackExtras) release(m.ant, m.resume);
+    for (const m of duel.redExtras) release(m.ant, m.resume);
   }
 
   serialize() {
@@ -244,6 +309,8 @@ export class CombatSystem {
         totalTicks: duel.totalTicks,
         blackResume: duel.blackResume,
         redResume: duel.redResume,
+        blackExtras: duel.blackExtras.map((m) => ({ id: m.ant.id, resume: m.resume })),
+        redExtras: duel.redExtras.map((m) => ({ id: m.ant.id, resume: m.resume })),
       })),
     };
   }
@@ -270,7 +337,23 @@ export class CombatSystem {
         totalTicks,
         blackResume: typeof saved.blackResume === 'string' ? saved.blackResume : resumeStateFor(black),
         redResume: typeof saved.redResume === 'string' ? saved.redResume : resumeStateFor(red),
+        blackExtras: [],
+        redExtras: [],
       });
+      const duel = this.duels[this.duels.length - 1];
+      for (const [list, byId, out] of [
+        [saved.blackExtras, blackById, duel.blackExtras],
+        [saved.redExtras, redById, duel.redExtras],
+      ]) {
+        if (!Array.isArray(list)) continue;
+        for (const e of list) {
+          const ant = byId.get(e?.id);
+          if (!ant || ant.inDuel) continue;
+          out.push({ ant, resume: typeof e.resume === 'string' ? e.resume : resumeStateFor(ant) });
+          ant.inDuel = true;
+          ant.state = 'FIGHT';
+        }
+      }
       black.inDuel = true;
       red.inDuel = true;
       black.state = 'FIGHT';
