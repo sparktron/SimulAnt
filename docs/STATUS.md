@@ -1,6 +1,19 @@
 # Current Status
 
-**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.84.1` · **Commit:** the `v0.84.1` commit (`git log --grep v0.84.1`)
+**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.84.2` · **Commit:** the `v0.84.2` commit (`git log --grep v0.84.2`)
+
+## In-place harvest decay — 2026-12-06, v0.84.2
+
+- Depletion-reactive decay now trims the harvest field's active list in place
+  instead of copying the survivors into a fresh array every tick. The list
+  averages ~5.9k cells (the food trail ~3.2k). Identical outcomes in 18/18 A/B
+  runs; wall time −1.9% (±1.0, 95% CI) against v0.84.1. Test added to
+  `test/depletion-decay.test.mjs`.
+- Re-profile of v0.84.1 (outside the nurse cluster): pheromone step 18% of the
+  run (diffusion 9.7%, depletion decay 3.4%); nest destination fields ~2.5%,
+  from ~4.3k full rebuilds per 5k ticks on cache misses, 66% from diggers
+  whose dig front moves one tile at a time. Next candidate: a bounded or
+  resumable BFS for those fields.
 
 ## Cached rest phase — 2026-12-06, v0.84.1
 
