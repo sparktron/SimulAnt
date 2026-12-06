@@ -372,9 +372,12 @@ function drawFeedHighlight(ctx, ant, now) {
   ctx.globalAlpha = pulse;
   ctx.strokeStyle = '#ffd37a';
   ctx.fillStyle = '#ffd37a';
-  ctx.lineWidth = 0.18;
+  ctx.lineWidth = 0.35;
   ctx.beginPath();
-  ctx.arc(ant.x + 0.5, ant.y + 0.5, 0.95, 0, Math.PI * 2);
+  ctx.arc(ant.x + 0.5, ant.y + 0.5, 1.0, 0, Math.PI * 2);
+  ctx.globalAlpha = pulse * 0.35;
+  ctx.fill();
+  ctx.globalAlpha = pulse;
   ctx.stroke();
   if (Number.isFinite(ant._feedPartnerX) && (ant._feedPartnerX !== ant.x || ant._feedPartnerY !== ant.y)) {
     ctx.beginPath();
@@ -383,7 +386,7 @@ function drawFeedHighlight(ctx, ant, now) {
     ctx.stroke();
   }
   ctx.beginPath();
-  ctx.arc((ant.x + (ant._feedPartnerX ?? ant.x)) / 2 + 0.5, (ant.y + (ant._feedPartnerY ?? ant.y)) / 2 + 0.5, 0.2, 0, Math.PI * 2);
+  ctx.arc((ant.x + (ant._feedPartnerX ?? ant.x)) / 2 + 0.5, (ant.y + (ant._feedPartnerY ?? ant.y)) / 2 + 0.5, 0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
