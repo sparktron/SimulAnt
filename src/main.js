@@ -146,6 +146,7 @@ const state = {
     combatDefenderMouthRadius: 5,
     combatDefenderChance: 0.2,
     combatDefenderTicks: 120,
+    combatJoinMax: 3,
     combatDangerScale: 0.5,
     combatPanicRadius: 3,
     combatPanicTicks: 4,
