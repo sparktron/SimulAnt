@@ -1015,7 +1015,43 @@ pheromone update is about a tenth of a tick, so a 2–8% gain there is below
 what the end-to-end A/B can resolve on this machine. Kept because it is exact,
 covered by tests, and consistently faster on the micro-benchmark.
 
+## Nurse idle rest bouts (v0.84.0, behaviour change)
+
+Profile (v0.83.11): `runNurseBehavior` was 1,587 ms of 11,156 ms. Idle nurses
+ran `findHungryLarva` and the brood-chore scan every tick even when nothing had
+changed. Change: when `idleNurse` reaches its rest branch it starts an
+`NURSE_IDLE_BOUT_TICKS` (8) bout. During the bout `runNurseBehavior` returns
+STAY after the queen-courier check, unless the 3×3 holds `IDLE_CROWD_LIMIT`
+(4) or more ants, which ends the bout. `_nurseIdleUntil` is serialized.
+
+Wall time, 3 rounds × ab1–ab6 × 6,000 ticks: −5.6% (SE 0.9%, 17/18 faster).
+
+Outcomes, paired over 24 seeds (ab1–ab6, w7–w24), v0.83.11 → variant (Δ ± SE):
+
+| Metric | v0.83.11 | A: stay 8 ticks (kept) | B: drift, 4 ticks |
+|---|---|---|---|
+| Wall time | — | −5.6% ±0.9 | −0.3% ±1.4 |
+| Ants | 186.5 | −3.5 ±3.5 | −0.4 ±4.9 |
+| Eggs laid | 258.8 | −1.0 ±2.7 | −0.7 ±3.8 |
+| Avg larvae | 11.07 | +0.04 ±0.13 | +0.01 ±0.13 |
+| Hungry-larva share | 0.168 | +0.014 ±0.004 | +0.021 ±0.003 |
+| Clump | 0.031 | +0.010 ±0.005 | −0.005 ±0.004 |
+| Larva starvations | 0.04 | 0.00 ±0.06 | −0.04 ±0.04 |
+| Combat deaths | 65.6 | −0.7 ±2.4 | −2.3 ±2.0 |
+
+The queen survived and the ledger drift was 0 in every run. With 6 seeds, A
+looked like −3% ants and B like +11%. At 24 seeds both are noise, so read
+6-seed population results with care. The real costs are a slightly higher share
+of hungry larvae, which feeding still catches (no extra starvation), and a
+little more clumping from nurses that no longer drift while resting. B (keep
+drifting via `idleInNest` during the bout, skip only the searches) removed
+the clumping but also the speedup.
+
 ## Follow-ups
+
+- `restOnNestGround` parses the ant id (`Number.parseInt(String(ant.id).slice(4))`)
+  on every call, about 237 ms self in the v0.83.11 profile. Caching the phase
+  on the ant would be a free, no-behaviour-change win.
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
   brood chore. It could become spacing-based or be retired.

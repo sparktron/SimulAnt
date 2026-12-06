@@ -14,7 +14,7 @@
 import * as steering from './steering.js';
 import * as navigation from './navigation.js';
 import { movementAction, STAY_ACTION } from './action-result.js';
-import { idleInNest } from './decisions.js';
+import { idleInNest, IDLE_CROWD_LIMIT } from './decisions.js';
 
 // Nest chores (v0.83.0): idle nurses move misplaced brood to free, spaced
 // tiles; idle diggers thin crowded food stacks. Ticks a chore may run before
@@ -22,6 +22,10 @@ import { idleInNest } from './decisions.js';
 const CHORE_GIVE_UP_TICKS = 240;
 const CHORE_REST_TICKS = 30;
 const CARRY_GIVE_UP_TICKS = 200;
+// Idle bouts (v0.84.0): a nurse resting by the brood with nothing to feed or
+// tidy stays put this many ticks before it looks again, instead of searching
+// for hungry and misplaced larvae every tick.
+const NURSE_IDLE_BOUT_TICKS = 8;
 
 export function isQueenFoodCourier(ant, colony) {
   return colony.isQueenFoodCourier(ant.id);
@@ -150,6 +154,14 @@ export function runNurseBehavior(ant, world, colony, rng, config, context) {
     return runQueenCourierBehavior(ant, world, colony, rng, config, context);
   }
 
+  if (ant._nurseIdleUntil > ant.stepCounter) {
+    if (steering.localCrowd(colony, ant.x, ant.y) < IDLE_CROWD_LIMIT) {
+      ant.state = 'NURSE';
+      return STAY_ACTION;
+    }
+    ant._nurseIdleUntil = 0;  // crowded: end the bout and look around
+  }
+
   const nearbyLarva = colony.foodStored > 0
     ? colony.findHungryLarva(ant.x, ant.y, config.nurseBroodSensingRadius, ant)
     : null;
@@ -196,6 +208,8 @@ function idleNurse(ant, world, colony, rng, config) {
   if (anchor && Math.hypot(anchor.x - ant.x, anchor.y - ant.y) > leash) {
     return movementAction(steering.moveTowardNest(ant, world, colony, anchor, rng));
   }
+  // By the brood with nothing to do: rest a bout before looking again.
+  ant._nurseIdleUntil = ant.stepCounter + NURSE_IDLE_BOUT_TICKS;
   return idleInNest(ant, world, colony, rng, 'NURSE') ?? STAY_ACTION;
 }
 

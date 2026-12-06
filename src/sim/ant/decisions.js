@@ -380,7 +380,7 @@ const NEST_HEAL_STEP_INTERVAL_TICKS = 4;
 const NEST_HEAL_MIN_MOUTH_DISTANCE = 5;
 // An idle nest worker keeps moving while its 3×3 holds this many ants
 // (itself included), so idle workers spread instead of resting in a pile.
-const IDLE_CROWD_LIMIT = 4;
+export const IDLE_CROWD_LIMIT = 4;
 
 // Recovery intent lives in its own flag, not in ant.state: eating from the
 // store mid-recovery overwrites state with EAT, which used to drop the

@@ -721,7 +721,7 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // following the food trail out of the mouth, idle ants in a crowd keep
   // drifting, and a digger keeps the dig front it chose while it stays open
   // (the save gains ant.digFront).
-  assert.equal(replayHash, 562617151);
+  assert.equal(replayHash, 244758675);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

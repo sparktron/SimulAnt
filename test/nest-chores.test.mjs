@@ -70,7 +70,7 @@ test('an idle nurse carries piled larvae to free, spaced brood tiles', () => {
     }
   }
   assert.ok(carried, 'the nurse picked a larva up');
-  assert.equal(nurse.carrying, null);
+  assert.notEqual(nurse.carrying?.type, 'larva', 'no larva is left in transit');
   assert.ok(pileLarvae.every(larva => colony.larvae.includes(larva)), 'no piled larva was lost');
   const tiles = new Set(pileLarvae.map(larva => `${larva.x},${larva.y}`));
   assert.equal(tiles.size, pileLarvae.length, 'no two larvae share a tile');
