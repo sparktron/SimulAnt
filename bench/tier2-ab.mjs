@@ -17,6 +17,8 @@ const { SimulationCore } = await import(ROOT + '/src/sim/SimulationCore.js');
 const { sanitizeTickConfig } = await import(ROOT + '/src/sim/core/SimulationTypes.js');
 const { getDefaultConfig } = await import(ROOT + '/src/ui/params.js');
 const TICKS = Number(ticksArg) || 8000;
+// KILLQUEEN=<tick>: kill both queens at that tick to exercise succession.
+const KILL = Number(process.env.KILLQUEEN) || 0;
 const config = sanitizeTickConfig({ ...getDefaultConfig() });
 const sim = new SimulationCore(seed);
 const colonies = [sim.colony, sim.rivalColony];
@@ -34,6 +36,9 @@ const rec = new Map(colonies.map((c) => {
 }));
 for (let t = 1; t <= TICKS; t += 1) {
   sim.update(config);
+  if (t === KILL) for (const c of colonies) {
+    c.queen.alive = false; c.queen.health = 0; c.queenDeaths += 1; c._queenDeathCounter = c._updateCounter;
+  }
   for (const c of colonies) {
     const r = rec.get(c);
     const h = c.queen.alive ? c.queen.health / c.queen.healthMax : 0;

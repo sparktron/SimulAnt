@@ -117,6 +117,8 @@ export class Colony {
     this.queenDeaths = 0;
     this.queenDeathsByCause = { starvation: 0, oldAge: 0, other: 0 };
     this.queenSuccessions = 0;
+    // Worker heir id while it walks to the royal chamber (null otherwise).
+    this.queenHeirId = null;
     // Subset of queenSuccessions in which a breeder took the throne.
     this.breederSuccessions = 0;
     this._queenDeathCounter = null;
@@ -940,7 +942,8 @@ export class Colony {
       for her through her upkeep — and the reborn queen keeps more vitality.
       A worker is the fallback heir on the original delay and cost. If no heir
       qualifies or food is short, succession waits and retries each tick.
-      Deterministic: each heir is the first eligible ant in array order.
+      Deterministic: the worker heir is the eligible worker nearest the chamber
+      by walking distance (ties: array order), and walks there first.
   */
   #updateQueenSuccession(config) {
     if (this.queen.alive) return;
@@ -968,14 +971,50 @@ export class Colony {
     // An ant locked in a duel is not eligible: CombatSystem still holds it, so
     // promoting it would leave a ghost duelist that is later counted as a
     // combat death of an ant no longer in the colony.
-    const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && !ant.trappedBy && ant.role === 'worker'
-      && ant.health >= minHealth);
-    if (heirIdx === -1) return; // no eligible heir; keep waiting
-
+    // v0.91.0: the heir is the eligible worker nearest the royal chamber by
+    // walking distance, and it walks there before it takes the throne.
+    const minHealthOk = (ant) => ant.alive && !ant.inDuel && !ant.trappedBy && ant.role === 'worker'
+      && ant.health >= minHealth;
+    let heir = this.queenHeirId == null ? null : this.ants.find((ant) => ant.id === this.queenHeirId);
+    if (heir && !minHealthOk(heir)) heir = null;
+    if (!heir) {
+      this.queenHeirId = null;
+      this._queenHeirSince = this._updateCounter;
+      heir = this.#pickWalkingHeir(minHealthOk);
+      if (!heir) {
+        // Nobody can walk to the chamber (all on the surface): old behaviour,
+        // the first eligible ant in array order succeeds on the spot.
+        const idx = this.ants.findIndex(minHealthOk);
+        if (idx === -1) return; // no eligible heir; keep waiting
+        this.consumeFromStore(cost);
+        this.ants.splice(idx, 1);
+        this.#restoreQueenFromHeir('worker', config);
+        return;
+      }
+      this.queenHeirId = heir.id;
+    }
+    const arrived = Math.hypot(heir.x - this.queen.x, heir.y - this.queen.y) <= 1.5;
+    const timedOut = this._updateCounter - (this._queenHeirSince ?? this._updateCounter)
+      > (config.queenHeirWalkTimeoutTicks ?? 600);
+    if (!arrived && !timedOut) return; // still walking
     // Consume the heir and the royal-jelly cost, then revive the queen.
     this.consumeFromStore(cost);
-    this.ants.splice(heirIdx, 1);
+    this.ants.splice(this.ants.indexOf(heir), 1);
+    this.queenHeirId = null;
     this.#restoreQueenFromHeir('worker', config);
+  }
+
+  #pickWalkingHeir(eligible) {
+    const field = this.getNestDestinationField(Math.round(this.queen.x), Math.round(this.queen.y));
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < this.ants.length; i += 1) {
+      const ant = this.ants[i];
+      if (!eligible(ant) || ant.carrying || !this.world.isUndergroundTile(ant.x, ant.y)) continue;
+      const d = field.distanceAt(Math.round(ant.x), Math.round(ant.y));
+      if (d >= 0 && d < bestDist) { best = ant; bestDist = d; }
+    }
+    return best;
   }
 
   // heirRole: 'brood' (dead queen's own hatchling), 'worker', or 'breeder'.
@@ -996,6 +1035,7 @@ export class Colony {
     this.queen.eggProgress = breeder ? (config?.queenEggTicks ?? 0) : 0;
     this.queen.age = 0;
     this._queenDeathCounter = null;
+    this.queenHeirId = null;
     this.queenSuccessions += 1;
     if (breeder) this.breederSuccessions += 1;
   }
@@ -1058,6 +1098,10 @@ export class Colony {
       }
     }
     return nearest;
+  }
+
+  isQueenHeirWalking(antId) {
+    return this.queenHeirId != null && this.queenHeirId === antId && !this.queen.alive;
   }
 
   isQueenFoodCourier(antId) {
@@ -2305,6 +2349,7 @@ export class Colony {
       queenDeaths: this.queenDeaths,
       queenDeathsByCause: { ...this.queenDeathsByCause },
       queenSuccessions: this.queenSuccessions,
+      queenHeirId: this.queenHeirId,
       breederSuccessions: this.breederSuccessions,
       updateCounter: this._updateCounter,
       // Queen drift (v0.89.0): her walk target and rest countdown.
@@ -2407,6 +2452,7 @@ export class Colony {
     }
     colony.queenDeaths = data.queenDeaths || 0;
     colony.queenSuccessions = data.queenSuccessions || 0;
+    colony.queenHeirId = typeof data.queenHeirId === 'string' ? data.queenHeirId : null;
     colony.breederSuccessions = data.breederSuccessions || 0;
     colony.queenDeathsByCause = {
       starvation: data.queenDeathsByCause?.starvation || 0,
