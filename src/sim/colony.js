@@ -2228,6 +2228,7 @@ export class Colony {
         role: ant.role,
         state: ant.state,
         stepCounter: ant.stepCounter,
+        nurseIdleUntil: ant._nurseIdleUntil,
         age: ant.age,
         maxAge: ant.maxAge,
         agingRate: ant.agingRate,
@@ -2389,6 +2390,7 @@ export class Colony {
         ant.pursuit = { ...a.pursuit };
       }
       ant.stepCounter = a.stepCounter || 0;
+      ant._nurseIdleUntil = Number.isFinite(a.nurseIdleUntil) ? a.nurseIdleUntil : 0;
       ant.age = a.age || 0;
       if (a.maxAge) ant.maxAge = a.maxAge;
       if (Number.isFinite(a.agingRate) && a.agingRate > 0) ant.agingRate = a.agingRate;

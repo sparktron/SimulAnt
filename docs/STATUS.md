@@ -1,6 +1,18 @@
 # Current Status
 
-**Updated:** 2026-12-05 · **Branch:** `master` · **Release:** `v0.83.11` · **Commit:** the `v0.83.11` commit (`git log --grep v0.83.11`)
+**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.84.0` · **Commit:** the `v0.84.0` commit (`git log --grep v0.84.0`)
+
+## Nurse idle rest bouts — 2026-12-06, v0.84.0
+
+- A nurse resting by the brood with nothing to feed or tidy stays put for 8
+  ticks before it searches for hungry or misplaced larvae again. A crowded 3×3
+  (4+ ants) ends the bout early. The bout end is saved with the colony.
+- Behaviour change, A/B'd against v0.83.11: wall time −5.6% (SE 0.9%, 17/18
+  faster). Over 24 seeds, ants, eggs, larvae, starvation and combat are
+  unchanged within noise. The hungry-larva share rises 0.168→0.182 and nest
+  clumping 0.031→0.041. A variant that kept drifting during bouts had no
+  speedup and was rejected. Tests: `test/nurse-idle-bout.test.mjs`.
+
 
 ## In-place evaporation-only pheromone ticks — 2026-12-05, v0.83.11
 
