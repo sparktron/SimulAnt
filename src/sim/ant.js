@@ -176,6 +176,8 @@ export class Ant {
     this.role = role;
     this.stepCounter = 0;
     this._nurseIdleUntil = 0;  // nurse idle bout end (roles.js), transient
+    this._restPhaseId = null;  // rest drift phase cache key (decisions.js), transient
+    this._restPhase = 0;
     // Age/lifespan system for natural mortality.
     //
     // Lifespan was 2400-3200 ticks (workers) / 1800-2400 (soldiers) — at
