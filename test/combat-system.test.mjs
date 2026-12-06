@@ -268,3 +268,37 @@ test('a duel leaves a local alarm that recruits a soldier outside combat sight',
   assert.equal(soldier.state, 'RESPOND_ALARM');
   assert.ok(soldier.x < before);
 });
+
+test('a duel leaves danger scent around the fight (v0.93.0)', () => {
+  const c = createCollision();
+  const world = c.blackColony.world;
+  const combat = new CombatSystem(scriptedRng([0.49]));
+  const idx = world.index(c.blackAnt.x, c.blackAnt.y);
+  assert.equal(world.danger[idx], 0);
+  combat.resolve(c.blackColony, c.redColony, { ...CONFIG, dangerDeposit: 0.3 });
+  assert.ok(world.danger[idx] > 0, 'danger at the duel tile');
+  assert.ok(world.danger[world.index(c.blackAnt.x + 2, c.blackAnt.y)] > 0, 'danger spreads two tiles');
+  assert.equal(world.danger[world.index(c.blackAnt.x + 4, c.blackAnt.y)], 0, 'but not further');
+});
+
+test('a worker within 3 tiles of an alarm panics away, then cools down (v0.93.0)', async () => {
+  const { panicDash } = await import('../src/sim/ant/decisions.js');
+  const world = new World(32, 32);
+  const rng = new SeededRng('panic');
+  const ant = new Ant(12, 8, rng, 'worker');
+  world.depositCombatAlarm(10, 8, 45);
+  const config = { ...CONFIG, enablePheromones: true };
+  const start = ant.x;
+  const action = panicDash(ant, world, rng, config, { inNest: false });
+  assert.ok(action?.moved, 'worker bolted');
+  assert.ok(ant.x > start, 'moved away from the alarm');
+  assert.equal(ant.state, 'PANIC');
+  // Far workers and soldiers do not panic.
+  const far = new Ant(25, 8, rng, 'worker');
+  assert.equal(panicDash(far, world, rng, config, { inNest: false }), null);
+  const soldier = new Ant(11, 8, rng, 'soldier');
+  assert.equal(panicDash(soldier, world, rng, config, { inNest: false }), null);
+  // Nest workers never panic.
+  const nester = new Ant(11, 8, rng, 'worker');
+  assert.equal(panicDash(nester, world, rng, config, { inNest: true }), null);
+});

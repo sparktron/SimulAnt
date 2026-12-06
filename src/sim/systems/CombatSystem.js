@@ -101,6 +101,7 @@ export class CombatSystem {
           this.#beginDuel(blackAnt, redAnt, totalTicks);
           if (config.enablePheromones !== false) {
             world.depositCombatAlarm(blackAnt.x, blackAnt.y, Math.min(totalTicks, 45));
+            markDuelDanger(world, blackAnt.x, blackAnt.y, config);
           }
           started += 1;
           engaged = true;
@@ -148,6 +149,7 @@ export class CombatSystem {
           this.#beginDuel(blackAnt, redAnt, totalTicks);
           if (config.enablePheromones !== false) {
             blackColony.world.depositCombatAlarm(blackAnt.x, blackAnt.y, Math.min(totalTicks, 45));
+            markDuelDanger(blackColony.world, blackAnt.x, blackAnt.y, config);
           }
           started += 1;
           engaged = true;
@@ -273,6 +275,21 @@ export class CombatSystem {
       red.inDuel = true;
       black.state = 'FIGHT';
       red.state = 'FIGHT';
+    }
+  }
+}
+
+// A fight leaves danger scent (v0.93.0), like an ant-lion pit but smaller:
+// foragers already steer away from danger, so they route around battles.
+function markDuelDanger(world, x, y, config) {
+  const radius = 2;
+  const base = (config.dangerDeposit ?? 0.3) * (config.combatDangerScale ?? 0.5);
+  if (!(base > 0) || !Number.isInteger(x) || !Number.isInteger(y)) return;
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      const distance = Math.hypot(dx, dy);
+      if (distance > radius || !world.isPassable(x + dx, y + dy)) continue;
+      world.depositDanger(world.index(x + dx, y + dy), base * (radius + 1 - distance), config.pheromoneMaxClamp);
     }
   }
 }
