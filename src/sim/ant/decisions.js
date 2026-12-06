@@ -22,6 +22,28 @@ import { movementAction, STAY_ACTION } from './action-result.js';
 // sets off on a raid toward the rival nest. At bias 0.5 that is 1%/tick, so a
 // soldier patrols ~3 sim-seconds on average before raiding.
 const SOLDIER_RAID_START_RATE = 0.02;
+// Enemy contact (v0.96.0): a per-ant 0..1 value that jumps to 1 on meeting a
+// rival ant, rises when the ant smells the rival's food trail, and decays each
+// tick. It scales the raid start chance between a small base factor (never met
+// the enemy) and a boost factor (just met them), so raids follow real contact.
+const CONTACT_TRAIL_THRESHOLD = 0.05;
+const CONTACT_TRAIL_GAIN = 0.25;
+
+function rivalFoodTrailAt(world, colony, index) {
+  if (colony.id === 'red') return world.toFood[index];
+  return world._rivalTrails?.food.values[index] ?? 0;
+}
+
+function updateEnemyContact(ant, world, colony, config, context) {
+  let contact = (ant._enemyContact ?? 0) * (config.enemyContactDecay ?? 0.99);
+  if (contact < 0.001) contact = 0;
+  if (!context.inNest && rivalFoodTrailAt(world, colony, world.index(ant.x, ant.y)) > CONTACT_TRAIL_THRESHOLD) {
+    contact = Math.min(1, contact + CONTACT_TRAIL_GAIN);
+  }
+  ant._enemyContact = contact;
+  return contact;
+}
+
 // Soldiers sense enemies further away than workers.
 const SOLDIER_SENSE_SCALE = 1.5;
 
@@ -125,6 +147,7 @@ export function seekFight(ant, world, colony, rng, config, context) {
     return null;
   }
 
+  ant._enemyContact = 1;
   const now = ant.stepCounter;
   if (ant.pursuit?.targetId !== found.target.id || now >= (ant.pursuit.retryAt ?? Infinity)) {
     const committed = ant.role === 'soldier' || rng.chance(Math.min(1,
@@ -208,11 +231,15 @@ export function soldierDuty(ant, world, colony, rng, config, context) {
     }
   }
   const bias = config.enemySeekBias ?? 0;
+  const contact = updateEnemyContact(ant, world, colony, config, context);
   if (!opponent || bias <= 0 || config.combatEngageChance <= 0 || !isFitToFight(ant, config)) {
     ant.raiding = false;
     return soldierPatrol(ant, world, colony, rng, config, context);
   }
-  if (!ant.raiding && !context.inNest && rng.chance(Math.min(1, bias * SOLDIER_RAID_START_RATE))) {
+  const base = config.combatRaidBaseFactor ?? 0.1;
+  const boost = config.combatRaidContactBoost ?? 3;
+  const contactFactor = base + (boost - base) * contact;
+  if (!ant.raiding && !context.inNest && rng.chance(Math.min(1, bias * SOLDIER_RAID_START_RATE * contactFactor))) {
     ant.raiding = true;
   }
   if (!ant.raiding) return soldierPatrol(ant, world, colony, rng, config, context);
