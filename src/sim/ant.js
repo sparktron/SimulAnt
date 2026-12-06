@@ -396,6 +396,9 @@ export class Ant {
     const combatAction = decisions.seekFight(this, world, colony, rng, config, context);
     if (combatAction) return combatAction;
 
+    const panicAction = decisions.panicDash(this, world, rng, config, context);
+    if (panicAction) return panicAction;
+
     // Existing cargo takes priority over newly assigned work. In particular, a
     // queen-courier assignment must not replace food or dirt already in transit.
     if (this.carrying?.type === 'corpse') {

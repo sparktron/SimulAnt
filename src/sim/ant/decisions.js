@@ -146,6 +146,43 @@ export function seekFight(ant, world, colony, rng, config, context) {
 }
 
 /**
+ * Workers near a fresh fight bolt away for a few ticks (v0.93.0): two quick
+ * steps away from the alarm, then a cooldown so the same alarm cannot pin the
+ * ant. Soldiers answer alarms instead; ants in the nest never panic.
+ */
+export function panicDash(ant, world, rng, config, context) {
+  if (ant.role !== 'worker' || context.inNest || config.enablePheromones === false) return null;
+  const radius = config.combatPanicRadius ?? 3;
+  if (!(radius > 0)) return null;
+  if (ant._panicUntil > ant.stepCounter) {
+    const from = ant._panicFrom;
+    if (!from) return null;
+    const dx = ant.x - from.x;
+    const dy = ant.y - from.y;
+    const ux = dx === 0 && dy === 0 ? 1 : Math.sign(dx);
+    const uy = dx === 0 && dy === 0 ? 0 : Math.sign(dy);
+    const tx = Math.max(0, Math.min(world.width - 1, ant.x + ux * 6));
+    const ty = Math.max(0, Math.min(world.height - 1, ant.y + uy * 6));
+    ant.state = 'PANIC';
+    let moved = steering.moveToward(ant, world, tx, ty, rng);
+    if (moved) moved = steering.moveToward(ant, world, tx, ty, rng) || moved;
+    return { moved, allowFallback: false };
+  }
+  if (!world.combatAlarms.length || ant._panicCooldownUntil > ant.stepCounter) return null;
+  let nearest = null;
+  let best = radius;
+  for (const signal of world.combatAlarms) {
+    const d = Math.hypot(ant.x - signal.x, ant.y - signal.y);
+    if (d < best) { best = d; nearest = signal; }
+  }
+  if (!nearest) return null;
+  ant._panicFrom = { x: nearest.x, y: nearest.y };
+  ant._panicUntil = ant.stepCounter + (config.combatPanicTicks ?? 4);
+  ant._panicCooldownUntil = ant._panicUntil + (config.combatPanicCooldownTicks ?? 20);
+  return panicDash(ant, world, rng, config, context);
+}
+
+/**
  * Soldier behavior when no enemy is in sight: patrol home, or — driven by
  * enemySeekBias — march on the rival nest to hunt there. A raid lasts until
  * the soldier gets hungry or hurt, then it returns to patrol (which walks it
