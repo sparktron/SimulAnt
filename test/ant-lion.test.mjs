@@ -35,6 +35,11 @@ test('unfed ant lions lose health after the grace period, die, and refill gradua
   assert.equal(system.lions.length, 1);
 });
 
+// One-tick struggle with no escape, so tests can reason about kills directly.
+const QUICK_TRAP = Object.freeze({
+  antLionTrapMinTicks: 1, antLionTrapMaxTicks: 1, antLionEscapeChance: 0, antLionRescueEscapeChance: 0,
+});
+
 test('ant lions eat either colony, recover health, respect cooldown, and maintain occupancy', () => {
   const sim = new SimulationCore('feeding');
   const system = sim.antLionSystem;
@@ -46,15 +51,18 @@ test('ant lions eat either colony, recover health, respect cooldown, and maintai
   for (const ant of [black, red]) { ant.x = lion.x; ant.y = lion.y; }
   sim.colony.rebuildAntGridFromAnts();
   sim.rivalColony.rebuildAntGridFromAnts();
-  system.update([sim.colony, sim.rivalColony]);
+  system.update([sim.colony, sim.rivalColony], QUICK_TRAP);
+  assert.equal(black.state, 'TRAPPED');
+  system.update([sim.colony, sim.rivalColony], QUICK_TRAP);
   assert.equal(black.alive, false);
   assert.ok(!sim.colony.ants.includes(black));
   assert.equal(red.alive, true);
   assert.equal(lion.health, 100);
   assert.equal(lion.hungryTicks, 0);
-  for (let i = 0; i < 29; i += 1) system.update([sim.colony, sim.rivalColony]);
+  for (let i = 0; i < 30; i += 1) system.update([sim.colony, sim.rivalColony], QUICK_TRAP);
   assert.equal(red.alive, true);
-  system.update([sim.colony, sim.rivalColony]);
+  assert.equal(red.trappedBy, lion.id);
+  system.update([sim.colony, sim.rivalColony], QUICK_TRAP);
   assert.equal(red.alive, false);
   assert.ok(!sim.rivalColony.ants.includes(red));
   const before = Array.from(sim.colony._antGrid);
@@ -108,7 +116,10 @@ test('a pit eats the nearest ant across colonies and marks local danger', () => 
   Object.assign(black, { x: lion.x + 2, y: lion.y });
   Object.assign(red, { x: lion.x, y: lion.y });
   sim.world.setTerrain(sim.world.index(black.x, black.y), TERRAIN.GROUND);
-  sim.antLionSystem.update([sim.colony, sim.rivalColony]);
+  sim.antLionSystem.update([sim.colony, sim.rivalColony], QUICK_TRAP);
+  assert.equal(red.trappedBy, lion.id);
+  assert.ok(sim.world.danger[sim.world.index(lion.x, lion.y)] > 0, 'alarm scent goes down when the trap springs');
+  sim.antLionSystem.update([sim.colony, sim.rivalColony], QUICK_TRAP);
   assert.equal(black.alive, true);
   assert.equal(red.alive, false);
   assert.equal(sim.rivalColony.deathsByCause.predation, 1);
@@ -124,7 +135,7 @@ test('danger left by three kills reduces entries into the pit', () => {
   const sim = new SimulationCore('pit-avoidance-check');
   const [lion] = sim.world.antLions;
   const { world, colony } = sim;
-  const config = { ...getDefaultConfig(), antLionFeedingCooldown: 1 };
+  const config = { ...getDefaultConfig(), ...QUICK_TRAP, antLionFeedingCooldown: 1 };
   colony.setSurfaceFoodPellets([]);
   colony.setNestEntrances([]);
   colony.opponentColony = null;
@@ -148,7 +159,99 @@ test('danger left by three kills reduces entries into the pit', () => {
   for (let i = 0; i < 3; i += 1) {
     colony.ants = [new Ant(lion.x, lion.y, preyRng)];
     sim.antLionSystem.update([colony], config);
+    sim.antLionSystem.update([colony], config);
   }
   assert.equal(colony.deathsByCause.predation, 3);
   assert.ok(entries() < before);
+});
+
+// Puts one worker two tiles from a pit with nobody else around.
+function setupTrap(seed) {
+  const sim = new SimulationCore(seed);
+  const [lion] = sim.world.antLions;
+  const prey = sim.colony.ants.find((ant) => ant.role !== 'queen');
+  for (const ant of [...sim.colony.ants, ...sim.rivalColony.ants]) {
+    if (ant !== prey) { ant.x = 2; ant.y = sim.world.height - 3; }
+  }
+  Object.assign(prey, { x: lion.x + 2, y: lion.y, state: 'FORAGE_SEARCH' });
+  sim.colony.rebuildAntGridFromAnts();
+  sim.rivalColony.rebuildAntGridFromAnts();
+  return { sim, lion, prey };
+}
+
+test('a caught ant struggles, is pulled down the funnel and dies when the struggle ends', () => {
+  const { sim, lion, prey } = setupTrap('struggle');
+  const config = { ...getDefaultConfig(), antLionTrapMinTicks: 40, antLionTrapMaxTicks: 40, antLionEscapeChance: 0, antLionRescueEscapeChance: 0 };
+  sim.antLionSystem.update([sim.colony], config);
+  assert.equal(prey.alive, true);
+  assert.equal(prey.trappedBy, lion.id);
+  assert.equal(lion.prey.duration, 40);
+  // The ant makes no moves of its own while it is held.
+  const rng = new SeededRng('held');
+  prey.update(sim.world, sim.colony, rng, config);
+  assert.equal(prey.state, 'TRAPPED');
+  assert.deepEqual([prey.x, prey.y], [lion.x + 2, lion.y]);
+  for (let i = 0; i < 39; i += 1) sim.antLionSystem.update([sim.colony], config);
+  assert.equal(prey.alive, true);
+  assert.deepEqual([prey.x, prey.y], [lion.x, lion.y], 'pulled to the bottom of the pit');
+  assert.equal(sim.colony._antGrid[sim.world.index(lion.x, lion.y)], 1);
+  sim.antLionSystem.update([sim.colony], config);
+  assert.equal(prey.alive, false);
+  assert.equal(sim.colony.deathsByCause.predation, 1);
+  assert.equal(lion.prey, null);
+});
+
+test('an ant can scramble free, and a nestmate beside it helps', () => {
+  const free = setupTrap('escape');
+  const config = { antLionTrapMinTicks: 60, antLionTrapMaxTicks: 60, antLionEscapeChance: 1, antLionRescueEscapeChance: 1 };
+  free.sim.antLionSystem.update([free.sim.colony], config);
+  free.sim.antLionSystem.update([free.sim.colony], config);
+  assert.equal(free.prey.alive, true);
+  assert.equal(free.prey.trappedBy, 0);
+  assert.equal(free.prey.state, 'FORAGE_SEARCH');
+  assert.equal(free.lion.prey, null);
+  assert.equal(free.lion.cooldown, 30, 'the lion must reset before striking again');
+
+  // Rescue only: alone the ant stays held, a nestmate beside it frees it.
+  const rescue = { ...config, antLionEscapeChance: 0 };
+  const alone = setupTrap('rescue');
+  alone.sim.antLionSystem.update([alone.sim.colony], rescue);
+  for (let i = 0; i < 5; i += 1) alone.sim.antLionSystem.update([alone.sim.colony], rescue);
+  assert.equal(alone.prey.trappedBy, alone.lion.id);
+  const helper = alone.sim.colony.ants.find((ant) => ant !== alone.prey && ant.role !== 'queen');
+  Object.assign(helper, { x: alone.prey.x, y: alone.prey.y + 1 });
+  alone.sim.colony.rebuildAntGridFromAnts();
+  alone.sim.antLionSystem.update([alone.sim.colony], rescue);
+  assert.equal(alone.prey.trappedBy, 0);
+  assert.equal(alone.prey.alive, true);
+});
+
+test('escape odds are seeded and a struggle survives save and load', () => {
+  const outcomes = (seed) => {
+    const { sim, prey } = setupTrap(seed);
+    const config = getDefaultConfig();
+    let ticks = 0;
+    sim.antLionSystem.update([sim.colony], config);
+    while (prey.trappedBy && ticks < 100) { sim.antLionSystem.update([sim.colony], config); ticks += 1; }
+    return [prey.alive, ticks];
+  };
+  assert.deepEqual(outcomes('odds'), outcomes('odds'));
+
+  const { sim, lion, prey } = setupTrap('mid-struggle');
+  const config = { ...getDefaultConfig(), antLionEscapeChance: 0.05 };
+  sim.antLionSystem.update([sim.colony], config);
+  for (let i = 0; i < 5; i += 1) sim.antLionSystem.update([sim.colony], config);
+  assert.equal(prey.trappedBy, lion.id);
+  const restored = new SimulationCore('other');
+  restored.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  const restoredPrey = restored.colony.ants.find((ant) => ant.id === prey.id);
+  assert.equal(restoredPrey.trappedBy, lion.id);
+  assert.equal(restoredPrey.state, 'TRAPPED');
+  assert.deepEqual(restored.antLionSystem.serialize(), sim.antLionSystem.serialize());
+  for (let i = 0; i < 70; i += 1) {
+    sim.antLionSystem.update([sim.colony], config);
+    restored.antLionSystem.update([restored.colony], config);
+  }
+  assert.equal(restoredPrey.alive, prey.alive);
+  assert.deepEqual(restored.antLionSystem.serialize(), sim.antLionSystem.serialize());
 });

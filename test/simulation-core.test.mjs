@@ -723,7 +723,8 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.85.0: corpses are carried out to a surface midden.
   // v0.86.0: haulers drop dirt on the mound rim and only deposits grow the
   // mound (the save copies cargo instead of aliasing it).
-  assert.equal(replayHash, 3246228751);
+  // v0.87.0: ant-lion pits hold an ant for a seeded struggle it may escape.
+  assert.equal(replayHash, 185949007);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

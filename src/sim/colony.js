@@ -948,7 +948,7 @@ export class Colony {
     const breederDelay = config.queenSuccessionBreederDelayTicks ?? 30;
     const breederCost = config.queenSuccessionBreederFoodCost ?? 20;
     if (elapsed >= breederDelay && this.foodStored >= breederCost) {
-      const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && ant.role === 'breeder'
+      const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && !ant.trappedBy && ant.role === 'breeder'
         && ant.health >= minHealth && this.world.isUndergroundTile(ant.x, ant.y));
       if (heirIdx !== -1) {
         this.consumeFromStore(breederCost);
@@ -965,7 +965,7 @@ export class Colony {
     // An ant locked in a duel is not eligible: CombatSystem still holds it, so
     // promoting it would leave a ghost duelist that is later counted as a
     // combat death of an ant no longer in the colony.
-    const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && ant.role === 'worker'
+    const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && !ant.trappedBy && ant.role === 'worker'
       && ant.health >= minHealth);
     if (heirIdx === -1) return; // no eligible heir; keep waiting
 
