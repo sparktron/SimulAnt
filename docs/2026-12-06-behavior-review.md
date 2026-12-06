@@ -60,6 +60,9 @@ strength.
 
 ## Tier 1 — visible realism, small and low-risk
 
+**Status: done (v0.85.0 to v0.89.0).** One release per item: 1 → v0.85.0,
+2 → v0.86.0, 3 → v0.87.0, 4 and 5 → v0.88.0, 6 → v0.89.0.
+
 These items barely touch the economy. Each needs a test and a screenshot, not
 a bench.
 
