@@ -22,6 +22,10 @@ import { idleInNest, IDLE_CROWD_LIMIT } from './decisions.js';
 const CHORE_GIVE_UP_TICKS = 240;
 const CHORE_REST_TICKS = 30;
 const CARRY_GIVE_UP_TICKS = 200;
+// A corpse carrier sets the body down wherever it is after this long.
+const CORPSE_CARRY_GIVE_UP_TICKS = 400;
+// How long a body lies on the surface refuse pile before it decays.
+const MIDDEN_CORPSE_TICKS = 1800;
 // Idle bouts (v0.84.0): a nurse resting by the brood with nothing to feed or
 // tidy stays put this many ticks before it looks again, instead of searching
 // for hungry and misplaced larvae every tick.
@@ -425,8 +429,41 @@ export function runStoreKeeperCarry(ant, world, colony, rng, config, context) {
   return movementAction(steering.moveTowardNest(ant, world, colony, { x: cargo.targetX, y: cargo.targetY }, rng));
 }
 
+/**
+ * Corpse carrier (necrophoresis): climbs out of the nest and drops the body on
+ * the colony's surface midden, where it lies on the refuse pile until it
+ * decays. A carrier that cannot get there within CORPSE_CARRY_GIVE_UP_TICKS
+ * sets the body down where it stands. Colonies with no surface midden tile
+ * fall back to burying the dead in a chamber.
+ */
 export function haulCorpse(ant, world, colony, rng, context) {
   ant.state = 'HAUL_CORPSE';
+  const midden = colony.getMiddenTile();
+  if (!midden) return buryCorpseInChamber(ant, world, colony, rng, context);
+  const cargo = ant.carrying;
+  cargo.ticks = (cargo.ticks ?? 0) + 1;
+  const atPile = Math.max(Math.abs(ant.x - midden.x), Math.abs(ant.y - midden.y)) <= 1
+    && !context.inNest;
+  if (atPile || cargo.ticks > CORPSE_CARRY_GIVE_UP_TICKS) {
+    colony.corpses.push({
+      id: cargo.id,
+      x: ant.x,
+      y: ant.y,
+      midden: true,
+      expiresAt: colony._updateCounter + MIDDEN_CORPSE_TICKS,
+    });
+    ant.carrying = null;
+    ant.carryingType = 'none';
+    return STAY_ACTION;
+  }
+  if (context.inNest && context.entrance) {
+    return movementAction(steering.moveThroughEntranceShaft(ant, world, context.entrance,
+      context.entrance.y - 1, rng));
+  }
+  return movementAction(steering.moveToward(ant, world, midden.x, midden.y, rng));
+}
+
+function buryCorpseInChamber(ant, world, colony, rng, context) {
   if (!context.inNest && context.entrance) {
     const targetY = navigation.getNestEntryTargetY(ant, world, context.entrance);
     return movementAction(steering.moveThroughEntranceShaft(ant, world, context.entrance, targetY, rng));

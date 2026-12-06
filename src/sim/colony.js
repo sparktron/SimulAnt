@@ -1207,6 +1207,54 @@ export class Colony {
     this._digFronts = fronts;
   }
 
+  /**
+   * The colony's surface refuse pile (midden): where workers carry the dead,
+   * as real ants do (necrophoresis). One open ground tile 10–16 tiles from
+   * the main entrance, up and away from the map centre. The choice is kept
+   * until the tile stops being open ground (a wall painted over it), so the
+   * pile does not wander as the nest is dug. Null when no surface spot fits.
+   */
+  getMiddenTile() {
+    const kept = this._midden;
+    if (kept && this.#isOpenGround(kept.x, kept.y)) return kept;
+    const key = this.world.terrainVersion;
+    if (!kept && this._middenMissKey === key) return null;
+    this._midden = this.#findMiddenTile();
+    this._middenMissKey = this._midden ? null : key;
+    return this._midden;
+  }
+
+  #isOpenGround(x, y) {
+    const world = this.world;
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if (!world.inBounds(x + dx, y + dy)) return false;
+        if (world.terrain[world.index(x + dx, y + dy)] !== TERRAIN.GROUND) return false;
+      }
+    }
+    return true;
+  }
+
+  #findMiddenTile() {
+    const world = this.world;
+    const mouth = this.nestEntrances[0] ?? { x: this.homeX, y: this.homeY };
+    const outward = mouth.x < world.width / 2 ? -1 : 1;
+    // Degrees from straight up, positive = away from the map centre.
+    const angles = [50, 35, 65, 20, 80, 5, -20, -35, -50];
+    const distances = [13, 11, 15, 10, 16];
+    for (const angle of angles) {
+      const rad = (angle * Math.PI) / 180;
+      for (const d of distances) {
+        const x = Math.round(mouth.x + outward * Math.sin(rad) * d);
+        const y = Math.round(mouth.y - Math.cos(rad) * d);
+        if (y >= world.nestY - 2) continue;
+        if (this.#isOpenGround(x, y)) return { x, y };
+      }
+    }
+    return null;
+  }
+
   #updateQueenPosition() {
     if (this.isChamberTile(this.queen.x, this.queen.y)) return;
     const chamber = this.findChamberTile(this.homeX - 3, this.homeY + 6);
@@ -2209,6 +2257,7 @@ export class Colony {
       excavatedTiles: this.excavatedTiles,
       nestFoodPellets: this.nestFoodPellets,
       ...(this.corpses.length ? { corpses: this.corpses.map(corpse => ({ ...corpse })) } : {}),
+      ...(this._midden ? { midden: { x: this._midden.x, y: this._midden.y } } : {}),
       ...(this._exitScentMode && this._nestExitField?.scentSeeded
         ? { exitScent: this._nestExitField.serializeScent() } : {}),
       workAllocation: this.workAllocation,
@@ -2325,6 +2374,9 @@ export class Colony {
     colony.corpses = Array.isArray(data.corpses) ? data.corpses.filter(corpse => corpse
       && typeof corpse.id === 'string' && Number.isFinite(corpse.expiresAt)
       && Number.isInteger(corpse.x) && Number.isInteger(corpse.y) && world.inBounds(corpse.x, corpse.y)) : [];
+    if (Number.isInteger(data.midden?.x) && Number.isInteger(data.midden?.y)) {
+      colony._midden = { x: data.midden.x, y: data.midden.y };
+    }
     // Restore the crowding accumulators (clamped to [0,1]); missing/invalid → 0,
     // matching a fresh colony. See the serialize() note.
     colony.larvaeCrowding = Number.isFinite(data.larvaeCrowding)
