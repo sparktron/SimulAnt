@@ -159,6 +159,10 @@ a bench.
 Each of these touches food, brood or combat flow. Run the existing
 multi-seed bench before and after, and log the result in `STATUS.md`.
 
+**Status: done (v0.90.0 to v0.97.1).** 7 → v0.90.0, 8 → v0.91.0,
+9 → v0.92.0, 10a/b → v0.93.0, 10c → v0.94.0, 11 → v0.95.0, 12 → v0.96.0,
+13 → v0.97.0 (halo bolder in v0.97.1). Bench numbers are in `STATUS.md`.
+
 ### 7. Local queen retinue instead of central courier assignment
 
 - **Real ants:** a retinue of nurses surrounds the queen. She is fed by
