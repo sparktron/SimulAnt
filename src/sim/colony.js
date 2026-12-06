@@ -794,13 +794,21 @@ export class Colony {
 
       if (larva.carriedBy == null && !this.isChamberTile(larva.x, larva.y)) {
         // Off-chamber brood (fresh eggs of a queen in a tunnel, dropped or
-        // loaded larvae) goes to a free brood tile, not one shared pile tile.
-        const brood = this.findBroodTile(this.homeX + 4, this.homeY + 6, null, true)
-          ?? this.findChamberTile(this.homeX + 4, this.homeY + 6);
-        if (brood) {
-          larva.x = brood.x;
-          larva.y = brood.y;
+        // loaded larvae) is a stray: nurses carry it back (findMisplacedLarva).
+        // Only after strayLarvaTimeoutTicks with nobody carrying it does it
+        // jump to a free brood tile, not one shared pile tile (v0.92.0).
+        larva.strayTicks = (larva.strayTicks ?? 0) + 1;
+        if (larva.x == null || larva.strayTicks > (config.strayLarvaTimeoutTicks ?? 300)) {
+          const brood = this.findBroodTile(this.homeX + 4, this.homeY + 6, null, true)
+            ?? this.findChamberTile(this.homeX + 4, this.homeY + 6);
+          if (brood) {
+            larva.x = brood.x;
+            larva.y = brood.y;
+          }
+          larva.strayTicks = 0;
         }
+      } else if (larva.strayTicks) {
+        larva.strayTicks = 0;
       }
       const requestedProgress = Math.min(stageSeconds - larva.progress, dt * (1 - this.larvaeCrowding * 0.4));
       const requested = Math.max(0, requestedProgress * nutritionPerSecond);
@@ -1974,10 +1982,12 @@ export class Colony {
     let best = null;
     let bestDistance = Infinity;
     for (const larva of this.larvae) {
-      if (larva.carriedBy != null || !this.isChamberTile(larva.x, larva.y)) continue;
+      if (larva.carriedBy != null) continue;
+      const stray = !this.isChamberTile(larva.x, larva.y);
+      if (stray && !this.world.isUndergroundTile(larva.x, larva.y)) continue;
       const distance = Math.hypot(larva.x - x, larva.y - y);
       if (distance > radius || distance >= bestDistance) continue;
-      if (this.isChoreTileClaimed(larva.x, larva.y, ant) || !this.#isMisplacedLarva(larva, counts, exitField)) continue;
+      if (this.isChoreTileClaimed(larva.x, larva.y, ant) || (!stray && !this.#isMisplacedLarva(larva, counts, exitField))) continue;
       best = larva;
       bestDistance = distance;
     }
@@ -1985,7 +1995,11 @@ export class Colony {
   }
 
   findLarvaToMoveAt(x, y) {
-    if (!this.isChamberTile(x, y)) return null;
+    if (!this.isChamberTile(x, y)) {
+      // A stray larva lying in a tunnel is always worth carrying home.
+      return this.larvae.find(larva => larva.carriedBy == null && larva.x === x && larva.y === y
+        && this.world.isUndergroundTile(x, y)) ?? null;
+    }
     const counts = this.#larvaTileCounts();
     const exitField = this.getNestExitField();
     return this.larvae.find(larva => larva.carriedBy == null && larva.x === x && larva.y === y

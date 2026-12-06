@@ -141,6 +141,7 @@ const state = {
     queenFoodRequestClearThreshold: 0.8,
     queenFoodRequestHungerThreshold: 0.65,
     queenBeggingRadius: 8,
+    strayLarvaTimeoutTicks: 300,
     queenHeirWalkTimeoutTicks: 600,
     queenCourierPickupNutrition: 6,
     // Queen drift (v0.89.0): she ambles around her royal chamber instead of

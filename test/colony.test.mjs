@@ -1828,3 +1828,56 @@ test('succession heir is the worker nearest the chamber by walking distance and 
   assert.equal(colony.ants.some((a) => a.id === expected.id), false, 'nearest worker was consumed into the queen');
   if (heirId != null) assert.equal(heirId, expected.id, 'the nearest worker was chosen');
 });
+
+test('stray larvae wait for a nurse and only teleport after the timeout (v0.92.0)', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('stray-larva'), 20);
+  const config = createTestConfig();
+  config.strayLarvaTimeoutTicks = 10;
+  config.broodGestationSeconds = 100000;
+  colony.foodStored = 500;
+  for (let t = 0; t < 50; t += 1) colony.update(config);
+  let tunnel = null;
+  for (let i = 0; i < world.size && !tunnel; i += 1) {
+    const x = i % world.width;
+    const y = Math.floor(i / world.width);
+    if (world.terrain[i] === TERRAIN.TUNNEL && world.isUndergroundTile(x, y) && !colony.isChamberTile(x, y)) tunnel = { x, y };
+  }
+  assert.ok(tunnel, 'test world has an underground tunnel tile');
+  colony.ants = colony.ants.filter((a) => a.role !== 'worker'); // nobody to carry
+  const larva = { stage: 1, progress: 0, x: tunnel.x, y: tunnel.y };
+  colony.larvae.push(larva);
+  colony.queen.brood = colony.larvae.length;
+  for (let t = 0; t < 6; t += 1) colony.update(config);
+  assert.deepEqual([larva.x, larva.y], [tunnel.x, tunnel.y], 'larva stays put before the timeout');
+  for (let t = 0; t < 8; t += 1) colony.update(config);
+  assert.ok(colony.larvae.includes(larva), `larva alive: ${JSON.stringify(larva)}`);
+  assert.ok(colony.isChamberTile(larva.x, larva.y), 'fallback teleports it into the chamber after the timeout');
+});
+
+test('a nurse carries a stray tunnel larva back to the chamber (v0.92.0)', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('stray-carry'), 30);
+  const config = createTestConfig();
+  config.strayLarvaTimeoutTicks = 100000; // no teleport fallback
+  config.broodGestationSeconds = 100000;
+  colony.foodStored = 500;
+  for (let t = 0; t < 50; t += 1) colony.update(config);
+  let tunnel = null;
+  for (let i = 0; i < world.size && !tunnel; i += 1) {
+    const x = i % world.width;
+    const y = Math.floor(i / world.width);
+    if (world.terrain[i] === TERRAIN.TUNNEL && world.isUndergroundTile(x, y) && !colony.isChamberTile(x, y)) tunnel = { x, y };
+  }
+  const larva = { stage: 1, progress: 0, x: tunnel.x, y: tunnel.y, nutrition: 50 };
+  colony.larvae.push(larva);
+  colony.queen.brood = colony.larvae.length;
+  let home = false;
+  for (let t = 0; t < 1500 && !home; t += 1) {
+    colony.update(config);
+    home = colony.isChamberTile(larva.x, larva.y) && larva.carriedBy == null;
+  }
+  assert.ok(home, 'larva was carried to the chamber by a nurse');
+});
