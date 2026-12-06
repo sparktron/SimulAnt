@@ -424,7 +424,7 @@ export class Ant {
 
     if ((context.inNest && this.workFocus !== 'forage')
         || (!context.inNest && this.workFocus === 'forage' && navigation.distanceToEntrance(this, colony) < 8)) {
-      const corpse = colony.corpses.findIndex(item => !item.buried
+      const corpse = colony.corpses.findIndex(item => !item.buried && !item.midden
         && Math.max(Math.abs(item.x - this.x), Math.abs(item.y - this.y)) <= 1);
       if (corpse >= 0) {
         const [item] = colony.corpses.splice(corpse, 1);

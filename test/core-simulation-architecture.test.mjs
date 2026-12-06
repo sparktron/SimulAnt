@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SimulationCore } from '../src/sim/SimulationCore.js';
 import { TERRAIN } from '../src/sim/world.js';
 import { Ant } from '../src/sim/ant.js';
+import { Colony } from '../src/sim/colony.js';
 import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
 import { getDefaultConfig, parameterDefinitions } from '../src/ui/params.js';
 
@@ -1061,9 +1062,17 @@ test('carriers use a connected tunnel and keep their chamber target around a ben
   assert.ok(colony.nestFoodPellets.some(pellet => pellet.x === point.x && pellet.y === point.y));
 });
 
-test('a nurse hauls a dead ant to a chamber midden', () => {
+test('a nurse carries a dead ant out to the surface midden', () => {
   const sim = new SimulationCore('corpse-midden');
   const { colony, world, rng } = sim;
+  colony.setNestEntrances(sim.nestEntrances);
+  const midden = colony.getMiddenTile();
+  assert.ok(midden, 'the starter map has a surface midden tile');
+  assert.ok(midden.y < world.nestY, 'the midden is on the surface');
+  const mouth = sim.nestEntrances[0];
+  const fromMouth = Math.hypot(midden.x - mouth.x, midden.y - mouth.y);
+  assert.ok(fromMouth >= 9 && fromMouth <= 17, `midden ${fromMouth.toFixed(1)} tiles from the mouth`);
+
   const { x, y } = colony.queen;
   const nurse = new Ant(x, y, rng);
   nurse.workFocus = 'nurse';
@@ -1075,8 +1084,29 @@ test('a nurse hauls a dead ant to a chamber midden', () => {
   colony.removeDeadAnts();
   nurse.update(world, colony, rng, createConfig());
   assert.equal(nurse.carrying?.type, 'corpse');
-  for (let i = 0; i < 30 && nurse.carrying; i += 1) nurse.update(world, colony, rng, createConfig());
+  for (let i = 0; i < 300 && nurse.carrying; i += 1) nurse.update(world, colony, rng, createConfig());
   assert.equal(nurse.carrying, null);
-  assert.ok(colony.corpses.some(corpse => corpse.id === dead.id
-    && corpse.buried && colony.isChamberTile(corpse.x, corpse.y)));
+  const body = colony.corpses.find(corpse => corpse.id === dead.id);
+  assert.ok(body?.midden, 'the body lies on the refuse pile');
+  assert.ok(Math.max(Math.abs(body.x - midden.x), Math.abs(body.y - midden.y)) <= 1);
+
+  // A body already laid out as refuse is never picked back up, even beside a
+  // nest worker.
+  const worker = new Ant(x, y, rng);
+  worker.workFocus = 'nurse';
+  worker.hunger = worker.hungerMax;
+  worker.health = worker.healthMax;
+  colony.ants = [worker];
+  colony.rebuildAntGridFromAnts();
+  colony.corpses = [{ id: 'old', x, y, midden: true, expiresAt: colony._updateCounter + 100 }];
+  worker.update(world, colony, rng, createConfig());
+  assert.notEqual(worker.carrying?.type, 'corpse');
+});
+
+test('the midden tile survives a save and load', () => {
+  const sim = new SimulationCore('midden-save');
+  sim.colony.setNestEntrances(sim.nestEntrances);
+  const midden = sim.colony.getMiddenTile();
+  const restored = Colony.fromSerialized(sim.world, sim.rng, JSON.parse(JSON.stringify(sim.colony.serialize())));
+  assert.deepEqual(restored.getMiddenTile(), midden);
 });
