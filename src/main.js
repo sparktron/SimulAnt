@@ -141,6 +141,13 @@ const state = {
     queenFoodRequestClearThreshold: 0.8,
     queenFoodRequestHungerThreshold: 0.65,
     queenCourierPickupNutrition: 6,
+    // Queen drift (v0.89.0): she ambles around her royal chamber instead of
+    // standing frozen — one tile every queenDriftStepTicks toward a chamber
+    // tile within queenDriftRadius of her usual spot, then rests.
+    queenDriftStepTicks: 10,
+    queenDriftRestMinTicks: 60,
+    queenDriftRestMaxTicks: 150,
+    queenDriftRadius: 2,
     queenSuccessionDelayTicks: 150,
     queenSuccessionFoodCost: 60,
     queenSuccessionMinHealthFraction: 0.5,

@@ -120,6 +120,9 @@ export class Colony {
     // Subset of queenSuccessions in which a breeder took the throne.
     this.breederSuccessions = 0;
     this._queenDeathCounter = null;
+    // Queen drift state (v0.89.0): walk target, or ticks left resting.
+    this._queenTargetTile = null;
+    this._queenTargetRecalcCounter = 0;
 
     this.queen = {
       alive: true,
@@ -317,7 +320,7 @@ export class Colony {
     this.#syncCarriedLarvae();
 
     if (this.queen.alive) {
-      this.#updateQueenPosition();
+      this.#updateQueenPosition(config);
     }
 
     // Disable instant brood spawning; let queen lay eggs naturally via eggProgress
@@ -1255,10 +1258,71 @@ export class Colony {
     return null;
   }
 
-  #updateQueenPosition() {
-    if (this.isChamberTile(this.queen.x, this.queen.y)) return;
-    const chamber = this.findChamberTile(this.homeX - 3, this.homeY + 6);
-    if (chamber) Object.assign(this.queen, chamber);
+  #updateQueenPosition(config) {
+    if (!this.isChamberTile(this.queen.x, this.queen.y)) {
+      // Her tile is gone (collapse, terrain edit): put her back in a chamber.
+      const chamber = this.findChamberTile(this.homeX - 3, this.homeY + 6);
+      if (chamber) Object.assign(this.queen, chamber);
+      this._queenTargetTile = null;
+      this.queen.moveProgress = 0;
+      return;
+    }
+    this.#driftQueen(config);
+  }
+
+  // A real queen is not a statue (v0.89.0): between rests she ambles a few
+  // steps around the royal chamber. She picks a chamber tile within
+  // queenDriftRadius of her usual spot, walks there one tile every
+  // queenDriftStepTicks, then rests queenDriftRestMinTicks..MaxTicks.
+  // She stays on chamber tiles and never leaves the royal area.
+  #driftQueen(config) {
+    const queen = this.queen;
+    const stepTicks = Math.max(1, Math.round(config.queenDriftStepTicks ?? 10));
+    const restMin = Math.max(1, Math.round(config.queenDriftRestMinTicks ?? 60));
+    const restMax = Math.max(restMin, Math.round(config.queenDriftRestMaxTicks ?? 150));
+    const radius = Math.max(0, Math.round(config.queenDriftRadius ?? 2));
+    const rest = () => restMin + this.rng.int(restMax - restMin + 1);
+
+    if (!this._queenTargetTile) {
+      if (this._queenTargetRecalcCounter > 0) {
+        this._queenTargetRecalcCounter -= 1;
+        return;
+      }
+      const anchor = radius > 0 ? this.findChamberTile(this.homeX - 3, this.homeY + 6) : null;
+      const span = radius * 2 + 1;
+      const target = anchor && this.findChamberTile(
+        anchor.x + this.rng.int(span) - radius,
+        anchor.y + this.rng.int(span) - radius,
+        (x, y) => Math.max(Math.abs(x - anchor.x), Math.abs(y - anchor.y)) <= radius,
+      );
+      if (!target || (target.x === queen.x && target.y === queen.y)) {
+        this._queenTargetRecalcCounter = rest();
+        return;
+      }
+      this._queenTargetTile = target;
+      queen.moveProgress = 0;
+      return;
+    }
+
+    queen.moveProgress += 1;
+    if (queen.moveProgress < stepTicks) return;
+    queen.moveProgress = 0;
+    const target = this._queenTargetTile;
+    const dx = Math.sign(target.x - queen.x);
+    const dy = Math.sign(target.y - queen.y);
+    let moved = false;
+    for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
+      if ((sx || sy) && this.isChamberTile(queen.x + sx, queen.y + sy)) {
+        queen.x += sx;
+        queen.y += sy;
+        moved = true;
+        break;
+      }
+    }
+    if (!moved || (queen.x === target.x && queen.y === target.y)) {
+      this._queenTargetTile = null;
+      this._queenTargetRecalcCounter = rest();
+    }
   }
 
   isChamberTile(x, y) {
@@ -2113,6 +2177,7 @@ export class Colony {
     const safeTile = this.findChamberTile(nestX - 3, nestY + 6);
     if (safeTile) Object.assign(this.queen, safeTile);
     this.queen.moveProgress = 0;
+    this._queenTargetTile = null;
   }
 
   nearestEntrance(x, y) {
@@ -2238,10 +2303,11 @@ export class Colony {
       queenSuccessions: this.queenSuccessions,
       breederSuccessions: this.breederSuccessions,
       updateCounter: this._updateCounter,
+      // Queen drift (v0.89.0): her walk target and rest countdown.
       ...(this._queenTargetTile ? {
         queenTargetTile: { x: this._queenTargetTile.x, y: this._queenTargetTile.y },
-        queenTargetRecalcCounter: this._queenTargetRecalcCounter || 0,
       } : {}),
+      queenTargetRecalcCounter: this._queenTargetRecalcCounter || 0,
       ...(!this.queen.alive && this._queenDeathCounter != null
         ? { queenSuccessionElapsedTicks: Math.max(0, this._updateCounter - this._queenDeathCounter) }
         : {}),
@@ -2353,12 +2419,12 @@ export class Colony {
     colony._updateCounter = Number.isInteger(data.updateCounter) && data.updateCounter >= 0
       ? data.updateCounter
       : 0;
-    if (Number.isFinite(data.queenTargetTile?.x) && Number.isFinite(data.queenTargetTile?.y)) {
-      colony._queenTargetTile = { x: data.queenTargetTile.x, y: data.queenTargetTile.y };
-      colony._queenTargetRecalcCounter = Number.isInteger(data.queenTargetRecalcCounter)
-        ? data.queenTargetRecalcCounter
-        : 0;
-    }
+    colony._queenTargetTile = Number.isInteger(data.queenTargetTile?.x) && Number.isInteger(data.queenTargetTile?.y)
+      ? { x: data.queenTargetTile.x, y: data.queenTargetTile.y }
+      : null;
+    colony._queenTargetRecalcCounter = Number.isInteger(data.queenTargetRecalcCounter) && data.queenTargetRecalcCounter >= 0
+      ? data.queenTargetRecalcCounter
+      : 0;
     colony._queenDeathCounter = !colony.queen.alive && successionElapsedTicks != null
       ? colony._updateCounter - successionElapsedTicks
       : null;
