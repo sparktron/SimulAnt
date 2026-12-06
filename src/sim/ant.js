@@ -232,6 +232,9 @@ export class Ant {
     // Combat substate. inDuel is owned by CombatSystem (which serializes the
     // duel and relinks it on load); raiding is soldier behavior substate.
     this.inDuel = false;
+    // Id of the ant-lion pit holding this ant (0 when free). Owned by
+    // AntLionSystem, which serializes the trap and relinks it on load.
+    this.trappedBy = 0;
     this.raiding = false;
     // Set while a hurt forager is recovering in the nest (HEAL_IN_NEST).
     this._recoveringInNest = false;
@@ -255,6 +258,13 @@ export class Ant {
       // Locked in a duel: hold position (no decisions, no rng draws) and pay
       // the fighting hunger/health costs. CombatSystem decides the outcome.
       this.state = 'FIGHT';
+      vitals.applyVitals(this, colony, config, context.dt, false, context.inNest);
+      return;
+    }
+    if (this.trappedBy) {
+      // Struggling in an ant-lion funnel: AntLionSystem moves the ant and
+      // rolls its escape; the ant itself makes no decisions or rng draws.
+      this.state = 'TRAPPED';
       vitals.applyVitals(this, colony, config, context.dt, false, context.inNest);
       return;
     }

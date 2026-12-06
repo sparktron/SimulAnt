@@ -620,6 +620,7 @@ export class SimulationCore {
     this.antLionSystem = new AntLionSystem(this.world, this.seed);
     if (data.antLions) this.antLionSystem.load(data.antLions);
     else this.antLionSystem.populate();
+    this.antLionSystem.relinkPrey([this.colony, this.rivalColony]);
   }
 
   #syncMacroHomeTerritory() {

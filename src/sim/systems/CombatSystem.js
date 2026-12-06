@@ -27,7 +27,7 @@ const NEIGHBOR_OFFSETS = Object.freeze([
 ]);
 
 function isFreeFighter(ant) {
-  return ant.alive && !ant.inDuel;
+  return ant.alive && !ant.inDuel && !ant.trappedBy;
 }
 
 export class CombatSystem {
@@ -83,7 +83,7 @@ export class CombatSystem {
     // Same scan as #startDuelsByKey: tiles in NEIGHBOR_OFFSETS order, each
     // tile's red ants in list order, rng drawn at the same points.
     for (const blackAnt of blackColony.ants) {
-      if (!blackAnt.alive || blackAnt.inDuel) continue;
+      if (!blackAnt.alive || blackAnt.inDuel || blackAnt.trappedBy) continue;
       const blackHunts = isHunter(blackAnt);
       let engaged = false;
 
@@ -93,7 +93,7 @@ export class CombatSystem {
         const adjacent = dx !== 0 || dy !== 0;
         for (let j = buckets.first(blackAnt.x + dx, blackAnt.y + dy); j >= 0; j = next[j]) {
           const redAnt = reds[j];
-          if (!redAnt.alive || redAnt.inDuel) continue;
+          if (!redAnt.alive || redAnt.inDuel || redAnt.trappedBy) continue;
           if (adjacent && !blackHunts && !isHunter(redAnt)) continue;
           const soldierInvolved = blackAnt.role === 'soldier' || redAnt.role === 'soldier';
           if (!soldierInvolved && this.rng.next() >= workerChance) continue;
@@ -116,7 +116,7 @@ export class CombatSystem {
   #startDuelsByKey(blackColony, redColony, config) {
     const redByTile = new Map();
     for (const ant of redColony.ants) {
-      if (!ant.alive || ant.inDuel) continue;
+      if (!ant.alive || ant.inDuel || ant.trappedBy) continue;
       const key = `${ant.x},${ant.y}`;
       const occupants = redByTile.get(key);
       if (occupants) occupants.push(ant);
@@ -130,7 +130,7 @@ export class CombatSystem {
     let started = 0;
 
     for (const blackAnt of blackColony.ants) {
-      if (!blackAnt.alive || blackAnt.inDuel) continue;
+      if (!blackAnt.alive || blackAnt.inDuel || blackAnt.trappedBy) continue;
       const blackHunts = isHunter(blackAnt);
       let engaged = false;
 
@@ -140,7 +140,7 @@ export class CombatSystem {
         if (!opponents) continue;
 
         for (const redAnt of opponents) {
-          if (!redAnt.alive || redAnt.inDuel) continue;
+          if (!redAnt.alive || redAnt.inDuel || redAnt.trappedBy) continue;
           if (adjacent && !blackHunts && !isHunter(redAnt)) continue;
           const soldierInvolved = blackAnt.role === 'soldier' || redAnt.role === 'soldier';
           if (!soldierInvolved && this.rng.next() >= workerChance) continue;
