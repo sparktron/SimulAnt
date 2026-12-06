@@ -726,7 +726,8 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.87.0: ant-lion pits hold an ant for a seeded struggle it may escape.
   // v0.89.0: the queen ambles around her royal chamber (seeded rests and
   // targets drawn from the colony rng).
-  assert.equal(replayHash, 42950631);
+  // v0.91.0: serialized colony state gains queenHeirId (heir walk).
+  assert.equal(replayHash, 3647168487);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak
