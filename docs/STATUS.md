@@ -1,6 +1,23 @@
 # Current Status
 
-**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.84.2` · **Commit:** the `v0.84.2` commit (`git log --grep v0.84.2`)
+**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.89.0` · **Commit:** the `v0.89.0` commit (`git log --grep v0.89.0`)
+
+## Behavior review Tier 1 — 2026-12-06, v0.85.0 to v0.89.0
+
+Tier 1 of [the behavior review](2026-12-06-behavior-review.md) is done.
+- v0.85.0: workers carry corpses out to a surface midden.
+- v0.86.0: the mound grows where haulers drop dirt on the rim.
+- v0.87.0: ant-lion pits hold an ant in a seeded struggle. It can escape,
+  and escape is likelier when a nestmate is adjacent. Over 8000 ticks on
+  seeds p1, p2 and p3, predation deaths dropped by about half.
+- v0.88.0 (rendering only): callow workers are drawn paler and darken over
+  the first 15% of their life. Diggers at a dig front bob and kick up soil
+  specks. Trapped ants struggle.
+- v0.89.0: the queen walks around her royal chamber, one tile every 10
+  ticks within 2 tiles of her usual spot, and rests 60–150 ticks between
+  walks. The nest renderer eases her drawn position. Colony health at 6000
+  ticks was unchanged or slightly better (p1/p2/p3).
+- Tests: 590 pass. The replay baseline was re-captured at each change.
 
 ## In-place harvest decay — 2026-12-06, v0.84.2
 
