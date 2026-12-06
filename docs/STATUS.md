@@ -1,6 +1,43 @@
 # Current Status
 
-**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.89.0` · **Commit:** the `v0.89.0` commit (`git log --grep v0.89.0`)
+**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.97.1` · **Commit:** the `v0.97.1` commit (`git log --grep v0.97.1`)
+
+## Behavior review Tier 2 — 2026-12-06, v0.90.0 to v0.97.1
+
+Items 7–13 of [the behavior review](2026-12-06-behavior-review.md) are done.
+- v0.90.0 (7): the queen's begging signal is answered only by workers within 8 tiles.
+- v0.91.0 (8): the succession heir is the worker nearest the chamber and walks there.
+- v0.92.0 (9): nurses carry stray larvae home; teleport only after 300 ticks.
+- v0.93.0 (10a/b): duels leave danger scent; workers near an alarm panic-dash.
+- v0.94.0 (10c): an alarm near the mouth calls up to 3 nest defenders.
+- v0.95.0 (11): up to 3 hunters can join one duel. Damage is summed on the
+  target and split among attackers.
+- v0.96.0 (12): soldier raid chance = base 0.3 plus a boost from a decaying
+  enemy-contact value (`enemyContactDecay` 0.99).
+- v0.97.0 / v0.97.1 (13): underground trophallaxis holds both ants face to
+  face for 3–5 ticks with an amber halo (bolder in v0.97.1). A 20-tick
+  cooldown prevents tunnel jams. The hold is sim-side, not rendering only,
+  because the ants really stop.
+
+Bench: 6 seeds (p1–p6) × 8000 ticks, averages per colony (black/red).
+Baseline v0.89.0: combat deaths ≈ 111 per colony.
+
+| Stage | Ants | Food delivered | Combat deaths |
+|---|---|---|---|
+| after 10c (v0.94.0) | 229 / 232 | 46.6k / 47.8k | 102.8 / 100.5 |
+| after 11 (v0.95.0) | flat | flat | 90 / 86 |
+| after 12 (v0.96.0) | 251.5 / 260.7 | 50.4k / 50.8k | 72.7 / 53 |
+| after 13 (v0.97.0) | 256.3 / 251.8 | 49.9k / 50.4k | 73.3 / 76.5 |
+
+- 10c moved casualties −7% to −9.5% against baseline, inside the ±20% gate.
+- 11 alone was −13%, or about −19%/−22% against v0.89.0, so it also passed.
+- 12 cut combat deaths a further 19% (black) and 38% (red) with population
+  and food up. Base 0.1 gave 55.8/52.5 deaths; 0.3 was kept as the milder one.
+- 13 was flat against v0.96.0 and showed no tunnel jam.
+- Succession was benched with both queens killed at tick 2000. Queen health,
+  eggs and successions were unchanged or better.
+- Tests: 603 pass. The replay baseline was re-captured at each behavior
+  change (now `4040702376`).
 
 ## Behavior review Tier 1 — 2026-12-06, v0.85.0 to v0.89.0
 
