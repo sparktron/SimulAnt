@@ -301,12 +301,16 @@ export class Colony {
     this.#rebuildAntGrid();
     this.#rebuildNestFoodTiles();
 
+    this.#callNestDefenders(config);
+
     this._antLoopOpen = true;
     this._opponentSnapFresh = false;
     try {
       for (let i = 0; i < this.ants.length; i += 1) {
         const ant = this.ants[i];
-        if (ant.alive && ant.role === 'worker' && !ant.carrying?.type
+        if (ant.alive && ant.role === 'worker' && ant._defenderUntil > ant.stepCounter) {
+          ant.workFocus = 'forage'; // defenders go out through the forager exit
+        } else if (ant.alive && ant.role === 'worker' && !ant.carrying?.type
             && (this.world.isUndergroundTile(ant.x, ant.y) || ant.workFocus !== 'forage')) {
           ant.workFocus = this.#broodReversionFocus(ant, config) ?? this.workerFocusFor(ant);
         }
@@ -1046,6 +1050,43 @@ export class Colony {
     this.queenHeirId = null;
     this.queenSuccessions += 1;
     if (breeder) this.breederSuccessions += 1;
+  }
+
+  /*
+    "Kick the nest" response (v0.94.0): when a fight breaks out within
+    combatDefenderAlarmRadius of one of this colony's mouths, a few idle-focus
+    workers resting underground near that mouth (within combatDefenderMouthRadius)
+    go out as defenders for combatDefenderTicks. Each ant only senses the alarm
+    near its own entrance; at most combatDefenderMax defend at once.
+  */
+  #callNestDefenders(config) {
+    const world = this.world;
+    if (!world.combatAlarms.length || config.enablePheromones === false) return;
+    const maxDefenders = config.combatDefenderMax ?? 3;
+    if (!(maxDefenders > 0) || !(config.combatEngageChance > 0)) return;
+    const alarmRadius = config.combatDefenderAlarmRadius ?? 6;
+    const mouthRadius = config.combatDefenderMouthRadius ?? 5;
+    let defenders = 0;
+    for (const ant of this.ants) if (ant._defenderUntil > ant.stepCounter) defenders += 1;
+    if (defenders >= maxDefenders) return;
+    for (const entrance of this.nestEntrances) {
+      let alarmed = false;
+      for (const alarm of world.combatAlarms) {
+        if (Math.hypot(alarm.x - entrance.x, alarm.y - entrance.y) <= alarmRadius) { alarmed = true; break; }
+      }
+      if (!alarmed) continue;
+      for (const ant of this.ants) {
+        if (defenders >= maxDefenders) return;
+        if (!ant.alive || ant.role !== 'worker' || ant.inDuel || ant.trappedBy || ant.carrying?.type
+            || ant.workFocus === 'forage' || ant._defenderUntil > ant.stepCounter
+            || !world.isUndergroundTile(ant.x, ant.y)
+            || Math.hypot(ant.x - entrance.x, ant.y - entrance.y) > mouthRadius
+            || ant.health < ant.healthMax * 0.6) continue;
+        if (!this.rng.chance(config.combatDefenderChance ?? 0.2)) continue;
+        ant._defenderUntil = ant.stepCounter + (config.combatDefenderTicks ?? 120);
+        defenders += 1;
+      }
+    }
   }
 
   #updateQueenFoodRequest(config) {
