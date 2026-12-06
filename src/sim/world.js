@@ -617,17 +617,21 @@ export class World {
   // baseline evaporation, retracting from the dead tip inward. See
   // docs/pheromone-strategy.md (future direction #2).
   #applyDepletionDecay(config, dt) {
-    // 1. Decay the harvest field over its (dup-free) active list.
+    // 1. Decay the harvest field over its (dup-free) active list. The list is
+    //    compacted in place to the surviving cells, in the same order, rather
+    //    than copied into a fresh array every tick (v0.84.2): it averages
+    //    ~6k cells, more than the food trail.
     const harvestLambda = Math.max(0, config.evapHarvest ?? 0.5) * dt;
     const harvestKeep = Math.max(0, 1 - harvestLambda);
     const harvest = this.harvest;
-    const survivors = [];
-    for (let k = 0; k < this._activeHarvest.length; k += 1) {
-      const idx = this._activeHarvest[k];
+    const list = this._activeHarvest;
+    let m = 0;
+    for (let k = 0; k < list.length; k += 1) {
+      const idx = list[k];
       const v = harvest[idx] * harvestKeep;
-      if (v < 1e-4) { harvest[idx] = 0; } else { harvest[idx] = v; survivors.push(idx); }
+      if (v < 1e-4) { harvest[idx] = 0; } else { harvest[idx] = v; list[m++] = idx; }
     }
-    this._activeHarvest = survivors;
+    list.length = m;
 
     // 2. Apply extra toFood evaporation scaled by ABSENCE of nearby harvest.
     // Fallbacks match the shipped getDefaultConfig()/sanitizeTickConfig values
@@ -645,8 +649,10 @@ export class World {
   }
 
   #applyExtraFoodDecay(values, active, protectRef, boost) {
-    for (const idx of active) {
-      const protection = Math.min(1, this.harvest[idx] / protectRef);
+    const harvest = this.harvest;
+    for (let k = 0; k < active.length; k += 1) {
+      const idx = active[k];
+      const protection = Math.min(1, harvest[idx] / protectRef);
       const extra = boost * (1 - protection);
       if (extra > 0) values[idx] *= (1 - extra);
     }

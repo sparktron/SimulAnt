@@ -91,3 +91,24 @@ test('disabling pheromones clears the harvest field and its active list', () => 
   assert.equal(world._activeHarvest.length, 0);
   assert.equal(world.harvest[world.index(16, 16)], 0);
 });
+
+test('harvest decay trims its active list in place, keeping survivors in order (v0.84.2)', () => {
+  const world = groundWorld();
+  world.paintHarvest(8, 8, 2, 0.001, 2.0);   // faint disk: expires first
+  world.paintHarvest(24, 24, 2, 1.0, 2.0);   // strong disk: outlives it
+  const list = world._activeHarvest;
+  const order = [...list];
+  let t = 1;
+  while (world.harvest[world.index(8, 8)] !== 0) world.updatePheromones(DEPLETION, t++);
+  assert.ok(world.harvest[world.index(24, 24)] > 0, 'the strong disk is still live');
+
+  const expected = order.filter(idx => world.harvest[idx] !== 0);
+  assert.ok(expected.length > 0 && expected.length < order.length, 'some cells expired, some survive');
+  assert.equal(world._activeHarvest, list, 'the same list array is reused');
+  assert.deepEqual([...world._activeHarvest], expected, 'survivors keep their order, expired cells are gone');
+
+  // A cleared cell repainted later is listed again exactly once.
+  world.paintHarvest(8, 8, 0, 1.0, 2.0);
+  const listed = world._activeHarvest.filter(idx => idx === world.index(8, 8)).length;
+  assert.equal(listed, 1);
+});
