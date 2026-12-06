@@ -651,37 +651,35 @@ exactly.
 
 ## Active work
 
-Nothing half-done. As of 2026-11-28, `master` is at v0.76.0 plus docs commits,
-all pushed. That covers the v0.66–v0.76 behaviour work: famine fixes, nurse
-reversion, exit scent, digger famine foraging and antlion danger steering. The
-combat check (2026-11-28) found no flaw, and the user chose to keep the
-fight-to-the-death design.
+Nothing half-done. As of 2026-12-06, `master` is at v0.84.2, all pushed. Since
+v0.76.0 that adds breeders and queen succession (v0.77–v0.78), queen ageing
+and the 0.65 courier threshold (v0.79–v0.80), stronger heirs (v0.81–v0.82),
+nest chores (v0.83.0–v0.83.1) and a performance pass (v0.83.2–v0.84.2).
 
 ## Next
 
-0. Remaining big killers per colony per 9,000 ticks (24-seed A/B, v0.76.0):
-   combat ~149 (by design; leave it) and predation ~46. Before chasing
-   predation further, rerun `pc.mjs`-style paired A/Bs on ab1..ab24. ab7 and
-   ab24 are chaotic, so judge on the 24-seed mean ± SE, not single seeds.
-1. Breeder lifecycle shipped in v0.77.0 (fed, nest-resident, preferred
-   succession heir; `docs/open-items-todo.md`, "Future features"). Default
-   breeder allocation stays 0%. Forced-queen-death A/B
-   (`docs/breeder-succession-experiment.md`): 5% breeders helps clearly only
-   when brood is gone (+13.5 ± 3.3 final ants); with brood kept it is n.s.
-   (+5.1 ± 3.2). Lever ablation (`docs/breeder-heir-ablation-experiment.md`):
-   nearly all of it is the restored queen's health/hunger (0.9/0.8 vs 0.7/0.6,
-   via the laying formula), not delay or food. v0.78.0: breeder heirs arrive
-   fully fed and lay at once (worker heir unchanged), giving +30.2 ± 3.9 final
-   ants after a brood-less queen loss. Natural queen-death census: 0 deaths in
-   48 colonies × 30,000 ticks, so the default stays 0%. Next candidate: the
-   queen is fed only below 0.45 fedness, under the 0.65 laying knee — A/B
-   `queenFoodRequestHungerThreshold` 0.45 → 0.65
-   (`docs/queen-death-rate-experiment.md`).
-2. Continue the environmental-foraging programme through
-   `bench/environmental-foraging-sweep.mjs` and
-   `docs/environmental-foraging-tests.md`. Pheromone-behaviour tuning is
-   recorded as exhausted — the forward lever is the environment (respawn rate,
-   vision radius, ant count), not searcher steering.
+Full list, with evidence: `docs/open-items-todo.md`.
+
+1. **Decision: `queenEggTicks` 20 → 15.** +38.17 ± 3.27 ants in ticks
+   8,001–16,000 (24/24 seeds), store intact, starvation under the bar; costs
+   more store stockouts (20/48 colonies vs 8) and more combat deaths
+   (`docs/queen-egg-rate-experiment.md`). Balance change, so the user's call.
+   Untested follow-ups: stockouts over 30,000 ticks, and an interval of 12.
+2. **Decision: rest-bout variant M.** Removes ~90% of v0.84.0's extra nest
+   clumping (0.031 → 0.041) for about a third of its ~6% speedup
+   (`docs/nest-chores-experiment.md`). Default stays as is until decided.
+3. **Untested questions:** pellet food value (E5) now that food does not cap
+   population; long-run effect of the 0.65 courier threshold and whether
+   higher helps; queen deaths under famine or raids.
+4. **Optional speed work:** bounded or resumable BFS for nest destination
+   fields (~1%, identical outcomes; 66% of rebuilds come from diggers).
+   High-population performance is still unmeasured.
+5. Remaining killers per colony per 9,000 ticks (v0.76.0): combat ~149 (by
+   design; leave it) and predation ~46. Judge any predation change on paired
+   ab1..ab24 means ± SE; ab7 and ab24 are chaotic.
+6. Pheromone-behaviour tuning is exhausted. Food discovery no longer caps
+   population (E3), so the environmental-foraging programme is closed as a
+   population lever; population is set by queen laying and combat.
 
 ## Known problems
 

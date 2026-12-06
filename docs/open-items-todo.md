@@ -1,6 +1,6 @@
 # Open Items / TODO Plan
 
-Status checked against landed `master` at **v0.76.0** on 2026-11-28.
+Status checked against landed `master` at **v0.84.2** on 2026-12-06.
 
 ## Open questions and pending decisions
 
@@ -14,12 +14,21 @@ yet tested. Move an entry out when it is decided or answered.
   - 15: +38.17 ± 3.27 ants in ticks 8,001–16,000 (24/24 seeds), mean store
     unchanged (+4%, n.s.), no queen deaths, starvation 0.77 per colony. Passes
     every pre-registered test.
+  - Measured at v0.80.0 parameters, before the v0.83–v0.84 nest-chore and
+    nurse-bout work. Those releases left ants, eggs and starvation unchanged
+    within noise, so the result should still hold.
   - 10: +83.96 ants, but starvation 1.13 per colony fails the safety bar.
   - Cost of 15: the store runs dry at least once in 20 of 48 colonies (8 at
     default), queen health 0.91 → 0.86, and combat deaths rise almost
     one-for-one with extra births.
   - Recommendation: adopt 15. It is a balance change, so it is the user's
     call. If adopted, 9,000-tick baselines shift by about +42 ants.
+- **Ship rest-bout variant M? (raised 2026-12-06)** v0.84.0's nurse rest bouts
+  made the run ~6% faster but raised nest clumping 0.031 → 0.041. Of nine
+  variants tried (`docs/nest-chores-experiment.md`, clumping null result),
+  M (leash-aware drift) removes about 90% of the extra clumping but keeps only
+  about two-thirds of the speedup. It is a trade-off, not a fix, so the
+  default stays v0.84.x until the user decides.
 
 ### Open questions (not yet tested)
 
@@ -157,6 +166,20 @@ yet tested. Move an entry out when it is decided or answered.
     Over 8 seeds × 7,500 ticks, hurt-worker mouth crossings fell from ~580 to
     3–13 per 1,000 hurt-ticks with no rise in in-nest clump tiles, and both
     colonies ended larger.
+48. ✅ Fed, nest-resident breeder caste and preferred queen succession
+    (v0.77.0–v0.78.0); default allocation stays 0% (see "Future features").
+49. ✅ Queens age and die of old age, lifespan 30× a worker (v0.79.0–v0.79.1);
+    couriers feed the queen below 0.65 fedness (v0.80.0, +28.9 ± 2.5 ants).
+50. ✅ Worker and brood heirs arrive at 0.9 health / 0.8 hunger (v0.81.0–v0.82.0,
+    +18 to +21 ants); `clearWorld` and succession fixes (v0.82.1).
+51. ✅ Nest chores (v0.83.0–v0.83.1): idle nurses spread brood and idle
+    diggers spread food, ending single-tile brood and food piles; idle
+    nurses and diggers stay inside the nest.
+52. ✅ Performance pass (v0.83.2–v0.84.2): LRU destination-field cache,
+    incremental exit scent, cheaper steering and pheromone steps, pellet index,
+    numeric tile buckets, nurse rest bouts (v0.84.0, −5.6%), in-place
+    evaporation and harvest decay. Every pure-speed release kept the replay
+    hash; details per release in `docs/STATUS.md`.
 
 ## Active work
 
@@ -200,8 +223,16 @@ yet tested. Move an entry out when it is decided or answered.
   soldiers from auto-engaging scored +0.1 ants per colony (SE 1.7) and was
   reverted. The combat design stays as it is.
 
-The remaining planned work is the experiment-driven environmental foraging
-program below.
+- **Speed work after v0.84.2 — optional.** Next candidate: rebuild a nest
+  destination field only as far as the walk needs (bounded or resumable
+  BFS). About 4,300 full rebuilds per 5,000 ticks miss the cache, 66% from
+  diggers whose dig front moves one tile at a time. Expected ~1% with
+  identical outcomes. Diffusion and `moveByPheromone` are already optimised.
+- **High-population performance — unmeasured.** Paired runs stop at 5,000–
+  9,000 ticks and never reach the ant cap.
+
+Nothing is half-done at v0.84.2. Beyond the items above, planned work is the
+two pending decisions at the top and the untested questions.
 
 ## Future features
 
