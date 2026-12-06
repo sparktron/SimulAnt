@@ -1057,6 +1057,46 @@ profile included inlined callees. A CPU profile at 4,000 ticks puts
 `restOnNestGround` self time at 50 ms → 36 ms of about 6,700 ms (~0.2%).
 Kept because it is exact and tested (`test/rest-phase-cache.test.mjs`).
 
+## Cutting the rest-bout clumping (null result, 2026-12-06)
+
+Goal: remove v0.84.0's +0.010 nest clumping without losing its ~6% speedup.
+All variants were A/B'd against v0.84.1. Outcomes are paired over 24 seeds
+(ab1–ab6, w7–w24, 6,000 ticks). Wall time is 3 rounds × ab1–ab6 (12–16
+parallel runs, so SE is about 1.5–3%). v0.84.1 is −5.9 to −6.7% against
+v0.83.11 in the same batches.
+
+**Diagnosis.** Resting nurses are about 39% of nest ants, but they are rarely
+in clumps themselves (0.5%), because the crowd exit already handles them. The
+extra clumped ants are passers-by near the brood (83% of clumped ants within 2
+tiles of a larva): patrolling and resting foragers, nurses carrying brood-food,
+and diggers. Resting nurses on tunnel tiles rose from 2.7% (v0.83.11) to 9.8%.
+
+| Variant | Clump Δ | Hungry-larva Δ | Wall vs v0.84.1 |
+|---|---|---|---|
+| C: 8-tick bout, normal rest drift during it | −0.014 ±0.004 | +0.023 ±0.003 | +7.0% ±2.4 (all speedup lost) |
+| D: drift on phase tick if any neighbour | −0.007 ±0.004 | +0.014 ±0.003 | +4.7% ±2.2 |
+| E: as D, 2+ neighbours | −0.003 ±0.005 | +0.008 ±0.004 | — |
+| F: cheap repulsion step on phase tick | −0.005 ±0.007 | +0.013 ±0.003 | — (pushed resting nurses onto tunnels: 29%) |
+| G: repulsion every bout tick | −0.006 ±0.006 | +0.023 ±0.003 | — |
+| H: no bouts on tunnel tiles | +0.004 ±0.004 | +0.003 ±0.004 | — |
+| I: H + only start a bout with ≤1 neighbour | −0.005 ±0.005 | −0.007 ±0.003 | — |
+| J: one forced drift step at bout start | −0.008 ±0.004 | +0.011 ±0.003 | +3.9% ±1.8 |
+| L: J only with a neighbour | −0.005 ±0.005 | +0.003 ±0.002 | +2.7% ±2.5 |
+| M: J only ≥1.5 tiles inside the leash | −0.009 ±0.005 | +0.005 ±0.003 | +3.8% ±3.1 |
+
+Ants, eggs, larvae, starvation and combat stayed within noise for every
+variant. Queen alive and ledger drift 0 in all runs.
+
+**Conclusion.** Clumping falls only when resting nurses move, and every way of
+moving them gave back most of the speedup. Under the profiler the drift calls
+themselves are cheap (about 58 ms per 5,000 ticks). The extra cost comes
+downstream: drifted nurses leave the brood leash, and `moveTowardNest` and
+`getNestDestinationField` pay to bring them back. M (leash-aware) is the best
+balance, with about 90% of the clumping removed at about two-thirds of the
+speedup, but it is still a trade-off, not a fix. Tunnel gating (H) shows that
+tunnel occupancy is not the main cause. Repulsion (F/G) is counterproductive.
+v0.84.1 is unchanged.
+
 ## Follow-ups
 
 
