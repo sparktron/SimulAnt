@@ -28,6 +28,9 @@ export class NestRenderer {
     this.world = world;
     this.skin = getSkin('classic');
     this._headings = new WeakMap();
+    // Where each queen is drawn: eases toward her tile so her slow
+    // chamber walk (v0.89.0) reads as walking, not hopping.
+    this._queenShown = new WeakMap();
 
     this.cameraX = world.width * 0.5;
     this.cameraY = world.nestY + 28;
@@ -312,7 +315,8 @@ export class NestRenderer {
       const queenX = Number.isFinite(colony.queen.x) ? colony.queen.x : (colony.homeX ?? world.nestX);
       const queenY = Number.isFinite(colony.queen.y) ? colony.queen.y : world.nestY + 6;
 
-      this.skin.drawQueen(ctx, queenX, queenY, colony);
+      const shown = this.#easeQueen(colony, queenX, queenY, now);
+      this.skin.drawQueen(ctx, shown.x, shown.y, colony);
     }
 
     if (showDebugStats) {
@@ -323,6 +327,20 @@ export class NestRenderer {
       ctx.fillText(`Queen H:${Math.round(colony.queen.hunger)} HP:${Math.round(colony.queen.health)}`, homeX + 4, world.nestY + 11);
       ctx.fillText(`NestPellets:${colony.nestFoodPellets?.length || 0}`, homeX + 4, world.nestY + 14);
     }
+  }
+
+  #easeQueen(colony, x, y, now) {
+    let shown = this._queenShown.get(colony);
+    if (!shown || Math.hypot(shown.x - x, shown.y - y) > 3) {
+      shown = { x, y, t: now };
+      this._queenShown.set(colony, shown);
+      return shown;
+    }
+    const k = 1 - Math.exp(-Math.max(0, now - shown.t) / 140);
+    shown.x += (x - shown.x) * k;
+    shown.y += (y - shown.y) * k;
+    shown.t = now;
+    return shown;
   }
 
   #enforceNestViewBounds() {

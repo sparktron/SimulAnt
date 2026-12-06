@@ -161,9 +161,13 @@ test('queen stays in her chamber even when a deeper tunnel is available', () => 
   for (let y = queen.y + 1; y < queen.y + 18; y += 1) {
     sim.world.setTerrain(sim.world.index(queen.x, y), TERRAIN.TUNNEL);
   }
-  for (let i = 0; i < 70; i += 1) sim.update(createConfig());
-  assert.deepEqual({ x: queen.x, y: queen.y }, start);
-  assert.equal(sim.world.terrain[sim.world.index(queen.x, queen.y)], TERRAIN.CHAMBER);
+  // She may amble around the royal chamber (v0.89.0) but never steps into
+  // the tunnel or wanders off.
+  for (let i = 0; i < 400; i += 1) {
+    sim.update(createConfig());
+    assert.equal(sim.world.terrain[sim.world.index(queen.x, queen.y)], TERRAIN.CHAMBER);
+    assert.ok(Math.max(Math.abs(queen.x - start.x), Math.abs(queen.y - start.y)) <= 4);
+  }
 });
 
 test('macro load sanitizes malformed saved territories and restores home territory', () => {
