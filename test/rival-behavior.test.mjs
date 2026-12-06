@@ -245,3 +245,34 @@ test('pursuit continues without rerolling until the commitment expires', () => {
   red.update(sim.world, sim.rivalColony, sim.rng, rareEngagement);
   assert.notEqual(red.state, 'SEEK_FIGHT');
 });
+
+test('recent enemy contact raises the raid start rate; it decays away (v0.96.0)', () => {
+  const starts = (contact) => {
+    const { sim, soldier } = soldierAlone('soldier-contact');
+    const cfg = { ...config, enemySeekBias: 1 };
+    let count = 0;
+    for (let i = 0; i < 1500; i += 1) {
+      soldier.hunger = 100;
+      soldier.health = soldier.healthMax;
+      soldier.x = sim.nestEntrances[0].x;
+      soldier.y = sim.nestEntrances[0].y - 3;
+      soldier.raiding = false;
+      soldier._enemyContact = contact;
+      soldier.update(sim.world, sim.colony, sim.rng, cfg);
+      if (soldier.raiding) count += 1;
+    }
+    return count;
+  };
+  const cold = starts(0);
+  const hot = starts(1);
+  assert.ok(cold > 0, 'a small base rate still starts some raids');
+  assert.ok(hot > cold * 3, `contact boosts raids (cold ${cold}, hot ${hot})`);
+
+  const { sim, soldier } = soldierAlone('soldier-contact-decay');
+  soldier._enemyContact = 1;
+  for (let i = 0; i < 300; i += 1) {
+    soldier.hunger = 100;
+    soldier.update(sim.world, sim.colony, sim.rng, { ...config, enemySeekBias: 0.01 });
+  }
+  assert.ok(soldier._enemyContact < 0.1, `contact decays (${soldier._enemyContact})`);
+});

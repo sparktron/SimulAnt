@@ -2475,6 +2475,7 @@ export class Colony {
         ...(ant._broodReversion ? { broodReversion: true } : {}),
         ...(ant.fieldMeal ? { fieldMeal: ant.fieldMeal } : {}),
         ...(ant.pursuit ? { pursuit: { ...ant.pursuit } } : {}),
+        ...(ant._enemyContact > 0 ? { enemyContact: ant._enemyContact } : {}),
         ...(Number.isFinite(ant._recruitBudget) ? { recruitBudget: ant._recruitBudget } : {}),
         ...(ant.nestTask ? { nestTask: { ...ant.nestTask } } : {}),
         ...(ant.digFront ? { digFront: { x: ant.digFront.x, y: ant.digFront.y } } : {}),
@@ -2614,6 +2615,7 @@ export class Colony {
       if (typeof a.pursuit?.targetId === 'string' && Number.isFinite(a.pursuit.until)) {
         ant.pursuit = { ...a.pursuit };
       }
+      ant._enemyContact = Number.isFinite(a.enemyContact) ? Math.max(0, Math.min(1, a.enemyContact)) : 0;
       ant.stepCounter = a.stepCounter || 0;
       ant._nurseIdleUntil = Number.isFinite(a.nurseIdleUntil) ? a.nurseIdleUntil : 0;
       ant.age = a.age || 0;

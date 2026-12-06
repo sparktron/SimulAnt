@@ -730,7 +730,9 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.93.0: duels leave danger scent and workers near an alarm panic-dash.
   // v0.95.0: free hunters join adjacent duels (summed/split damage; duel
   // save entries gain blackExtras/redExtras).
-  assert.equal(replayHash, 4256347386);
+  // v0.96.0: raid starts scale with a decaying enemy-contact value (saved as
+  // ant.enemyContact).
+  assert.equal(replayHash, 1601538039);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak
