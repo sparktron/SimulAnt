@@ -243,18 +243,12 @@ export class SimulationCore {
     const entrance = this.#nearestEntrance(worldX, entrances);
     if (!entrance) return;
     entrance.excavatedSoilTotal += volume;
-    // Backward compatibility:
-    // - single-entrance mode historically surfaced excavated soil directly,
-    // - multi-entrance mode tracks excavation totals only until dirt is deposited.
-    if (entrances.length <= 1) {
-      entrance.soilOnSurface += volume * SURFACE_DEPOSIT_RATIO;
-    }
   }
 
+  // The mound grows only when a hauler drops its load at the rim (v0.86.0),
+  // so it grows exactly while diggers are seen carrying dirt out. Before
+  // that, single-entrance nests credited the mound on excavation instead.
   onDepositDirt(volume, worldX, _depthY, entrances = this.nestEntrances) {
-    // Single-entrance excavation already receives direct mound credit in
-    // onExcavate. Multi-entrance nests defer that credit until dirt is hauled.
-    if (entrances.length <= 1) return;
     const entrance = this.#nearestEntrance(worldX, entrances);
     if (!entrance) return;
     entrance.soilOnSurface += volume * SURFACE_DEPOSIT_RATIO;

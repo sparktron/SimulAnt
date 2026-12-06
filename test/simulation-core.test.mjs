@@ -602,18 +602,17 @@ test('clearWorld resets terrain but preserves colony', () => {
 
 // --- Excavation Callback ---
 
-test('onExcavate updates entrance soil totals', () => {
+test('excavation tracks totals and only hauled dirt grows the mound', () => {
   const sim = new SimulationCore('excavation-test');
   const entrance = sim.nestEntrances[0];
   const soilBefore = entrance.soilOnSurface;
 
   sim.onExcavate(5, sim.world.nestX, sim.world.nestY + 10);
-  const soilAfterExcavation = entrance.soilOnSurface;
-  sim.onDepositDirt(5, sim.world.nestX, sim.world.nestY);
-
-  assert.ok(soilAfterExcavation > soilBefore, 'Soil should accumulate on surface');
-  assert.equal(entrance.soilOnSurface, soilAfterExcavation, 'single-entrance deposit must not double-count soil');
   assert.ok(entrance.excavatedSoilTotal > 0);
+  assert.equal(entrance.soilOnSurface, soilBefore, 'digging alone does not grow the mound');
+
+  sim.onDepositDirt(5, sim.world.nestX, sim.world.nestY);
+  assert.ok(entrance.soilOnSurface > soilBefore, 'a deposit at the rim grows the mound');
 });
 
 // --- Auto Dig ---
@@ -721,7 +720,10 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // following the food trail out of the mouth, idle ants in a crowd keep
   // drifting, and a digger keeps the dig front it chose while it stays open
   // (the save gains ant.digFront).
-  assert.equal(replayHash, 244758675);
+  // v0.85.0: corpses are carried out to a surface midden.
+  // v0.86.0: haulers drop dirt on the mound rim and only deposits grow the
+  // mound (the save copies cargo instead of aliasing it).
+  assert.equal(replayHash, 3246228751);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

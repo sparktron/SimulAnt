@@ -12,6 +12,7 @@
     Completed local actions suppress fallback; failed movement attempts permit it.
 */
 
+import { TERRAIN } from '../world.js';
 import * as steering from './steering.js';
 import * as navigation from './navigation.js';
 import * as vitals from './vitals.js';
@@ -227,19 +228,65 @@ export function soldierPatrol(ant, world, colony, rng, config, context) {
   return movementAction(didMove);
 }
 
+// A dirt hauler that cannot reach its rim spot drops the load where it is.
+const DIRT_DROP_GIVE_UP_TICKS = 12;
+
+/**
+ * A surface tile on the mound's rim, 2–4 tiles up and out from the mouth,
+ * where a hauler drops its load. Seeded, so the loads ring the hole the way
+ * real ants build a crater mound. Null when no rim tile is open ground.
+ */
+function pickDirtDropTile(ant, world, entrance, rng) {
+  const radius = Math.max(1, entrance.radius ?? 1);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    // Upper half circle: from just above the left edge to just above the right.
+    const angle = Math.PI * (1.08 + rng.range(0, 0.84));
+    const distance = radius + 1 + rng.int(3);
+    const x = Math.round(entrance.x + Math.cos(angle) * distance);
+    const y = Math.round(entrance.y + Math.sin(angle) * distance);
+    if (y >= entrance.y || !world.inBounds(x, y)) continue;
+    if (world.terrain[world.index(x, y)] !== TERRAIN.GROUND) continue;
+    return { x, y };
+  }
+  return null;
+}
+
 export function haulDirt(ant, world, colony, rng, config, context) {
   let didMove = false;
   ant.state = 'HAUL_DIRT';
+  const cargo = ant.carrying;
+  // Out of the hole: walk to a spot on the mound's rim and drop the load there.
+  if (Number.isInteger(cargo.dropX) && ant.y <= cargo.mouthY) {
+    cargo.dropTicks = (cargo.dropTicks ?? 0) + 1;
+    const atDrop = Math.max(Math.abs(ant.x - cargo.dropX), Math.abs(ant.y - cargo.dropY)) <= 0;
+    if (atDrop || cargo.dropTicks > DIRT_DROP_GIVE_UP_TICKS
+        || !steering.moveToward(ant, world, cargo.dropX, cargo.dropY, rng)) {
+      colony.recordDirtDeposit(cargo.amount ?? 1, cargo.mouthX, cargo.mouthY);
+      ant.carrying = null;
+      ant.carryingType = 'none';
+      return STAY_ACTION;
+    }
+    return movementAction(true);
+  }
   if (context.entrance) {
     const entranceRadius = Math.max(1, context.entrance.radius ?? 1);
     const nearEntranceX = Math.abs(ant.x - context.entrance.x) <= entranceRadius + 1;
     const reachedSurface = ant.y <= context.entrance.y;
 
     if (reachedSurface && nearEntranceX) {
-      colony.recordDirtDeposit(ant.carrying.amount ?? 1, context.entrance.x, context.entrance.y);
-      ant.carrying = null;
-      ant.carryingType = 'none';
-      return STAY_ACTION;
+      const drop = pickDirtDropTile(ant, world, context.entrance, rng);
+      if (!drop) {
+        colony.recordDirtDeposit(cargo.amount ?? 1, context.entrance.x, context.entrance.y);
+        ant.carrying = null;
+        ant.carryingType = 'none';
+        return STAY_ACTION;
+      }
+      cargo.dropX = drop.x;
+      cargo.dropY = drop.y;
+      cargo.mouthX = context.entrance.x;
+      cargo.mouthY = context.entrance.y;
+      cargo.dropTicks = 0;
+      return movementAction(steering.moveToward(ant, world, drop.x, drop.y, rng));
     }
 
     const targetY = context.inNest ? context.entrance.y - 1 : Math.min(ant.y, context.entrance.y - 1);
