@@ -301,6 +301,7 @@ export class NestRenderer {
       });
       if (offset) ctx.translate(-offset[0], -offset[1]);
       drawDigSpecks(ctx, ant, now);
+      if (ant._feedHoldLeft > 0) drawFeedHighlight(ctx, ant, now);
 
       if (showDebugStats) {
         ctx.fillStyle = '#ffffff';
@@ -360,4 +361,29 @@ export class NestRenderer {
     const maxY = world.height - viewH * 0.5;
     this.cameraY = minY > maxY ? (world.nestY + world.height) * 0.5 : Math.max(minY, Math.min(maxY, this.cameraY));
   }
+}
+
+
+// Two ants holding face to face (trophallaxis): a soft warm halo around each,
+// with a short bridge toward the partner so the pair reads as one exchange.
+function drawFeedHighlight(ctx, ant, now) {
+  const pulse = 0.55 + 0.25 * Math.sin(now / 120);
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  ctx.strokeStyle = '#ffd37a';
+  ctx.fillStyle = '#ffd37a';
+  ctx.lineWidth = 0.18;
+  ctx.beginPath();
+  ctx.arc(ant.x + 0.5, ant.y + 0.5, 0.95, 0, Math.PI * 2);
+  ctx.stroke();
+  if (Number.isFinite(ant._feedPartnerX) && (ant._feedPartnerX !== ant.x || ant._feedPartnerY !== ant.y)) {
+    ctx.beginPath();
+    ctx.moveTo(ant.x + 0.5, ant.y + 0.5);
+    ctx.lineTo((ant.x + ant._feedPartnerX) / 2 + 0.5, (ant.y + ant._feedPartnerY) / 2 + 0.5);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc((ant.x + (ant._feedPartnerX ?? ant.x)) / 2 + 0.5, (ant.y + (ant._feedPartnerY ?? ant.y)) / 2 + 0.5, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }

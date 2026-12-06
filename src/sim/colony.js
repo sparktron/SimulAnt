@@ -570,6 +570,8 @@ export class Colony {
     const maxTransferThisTick = transferRate * dt;
     const donorMinFraction = Math.max(0, Math.min(1, config.trophallaxisDonorMinHungerFraction ?? 0.6));
     const recipientMaxFraction = Math.max(0, Math.min(1, config.trophallaxisRecipientMaxHungerFraction ?? 0.4));
+    const holdMin = Math.max(0, Math.floor(config.trophallaxisHoldMinTicks ?? 3));
+    const holdMax = Math.max(holdMin, Math.floor(config.trophallaxisHoldMaxTicks ?? 5));
 
     // Tile buckets are built on the first recipient: positions and `alive`
     // do not change in this loop, so a late build holds what an early one
@@ -583,7 +585,7 @@ export class Colony {
       if (recipient.hunger >= recipientThreshold) continue;
       if (!built) {
         if (!buckets.build(this.ants, this.world.width, this.world.height, isAlive)) {
-          this.#runTrophallaxisByKey(i, maxTransferThisTick, donorMinFraction, recipientMaxFraction);
+          this.#runTrophallaxisByKey(i, maxTransferThisTick, donorMinFraction, recipientMaxFraction, holdMin, holdMax);
           return;
         }
         built = true;
@@ -615,11 +617,30 @@ export class Colony {
       if (transfer <= 0) continue;
       bestDonor.hunger -= transfer;
       recipient.hunger += transfer;
+      this.#beginFeedHold(bestDonor, recipient, holdMin, holdMax);
+    }
+  }
+
+  // v0.97.0: underground feeders stop face to face for a few ticks (the
+  // transfer itself is unchanged). A cooldown after each hold keeps tunnels
+  // from jamming: no ant can be held twice within TROPHALLAXIS_COOLDOWN_TICKS.
+  #beginFeedHold(donor, recipient, holdMin, holdMax) {
+    if (holdMax <= 0 || donor._feedHoldLeft > 0 || recipient._feedHoldLeft > 0
+        || donor._feedCooldown > 0 || recipient._feedCooldown > 0) return;
+    if (!this.world.isUndergroundTile(recipient.x, recipient.y) || !this.world.isUndergroundTile(donor.x, donor.y)) return;
+    for (const ant of [donor, recipient]) if (ant.inDuel || ant.trappedBy) return;
+    const ticks = holdMin + this.rng.int(holdMax - holdMin + 1);
+    if (ticks <= 0) return;
+    for (const [ant, other] of [[donor, recipient], [recipient, donor]]) {
+      ant._feedHoldLeft = ticks;
+      ant._feedPartnerX = other.x;
+      ant._feedPartnerY = other.y;
+      if (other.x !== ant.x || other.y !== ant.y) ant.theta = Math.atan2(other.y - ant.y, other.x - ant.x);
     }
   }
 
   // The pre-v0.83.9 keyed scan, from recipient index `start` on.
-  #runTrophallaxisByKey(start, maxTransferThisTick, donorMinFraction, recipientMaxFraction) {
+  #runTrophallaxisByKey(start, maxTransferThisTick, donorMinFraction, recipientMaxFraction, holdMin = 0, holdMax = 0) {
     const locMap = new Map();
     for (let i = 0; i < this.ants.length; i += 1) {
       const ant = this.ants[i];
@@ -665,6 +686,7 @@ export class Colony {
       if (transfer <= 0) continue;
       bestDonor.hunger -= transfer;
       recipient.hunger += transfer;
+      this.#beginFeedHold(bestDonor, recipient, holdMin, holdMax);
     }
   }
 
@@ -2475,6 +2497,8 @@ export class Colony {
         ...(ant._broodReversion ? { broodReversion: true } : {}),
         ...(ant.fieldMeal ? { fieldMeal: ant.fieldMeal } : {}),
         ...(ant.pursuit ? { pursuit: { ...ant.pursuit } } : {}),
+        ...(ant._feedHoldLeft > 0 ? { feedHold: [ant._feedHoldLeft, ant._feedPartnerX, ant._feedPartnerY] } : {}),
+        ...(ant._feedCooldown > 0 ? { feedCooldown: ant._feedCooldown } : {}),
         ...(ant._enemyContact > 0 ? { enemyContact: ant._enemyContact } : {}),
         ...(Number.isFinite(ant._recruitBudget) ? { recruitBudget: ant._recruitBudget } : {}),
         ...(ant.nestTask ? { nestTask: { ...ant.nestTask } } : {}),
@@ -2615,6 +2639,10 @@ export class Colony {
       if (typeof a.pursuit?.targetId === 'string' && Number.isFinite(a.pursuit.until)) {
         ant.pursuit = { ...a.pursuit };
       }
+      if (Array.isArray(a.feedHold) && Number.isFinite(a.feedHold[0]) && a.feedHold[0] > 0) {
+        [ant._feedHoldLeft, ant._feedPartnerX, ant._feedPartnerY] = a.feedHold;
+      }
+      if (Number.isFinite(a.feedCooldown) && a.feedCooldown > 0) ant._feedCooldown = a.feedCooldown;
       ant._enemyContact = Number.isFinite(a.enemyContact) ? Math.max(0, Math.min(1, a.enemyContact)) : 0;
       ant.stepCounter = a.stepCounter || 0;
       ant._nurseIdleUntil = Number.isFinite(a.nurseIdleUntil) ? a.nurseIdleUntil : 0;

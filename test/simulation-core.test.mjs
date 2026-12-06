@@ -732,7 +732,9 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // save entries gain blackExtras/redExtras).
   // v0.96.0: raid starts scale with a decaying enemy-contact value (saved as
   // ant.enemyContact).
-  assert.equal(replayHash, 1601538039);
+  // v0.97.0: underground feeders hold face to face 3-5 ticks (save gains
+  // ant feedHold/feedCooldown).
+  assert.equal(replayHash, 4040702376);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

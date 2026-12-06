@@ -1914,3 +1914,55 @@ test('an alarm near the mouth sends a few nest workers out as defenders (v0.94.0
   assert.equal(colony.ants.filter((a) => a._defenderUntil > a.stepCounter).length, 0);
   assert.ok(c2);
 });
+
+function feedPair(y, seed, tunnel = true) {
+  const world = new World(64, 64);
+  const rng = new SeededRng(seed);
+  const colony = new Colony(world, rng, 0);
+  const config = createTestConfig();
+  config.trophallaxisRate = 30;
+  colony.setNestEntrances([]);
+  colony.setSurfaceFoodPellets([]);
+  pinAntsInPlace(world, 20, y, [{ x: 21, y }]);
+  pinAntsInPlace(world, 21, y, [{ x: 20, y }]);
+  if (tunnel) for (const x of [20, 21]) world.terrain[world.index(x, y)] = TERRAIN.TUNNEL;
+  colony.ants = [];
+  const recipient = new Ant(20, y, rng, 'worker');
+  const donor = new Ant(21, y, rng, 'worker');
+  recipient.hunger = 10;
+  donor.hunger = 90;
+  colony.ants.push(recipient, donor);
+  return { world, colony, config, recipient, donor };
+}
+
+test('underground trophallaxis holds both ants face to face for 3-5 ticks, then a cooldown (v0.97.0)', () => {
+  const probe = new World(64, 64);
+  const y = probe.nestY + 12;
+  const { world, colony, config, recipient, donor } = feedPair(y, 'feed-hold');
+  assert.ok(world.isUndergroundTile(20, y));
+  let held = 0;
+  for (let t = 0; t < 12; t += 1) {
+    colony.update(config);
+    recipient.hunger = Math.min(recipient.hunger, 10); donor.hunger = Math.max(donor.hunger, 90);
+    if (donor._feedHoldLeft > 0 && recipient._feedHoldLeft > 0) held += 1;
+  }
+  assert.ok(held >= 3 && held <= 5, `hold lasts 3-5 ticks (${held})`);
+  assert.equal(donor._feedHoldLeft, 0);
+  assert.ok(donor._feedCooldown > 0, 'cooldown follows the hold');
+});
+
+test('transfers continue during a hold; surface feeding never holds (v0.97.0)', () => {
+  const probe = new World(64, 64);
+  const under = feedPair(probe.nestY + 12, 'feed-flow');
+  under.colony.update(under.config);
+  assert.ok(under.recipient._feedHoldLeft > 0);
+  const before = under.recipient.hunger;
+  const { x, y } = under.recipient;
+  under.colony.update(under.config);
+  assert.ok(under.recipient.hunger > before, 'transfer continues while held');
+  assert.deepEqual({ x: under.recipient.x, y: under.recipient.y }, { x, y }, 'held ant did not move');
+
+  const surface = feedPair(probe.nestY - 6, 'feed-surface', false);
+  for (let t = 0; t < 5; t += 1) surface.colony.update(surface.config);
+  assert.ok(!(surface.recipient._feedHoldLeft > 0) && !(surface.donor._feedHoldLeft > 0));
+});

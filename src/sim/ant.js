@@ -33,6 +33,8 @@ export const FIGHT_COLOR = '#b44cff';
 // Retired soldier base colors that older saves may still carry.
 export const RETIRED_SOLDIER_COLORS = Object.freeze(['#7a4a9a', '#ff6654']);
 
+const TROPHALLAXIS_COOLDOWN_TICKS = 20;
+
 export class Ant {
   static getDefaultBaseColor(role = 'worker') {
     if (role === 'soldier') {
@@ -268,6 +270,15 @@ export class Ant {
       vitals.applyVitals(this, colony, config, context.dt, false, context.inNest);
       return;
     }
+    if (this._feedHoldLeft > 0) {
+      // Face to face with a feeding partner (v0.97.0): hold still, no
+      // decisions or rng draws. A cooldown follows so tunnels never jam.
+      this._feedHoldLeft -= 1;
+      if (this._feedHoldLeft === 0) this._feedCooldown = TROPHALLAXIS_COOLDOWN_TICKS;
+      vitals.applyVitals(this, colony, config, context.dt, false, context.inNest);
+      return;
+    }
+    if (this._feedCooldown > 0) this._feedCooldown -= 1;
     const decision = this.#choosePhase(world, colony, rng, config, context);
     if (decision.halted) return;
 
