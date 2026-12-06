@@ -1,3 +1,4 @@
+import { paleColor } from '../antLook.js';
 import { TERRAIN, getDisplayTrailValue } from '../../sim/world.js';
 import { drawSoilMound } from '../soilMound.js';
 
@@ -104,7 +105,7 @@ const H = world.height;
 return [r, g, b];
 }
 function drawAnt(ctx, ant, colony, options) {
-  ctx.fillStyle = options.color;
+  ctx.fillStyle = paleColor(options.color, options.callow);
   ctx.fillRect(ant.x, ant.y, 1, 1);
   drawCarrying(ctx, ant);
   if (options.selected) {

@@ -1,3 +1,4 @@
+import { paleColor } from '../antLook.js';
 import { TERRAIN, getDisplayTrailValue } from '../../sim/world.js';
 import { classicSkin } from './classicSkin.js';
 import { drawSprite, polygon, postProcess } from './skinAssets.js';
@@ -78,7 +79,7 @@ export const modernSkin = Object.freeze({
   },
   drawAnt(ctx,ant,colony,options) {
     const color=options.showAntJobs||ant.state==='FIGHT'?options.color:colony.id==='red'?(ant.role==='soldier'?'#9e2430':'#df7378'):ant.role==='soldier'?'#a0403a':'#c7d7df';
-    drawSprite(ctx,'modern',color,ant.x,ant.y,options.heading);
+    drawSprite(ctx,'modern',paleColor(color,options.callow),ant.x,ant.y,options.heading);
     const type=ant.carryingType || ant.carrying?.type;
     if(type==='food'||type==='dirt') {ctx.fillStyle=type==='food'?'#b3e878':'#b48b62';ctx.beginPath();ctx.arc(ant.x+.5+Math.cos(options.heading)*.7,ant.y+.5+Math.sin(options.heading)*.7,.23,0,Math.PI*2);ctx.fill();}
     if(options.selected) {ctx.save();ctx.strokeStyle='#9ccd7f';ctx.lineWidth=.18;ctx.setLineDash([.4,.3]);ctx.beginPath();ctx.arc(ant.x+.5,ant.y+.5,1.4,0,Math.PI*2);ctx.stroke();ctx.restore();}

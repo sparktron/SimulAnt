@@ -1,3 +1,4 @@
+import { paleColor, callowWash } from '../antLook.js';
 import { TERRAIN, getDisplayTrailValue } from '../../sim/world.js';
 import { SeededRng } from '../../sim/rng.js';
 import { classicSkin } from './classicSkin.js';
@@ -161,8 +162,8 @@ function paintShadow(c, headK, gasterK) {
 // Atlas: STEPS rotations across, 2 gait frames down. Shadow offset is applied
 // before rotation so the light direction stays fixed in world space.
 const antAtlases = new Map();
-function antAtlas(colonyId, soldier) {
-  const key = (colonyId === 'red' ? 2 : 0) + (soldier ? 1 : 0);
+function antAtlas(colonyId, soldier, callow = 0) {
+  const key = `${colonyId === 'red' ? 'red' : 'black'}|${soldier ? 1 : 0}|${callow}`;
   if (antAtlases.has(key)) return antAtlases.get(key);
   const canvas = document.createElement('canvas'); canvas.width = FRAME * STEPS; canvas.height = FRAME * 2;
   const c = canvas.getContext('2d');
@@ -173,6 +174,13 @@ function antAtlas(colonyId, soldier) {
       c.save(); c.translate(cx + SHADOW_DX * UNIT, cy + SHADOW_DY * UNIT); c.rotate(a); c.scale(UNIT * size, UNIT * size); paintShadow(c, headK, 1); c.restore();
       c.save(); c.translate(cx, cy); c.rotate(a); c.scale(UNIT * size, UNIT * size); paintAnt(c, p, frame * Math.PI, headK, 1); c.restore();
     }
+  }
+  if (callow > 0) {
+    // Wash only the painted pixels (body and shadow) toward the callow tint.
+    const wash = callowWash(callow);
+    c.globalCompositeOperation = 'source-atop'; c.globalAlpha = wash.alpha; c.fillStyle = wash.style;
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   }
   antAtlases.set(key, canvas);
   return canvas;
@@ -261,7 +269,7 @@ function drawAnt(ctx, ant, colony, options) {
   const cx = ant.x + 0.5, cy = ant.y + 0.5, h = options.heading;
   const tinted = options.showAntJobs || ant.state === 'FIGHT';
   if (options.zoom < 2.5) {
-    ctx.fillStyle = tinted ? options.color : colony.id === 'red' ? '#8f3315' : '#1d1914';
+    ctx.fillStyle = tinted ? options.color : paleColor(colony.id === 'red' ? '#8f3315' : '#1d1914', options.callow);
     ctx.fillRect(ant.x, ant.y, 1, 1);
     return;
   }
@@ -272,7 +280,7 @@ function drawAnt(ctx, ant, colony, options) {
   }
   const rot = ((Math.round(h / (Math.PI * 2) * STEPS) % STEPS) + STEPS) % STEPS;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(antAtlas(colony.id, ant.role === 'soldier'), rot * FRAME, ((ant.x + ant.y) & 1) * FRAME, FRAME, FRAME,
+  ctx.drawImage(antAtlas(colony.id, ant.role === 'soldier', tinted ? 0 : options.callow || 0), rot * FRAME, ((ant.x + ant.y) & 1) * FRAME, FRAME, FRAME,
     cx - ANT_SIZE / 2, cy - ANT_SIZE / 2, ANT_SIZE, ANT_SIZE);
   const type = ant.carryingType || ant.carrying?.type;
   if (type === 'food') {
