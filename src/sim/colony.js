@@ -1021,12 +1021,15 @@ export class Colony {
       return;
     }
 
+    // The queen's begging signal only carries a few tiles: only underground
+    // workers inside it can answer (no colony-wide dispatch, v0.90.0).
+    const beggingRadius = config.queenBeggingRadius ?? 8;
     const needsCourier = this.queen.health < requestHealthThreshold
       || this.queen.hunger < hungerWarningThreshold;
 
     // Primary slot: assign if empty and queen needs help.
     if (!assigned1 && needsCourier) {
-      const nearest = this.findNearestWorkerTo(this.queen.x, this.queen.y, assignedCourierIds);
+      const nearest = this.findNearestWorkerTo(this.queen.x, this.queen.y, assignedCourierIds, beggingRadius);
       this.queen.foodCourierAntId = nearest?.id || null;
       if (nearest) assignedCourierIds.add(nearest.id);
     }
@@ -1034,20 +1037,21 @@ export class Colony {
     // Secondary slot: escalate to a second courier when health is critical.
     const criticallyIll = this.queen.health < criticalHealthThreshold;
     if (criticallyIll && !assigned2) {
-      const nearest = this.findNearestWorkerTo(this.queen.x, this.queen.y, assignedCourierIds);
+      const nearest = this.findNearestWorkerTo(this.queen.x, this.queen.y, assignedCourierIds, beggingRadius);
       this.queen.foodCourierAntId2 = nearest?.id || null;
     } else if (!criticallyIll) {
       this.queen.foodCourierAntId2 = null;
     }
   }
 
-  findNearestWorkerTo(x, y, excludedAntIds = new Set()) {
+  findNearestWorkerTo(x, y, excludedAntIds = new Set(), maxDistance = Number.POSITIVE_INFINITY) {
     let nearest = null;
     let best = Number.POSITIVE_INFINITY;
     for (let i = 0; i < this.ants.length; i += 1) {
       const ant = this.ants[i];
       if (!ant.alive || ant.role !== 'worker' || excludedAntIds.has(ant.id)) continue;
       const d = Math.hypot(ant.x - x, ant.y - y);
+      if (d > maxDistance) continue;
       if (d < best) {
         best = d;
         nearest = ant;

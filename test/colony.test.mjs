@@ -1773,3 +1773,23 @@ test('discardNestFoodPellets keeps stored food and the ledger identity', () => {
     - colony.getNestPelletNutritionTotal() - colony._foodLedgerAdjustment;
   assert.ok(Math.abs(gap) < 1e-9, `ledger drifted by ${gap}`);
 });
+
+test('queen begging only recruits couriers within queenBeggingRadius (v0.90.0)', () => {
+  const world = new World(96, 96);
+  world.setNest(48, 48);
+  const colony = new Colony(world, new SeededRng('begging-radius'), 20);
+  const config = createTestConfig();
+  colony.queen.hunger = 0;
+  colony.queen.health = colony.queen.healthMax * 0.4;
+  colony.foodStored = 100;
+  const workers = colony.ants.filter((a) => a.role === 'worker');
+  assert.ok(workers.length >= 2);
+  // All workers far from the queen: nobody is assigned.
+  workers.forEach((a, i) => { a.x = colony.queen.x + 30 + i; a.y = colony.queen.y; });
+  colony.update(config);
+  assert.equal(colony.queen.foodCourierAntId, null, 'no worker inside the begging radius');
+  // Move one worker next to the queen: it answers.
+  workers[1].x = colony.queen.x + 3; workers[1].y = colony.queen.y;
+  colony.update(config);
+  assert.equal(colony.queen.foodCourierAntId, workers[1].id);
+});
