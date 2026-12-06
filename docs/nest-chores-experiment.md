@@ -1047,11 +1047,19 @@ little more clumping from nurses that no longer drift while resting. B (keep
 drifting via `idleInNest` during the bout, skip only the searches) removed
 the clumping but also the speedup.
 
+## Cached rest phase (v0.84.1)
+
+`restOnNestGround` parsed the ant id suffix on every call. It is now cached on
+the ant, keyed on the id so a reassigned id (`Colony.fromSerialized`)
+recomputes it. Identical outcomes in all 18 A/B runs against v0.84.0; wall time
+−0.1% (SE 0.6%), within noise. The 237 ms "self" figure from the v0.83.11
+profile included inlined callees. A CPU profile at 4,000 ticks puts
+`restOnNestGround` self time at 50 ms → 36 ms of about 6,700 ms (~0.2%).
+Kept because it is exact and tested (`test/rest-phase-cache.test.mjs`).
+
 ## Follow-ups
 
-- `restOnNestGround` parses the ant id (`Number.parseInt(String(ant.id).slice(4))`)
-  on every call, about 237 ms self in the v0.83.11 profile. Caching the phase
-  on the ant would be a free, no-behaviour-change win.
+
 
 - `larvaeCrowdingThreshold` is count-based and now mostly redundant with the
   brood chore. It could become spacing-based or be retired.

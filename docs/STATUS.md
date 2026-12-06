@@ -1,6 +1,12 @@
 # Current Status
 
-**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.84.0` · **Commit:** the `v0.84.0` commit (`git log --grep v0.84.0`)
+**Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.84.1` · **Commit:** the `v0.84.1` commit (`git log --grep v0.84.1`)
+
+## Cached rest phase — 2026-12-06, v0.84.1
+
+- Resting ants cache their drift phase instead of re-parsing their id every
+  tick. Identical outcomes in 18/18 A/B runs; wall time −0.1% (SE 0.6%), within noise (~0.2% of the profile).
+
 
 ## Nurse idle rest bouts — 2026-12-06, v0.84.0
 

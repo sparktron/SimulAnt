@@ -440,11 +440,21 @@ export function idleInNest(ant, world, colony, rng, state) {
   return restOnNestGround(ant, world, colony, rng, state);
 }
 
+// Numeric id suffix, cached per ant. Keyed on the id itself, since
+// Colony.fromSerialized (and tests) can reassign ids after construction.
+function restPhase(ant) {
+  if (ant._restPhaseId !== ant.id) {
+    ant._restPhaseId = ant.id;
+    ant._restPhase = Number.parseInt(String(ant.id ?? '').slice(4), 10) || 0;
+  }
+  return ant._restPhase;
+}
+
 // Slow drift on resting ground away from the mouth. Returns null when no
 // resting ground is reachable from here.
 function restOnNestGround(ant, world, colony, rng, state) {
   // Stagger the cadence per ant so a group of resters doesn't step in unison.
-  const phase = Number.parseInt(String(ant.id ?? '').slice(4), 10) || 0;
+  const phase = restPhase(ant);
   const field = colony.getNestExitField?.();
   const here = field ? field.distanceAt(ant.x, ant.y) : -1;
   const onRestingGround = here >= NEST_HEAL_MIN_MOUTH_DISTANCE;
