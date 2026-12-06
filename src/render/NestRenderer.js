@@ -2,6 +2,7 @@ import { drawCorpses } from './CorpseRenderer.js';
 import { TERRAIN } from '../sim/world.js';
 import { Ant } from '../sim/ant.js';
 import { getSkin } from './skins/index.js';
+import { callowLevel, motionOffset, drawDigSpecks } from './antLook.js';
 
 /**
  * Nest Renderer -- Side-view 2D cross-section of the underground nest.
@@ -265,6 +266,7 @@ export class NestRenderer {
    * Entities: underground ants + queen marker (always shown while alive).
    * ----------------------------------------------------------------*/
   #drawAnts(ctx, colony, selectedAntId, showDebugStats, overlays = {}) {
+    const now = performance.now();
     const { world } = this;
     const halfViewW = this.canvas.clientWidth / this.zoom * 0.5;
     const halfViewH = this.canvas.clientHeight / this.zoom * 0.5;
@@ -286,11 +288,16 @@ export class NestRenderer {
       const color = overlays.showAntJobs
         ? Ant.getJobColor(ant.state, ant.workFocus, ant.role)
         : Ant.getNormalColor(ant.state, ant.baseColor);
+      const offset = motionOffset(ant, now);
+      if (offset) ctx.translate(offset[0], offset[1]);
       this.skin.drawAnt(ctx, ant, colony, {
         color, showAntJobs: overlays.showAntJobs,
         selected: selectedAntId === ant.id,
         heading: this.skin.usesHeading ? this.heading(ant) : 0, zoom: this.zoom,
+        callow: overlays.showAntJobs ? 0 : callowLevel(ant),
       });
+      if (offset) ctx.translate(-offset[0], -offset[1]);
+      drawDigSpecks(ctx, ant, now);
 
       if (showDebugStats) {
         ctx.fillStyle = '#ffffff';

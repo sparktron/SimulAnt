@@ -1,3 +1,4 @@
+import { paleColor } from '../antLook.js';
 import { TERRAIN, getDisplayTrailValue } from '../../sim/world.js';
 import { classicSkin } from './classicSkin.js';
 import { bayer, hash2, noiseField, tileTableCache } from './skinAssets.js';
@@ -140,6 +141,7 @@ function drawAnt(ctx, ant, colony, options) {
   const red = colony.id === 'red';
   let body = red ? VGA.red : VGA.black, variant = red ? 1 : 0;
   if (options.showAntJobs || ant.state === 'FIGHT') { body = options.color; variant = 2; }
+  else body = paleColor(body, options.callow);
   if (options.selected) { body = VGA.yellow; variant = 3; }
   const dir = ((Math.round(options.heading / (Math.PI / 2)) % 4) + 4) % 4;
   const frame = (ant.x + ant.y) & 1;
