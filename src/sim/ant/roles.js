@@ -154,7 +154,8 @@ export function runNurseBehavior(ant, world, colony, rng, config, context) {
   const queenNeedsFood = queen.alive
     && (queen.hunger < queen.hungerMax * (config.queenFoodRequestHungerThreshold ?? 0.2)
       || queen.health < queen.healthMax * 0.6);
-  if (queenNeedsFood && colony.foodStored > 0 && colony.countQueenFoodCouriers() < 2) {
+  if (queenNeedsFood && colony.foodStored > 0 && colony.countQueenFoodCouriers() < 2
+      && Math.hypot(ant.x - queen.x, ant.y - queen.y) <= (config.queenBeggingRadius ?? 8)) {
     return runQueenCourierBehavior(ant, world, colony, rng, config, context);
   }
 

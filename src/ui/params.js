@@ -759,6 +759,7 @@ export function getDefaultConfig() {
     queenFoodRequestHealthThreshold: 0.5,
     queenFoodRequestClearThreshold: 0.8,
     queenFoodRequestHungerThreshold: 0.65,
+    queenBeggingRadius: 8,
     queenCourierPickupNutrition: 6,
     queenDriftStepTicks: 10,
     queenDriftRestMinTicks: 60,
