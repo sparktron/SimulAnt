@@ -7,9 +7,9 @@ Justin McCormick, based largely on E. O. Wilson and Bert Hölldobler's *The Ants
 **Provenance.** Sections are tagged:
 - **[manual]**: read from the scanned SimAnt manual (user-supplied PDF). Printed
   page numbers are given as `p.N`. Part 1 only: Tutorial, The Basics, Controlling
-  SimAnt, Windows (Select a Game through History), and Strategies. **Not read:**
-  Menus (pp. 45-48), the Information Window (pp. 70-73), Strategies pp. 77+, and
-  Part 2 (real ant biology).
+  SimAnt, Menus (pp. 45-48), Windows (Select a Game through Status, pp. 49-73),
+  and Strategies (pp. 74-76). **Not read:** Strategies pp. 77+, and Part 2 (real
+  ant biology).
 - **[seen]**: observed by me running the archive.org DOSBox build in Chrome.
 - **[src]**: secondary sources (COMPUTE! reviews, Wikipedia). Superseded by
   [manual] wherever both exist.
@@ -211,8 +211,18 @@ A higher health rating gives **+10% to that ant and -10% to the other**.
 
 ## 8. UI and windows  [manual pp.49-69]
 
-Standard Mac-style windows; menus: File (or Project), Window, View, Options,
-Speed (Menus pages not read). Mouse strongly recommended; keyboard-only possible.
+Standard Mac-style windows. Mouse strongly recommended; keyboard-only possible.
+
+**Menu bar** [pp.45-48]: File (or Project), Window, View, Options, Speed.
+Details vary per platform (see the machine-specific addendum, not in the PDF).
+
+| Menu | Items |
+|---|---|
+| File / Project | About SimAnt, New (opens Select a Game), Open/Load, Save, Save As (always asks for a name), Quit |
+| Window | Edit, Map, Behavior, Caste, History, Info, **Status** (each opens or activates that window) |
+| View | Sets what the Edit and Map windows show together: **Yard** (Edit: surface; Map: Yard view), **House** (Edit: surface; Map: Yard view with house interior), **Strategic** (Map: Strategic view), **Graphic** (Map: Graphic view), **Surface** (Edit: surface; Map: Patch view), **Black Nest**, **Red Nest** (underground in both) |
+| Options | Checkmark toggles: **Auto Track** (Edit Window scrolls to keep the Yellow Ant centred), **Music**, **Sound Effects** (some are danger warnings), **Events** (pop-up event descriptions), **Messages** (hints in the message bars of both windows), **Silly** (wise remarks from the ants and friends) |
+| Speed | **Pause** (single-step; must select Pause again or Unpause to resume, picking another speed does not unpause), **Slow** (slowest continuous), **Normal** (realistic-looking), **Fast** (fastest with smooth animation), **Ultra** (faster still by updating graphics less often; choppy) |
 
 **Select a Game** window: five buttons plus Cancel [p.49].
 
@@ -258,9 +268,41 @@ supply, ants **Eaten** (spiders, ant lions), **Expired** (natural: mostly low
 health), **Killed** (red ants, feet, poison, mowers). Click-hold in the graph for
 current values.
 
-**Info Window**: card-based hypertext database about real ants with Top Card;
-buttons include Social Insects, Ant Anatomy, Lifecycle, Castes, Social Behavior,
-Common Species, Ant Facts, SimAnt Strategy [p.19 figure]; detail pages not read.
+**Info Window** [pp.70-71, 19]: a mini-tutorial on real ants that also holds
+strategy hints. It is a HyperCard-style stack of index cards arranged as an
+upside-down tree. The **Top Card** is the index with topic buttons: Social Insects,
+Ant Anatomy, Lifecycle, Castes, Social Behavior, Common Species, Ant Facts,
+SimAnt Strategy. Each card has four parts:
+- **Title bar**: card name.
+- **Text box**: text where **bold words** give a pop-up definition on click-and-hold.
+- **Picture** (usually one per card): words in boxes are buttons to other cards;
+  unboxed words have click-and-hold definitions (e.g. the Head card: eyes, scape,
+  mandibles, antennae, ocelli; an ant brain is said to be about as powerful as a
+  Macintosh II).
+- **Button bar**: **Back** (last subject index card), **Previous** (last card
+  viewed, repeatable), **Top**.
+
+**Status Window** [pp.72-73]: opened from Window > Status or by clicking the
+"percent" button in the Map Window; feedback on your performance as an ant.
+Eight ratings plus an overall score; none of it exists in Experimental Games
+(score not available, ratings only show the ants' performance).
+- **Colony ratings** (all games): **Colony Health** (average over the game);
+  **Foraging** (black food gathered / total food gathered by both colonies);
+  **Eggs Hatched** (black eggs hatched / black eggs laid, a measure of nursing);
+  **Fights Won** (% of red-vs-black fights won by black).
+- **Universe ratings** (Full Games only): **Colonies Started** (black colonies
+  started / all colonies started); **Colonies Held** (% of black colonies that
+  survive); **Yard Filled** (% of yard Patches held by black); **House Filled**
+  (% of house Patches held by black).
+- **Overall score**: weights all of the percentages plus the Yellow Ant's health.
+  Rating bands:
+
+  | | OK | Good | Great |
+  |---|---|---|---|
+  | Quick Game | 200,000 | 280,000 | 350,000 |
+  | Full Game | 2,500,000 | 3,500,000 | 4,500,000 |
+
+  The exact weights are not given [?].
 
 **Experimental tools** (Experimental Game only) [pp.54-56]: Ant Info, **Barriers**
 (walls or rocks), **Dig/Fill**, **Add Ants** (black/red), **Add Food** (1 or 20
@@ -301,7 +343,10 @@ food, all the ants die.
 
 ## 11. Open questions
 
-- Menus (File/Window/View/Options/Speed contents) and the Information Window pages.
+- Info Window card contents beyond the Top Card and Head card, and Part 2 (real
+  ant biology): not read.
+- Exact weights in the Status overall score.
+- Machine-specific keyboard shortcuts (in a separate addendum, not in the PDF).
 - Egg timing, colony size limits, how Auto mode chooses behaviour/caste.
 - How many ants a Patch holds and the pixel scale of the Edit Window.
 
