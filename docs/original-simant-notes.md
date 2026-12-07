@@ -8,8 +8,10 @@ Justin McCormick, based largely on E. O. Wilson and Bert Hölldobler's *The Ants
 - **[manual]**: read from the scanned SimAnt manual (user-supplied PDF). Printed
   page numbers are given as `p.N`. Part 1 only: Tutorial, The Basics, Controlling
   SimAnt, Menus (pp. 45-48), Windows (Select a Game through Status, pp. 49-73),
-  and Strategies (pp. 74-76). **Not read:** Strategies pp. 77+, and Part 2 (real
-  ant biology).
+  and Strategies (pp. 74-76). Part 2 (real ant
+  biology) was skimmed selectively, see section 9b. **Not read:** Strategies
+  pp. 77+, Part 2 pp. 80-88, 93-97, 108-110, 114-118, 121, 123-125, 129-131,
+  135-148.
 - **[seen]**: observed by me running the archive.org DOSBox build in Chrome.
 - **[src]**: secondary sources (COMPUTE! reviews, Wikipedia). Superseded by
   [manual] wherever both exist.
@@ -328,6 +330,81 @@ food, all the ants die.
 - Experimental ideas: trail directionality test, mazes, gladiator arena, "see
   your name in ants" with trail scent.
 
+## 9b. Real ant biology, Part 2  [manual pp.89-133, selective]
+
+Background the manual gives on real ants. Only facts that bear on simulation are
+kept here.
+
+**Life cycle and castes** [pp.89-92]
+- Egg, larva, pupa (cocoon), adult. Total development 20-75 days. Eggs hatch in
+  about 14 days; larvae grow 8-20 days over 4-5 instars; pupation 2-3 weeks.
+  Adults never grow.
+- Fertilised eggs become females, unfertilised eggs (laid rarely, at special
+  times) become males. Larval care and feeding decide worker, soldier or queen.
+- Nurses shift brood between chambers to hold about 77 F, and lick eggs clean.
+  Larvae give nurses a sweet secretion that rewards nursing.
+- Lifespans: queen 20+ years, worker about 1 year, male a few weeks.
+
+**Colony life cycle** [pp.98-104]
+- **Founding:** after the nuptial flight the queen removes her wings, seals
+  herself into a tiny cell and rears the first brood from her own body reserves
+  (claustral founding). Very few queens succeed; most fliers die within hours.
+- **Ergonomic (growth) stage:** the first workers are small "minims". They take
+  over foraging, digging and brood care so the queen only lays. Competition is
+  minimal and the aim is fast, safe growth. Lasts one season to 5+ years.
+- **Reproductive stage:** the colony starts producing males and new queens, more
+  as the colony grows. Starting too early starves the colony.
+- Colonies can also split (budding or fission), move, or keep several nests and
+  shift brood when enemies appear.
+
+**Food and trophallaxis** [p.107]
+- Ants drink rather than eat. The crop is a shared "group stomach": a forager
+  fills it, keeps what it needs and passes the rest mouth to mouth when it
+  meets a nestmate (antennae touch first). Queen, nurses and larvae are fed this
+  way, so it works as the colony's distribution network.
+
+**Foraging** [pp.111-113]
+- Scouts (older workers) search. A small find is carried home alone; a big one
+  gets a trail home and recruits. Foragers die often and are expendable.
+- Strategies combine hunting (solitary, trail-following, group), retrieving and
+  defence, giving 48 combinations in the manual's scheme.
+- Foraging only happens inside a temperature band, typically 20-30 degrees
+  wide (extremes 0 C to 67 C). Humidity widens it, and rain stops foraging.
+
+**Chemical communication** [pp.119-122]
+- Pheromones are cheap to make but slow to fade, so signals cannot be changed
+  quickly. Response depends on concentration: weak scent attracts, strong scent
+  can trigger panic.
+- Ants smell in stereo, comparing both antennae, and follow a trail up the
+  gradient.
+- Twelve response types; those listed: alarm (alarmed ants emit more alarm, which
+  spreads a frenzy), simple attraction (trails laid on the way home, reinforced
+  by every returning carrier, and not laid when food is gone, so the trail
+  fades), recruitment, grooming, trophallaxis.
+
+**Behaviour and self-regulation** [pp.126-133]
+- Individuals perform only 20-40 distinct acts; complexity is emergent. There is
+  no chain of command, so any ant can influence nearly any other, and local
+  emergencies get local responses.
+- Forager feedback: foragers keep fetching one food type while unloading is
+  quick, and switch type when unloading slows, so colony need steers foraging
+  with no orders.
+- Egg laying is a feedback loop: larval pheromone, passed via nurses to the
+  queen, raises her egg output when larvae reach the fourth instar. Too many or
+  too few eggs wastes energy.
+- Thermoregulation uses five methods: nest placement, nest construction, moving
+  brood between chambers through the day, moving between nests, and body heat
+  (ants warm up in the sun and carry heat in). Brood stages prefer different
+  temperatures, and pupae want a drier chamber. Ants die if they dry out.
+
+**Mapping to SimulAnt** (inference)
+- Matches our design: local-only decisions, trails reinforced by returning
+  carriers, no trail when food is gone, and gradient-following.
+- Candidates not yet in the sim: trophallaxis as the only food distribution
+  channel, a foraging temperature band, brood moved between chambers by
+  temperature, larval pheromone feedback on the queen's egg rate, and minim
+  workers in the first generation.
+
 ## 10. Ideas for SimulAnt  (design inferences, not facts about the original)
 
 - Player influence should go through pheromone channels (alarm, recruit, trails),
@@ -343,8 +420,8 @@ food, all the ants die.
 
 ## 11. Open questions
 
-- Info Window card contents beyond the Top Card and Head card, and Part 2 (real
-  ant biology): not read.
+- Info Window card contents beyond the Top Card and Head card. Part 2 was only
+  partly read (see the header for the unread pages).
 - Exact weights in the Status overall score.
 - Machine-specific keyboard shortcuts (in a separate addendum, not in the PDF).
 - Egg timing, colony size limits, how Auto mode chooses behaviour/caste.
