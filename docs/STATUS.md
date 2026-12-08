@@ -2,6 +2,13 @@
 
 **Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.97.1` · **Commit:** the `v0.97.1` commit (`git log --grep v0.97.1`)
 
+## Why the food store now empties — 2026-12-08, v0.97.1 (no code change)
+
+The default colony's store runs empty more often because of the combat changes:
+v0.95.0 (group attacks) and v0.96.0 (contact-driven raids). Reverting both on
+v0.97.1 takes it from 17 to 6 of 24 colonies (5 at v0.94.0). Details in
+`docs/queen-egg-rate-experiment.md`.
+
 ## Queen egg-rate re-run — 2026-12-08, v0.97.1 (no code change)
 
 `queenEggTicks` 15 vs 20 (24 seeds × 16,000 ticks): +27.4 ± 3.2 window ants,

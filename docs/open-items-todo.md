@@ -25,8 +25,9 @@ yet tested. Move an entry out when it is decided or answered.
 
 ### Open questions (not yet tested)
 
-- Why does the default colony now empty its store in 38 of 48 colonies (8 of
-  48 at v0.82.0)?
+- By what route do group attacks lower the food store? The store emptying is
+  traced to v0.95.0 and v0.96.0 combat changes, but headcount does not explain
+  all of it (`docs/queen-egg-rate-experiment.md`).
 - Is there a better laying interval between 10 and 15 (e.g. 12)?
 - Does food value per pellet (E5) still matter, now that food does not limit
   population? Probably changes stores, not ant counts.

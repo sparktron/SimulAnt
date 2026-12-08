@@ -254,9 +254,45 @@ Interpretation (inference):
   most of the faster interval. The factor itself was not recorded.
 - *Inference:* much of the gain comes early (+46 ants at t=9,000) and has
   mostly gone by t=16,000 (+7, n.s.).
-- *Observed, cause not investigated:* even the default now empties its store at
-  some point in 38 of 48 colonies (8 of 48 at v0.82.0).
+- *Observed:* even the default now empties its store at some point in 38 of 48
+  colonies (8 of 48 at v0.82.0). See the investigation below.
 
 Next: per the decision rule (H1 holds, H2 fails) this is a trade-off for the
 user. **Recommendation: keep 20.** The earlier recommendation to adopt 15 no
 longer applies.
+
+## Why the default store now empties (2026-12-08)
+
+Exploratory, not pre-registered. Default `queenEggTicks` 20, seeds `ab1`–`ab12`
+(24 colonies), 16,000 ticks, window 8,001–16,000. No standard errors. Raw rows:
+`bench/results/store-emptying-2026-12-08.csv` (the v0.82.0 and v0.97.1 rows are
+from the two egg-rate CSVs). Variant names in the CSV are in brackets.
+
+| code | colonies that emptied (of 24) | mean store | mean ants | eggs | combat deaths |
+|---|---|---|---|---|---|
+| v0.82.0 | 5 | 2206 | 167.5 | 353 | |
+| v0.84.2 [`v0842`] | 5 | 2357 | 196.1 | 348 | |
+| v0.89.0 [`v0890`] | 4 | 2259 | 199.8 | 350 | |
+| v0.92.0 [`v0920`] | 8 | 2234 | 200.8 | 347 | |
+| v0.94.0 [`v0940`] | 5 | 2087 | 199.5 | 346 | 232 |
+| v0.95.0, group attacks added [`v0950`] | 13 | 1840 | 210.9 | 325 | 217 |
+| v0.96.0, contact-driven raids added [`v0960`] | 20 | 1715 | 219.3 | 314 | 195 |
+| v0.97.1 | 17 | 1812 | 228.1 | 322 | 193 |
+| v0.97.1, old raid timing [`v0971old`] | 17 | 1951 | 211.8 | 328 | 212 |
+| v0.97.1, no group attacks [`join1`] | 11 | 2214 | 228.3 | 333 | 215 |
+| v0.97.1, both reverted [`both`] | 6 | 2202 | 202.5 | 344 | 232 |
+
+Overrides: old raid timing is `combatRaidBaseFactor` 1 and
+`combatRaidContactBoost` 1; no group attacks is `combatJoinMax` 1.
+
+- **Observed:** the change starts at v0.95.0. Reverting both combat changes on
+  v0.97.1 returns the store to about the v0.94.0 level.
+- *Inference:* fewer combat deaths leave a larger colony drawing on the store,
+  and the lower store then slows laying (`#queenProvisioningFactor`; eggs about
+  7% down).
+- **Not explained:** without group attacks the colony is as large as at v0.97.1
+  (228 ants) but keeps a much fuller store (2214 vs 1812). So group attacks also
+  affect the store by some route other than headcount. Not investigated.
+- Starvation stays low at v0.97.1 (0.25 deaths per colony on these seeds), and
+  the colony is larger than before. This looks like a balance trade-off, not a
+  bug. **Recommendation: change nothing.**
