@@ -16,12 +16,10 @@ yet tested. Move an entry out when it is decided or answered.
   (`docs/queen-egg-rate-experiment.md`, ab1..ab24 × 16,000 ticks), 15 gives
   +27.4 ± 3.2 window ants but only +6.7 ± 7.1 final ants, drops the mean store
   22% (fails the food test) and raises eggs only 6%. Recommendation: keep 20.
-- **Ship rest-bout variant M? (raised 2026-12-06)** v0.84.0's nurse rest bouts
-  made the run ~6% faster but raised nest clumping 0.031 → 0.041. Of nine
-  variants tried (`docs/nest-chores-experiment.md`, clumping null result),
-  M (leash-aware drift) removes about 90% of the extra clumping but keeps only
-  about two-thirds of the speedup. It is a trade-off, not a fix, so the
-  default stays v0.84.x until the user decides.
+- **Ship rest-bout variant M? (raised 2026-12-06, re-run 2026-12-08)** On
+  v0.97.1 (`docs/nest-chores-experiment.md`, 48 seeds) M cuts clumping
+  0.051 → 0.045 at no measurable speed cost, but raises the hungry-larva share
+  0.200 → 0.207, failing the no-harm test. Recommendation: do not adopt.
 
 ### Open questions (not yet tested)
 
