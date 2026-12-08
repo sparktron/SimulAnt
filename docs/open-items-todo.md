@@ -1,6 +1,8 @@
 # Open Items / TODO Plan
 
-Status checked against landed `master` at **v0.84.2** on 2026-12-06.
+Status checked against landed `master` at **v0.97.1** on 2026-12-08. Measured
+numbers below keep the release they were measured at; v0.85.0–v0.97.1 changed
+brood, queen, predation and combat behavior after most of them.
 
 ## Open questions and pending decisions
 
@@ -16,12 +18,14 @@ yet tested. Move an entry out when it is decided or answered.
     every pre-registered test.
   - Measured at v0.80.0 parameters, before the v0.83–v0.84 nest-chore and
     nurse-bout work. Those releases left ants, eggs and starvation unchanged
-    within noise, so the result should still hold.
+    within noise.
+  - Re-run before adopting: v0.85.0–v0.97.1 landed since, and the Tier 2 bench
+    (`docs/STATUS.md`) shows higher populations and fewer combat deaths.
   - 10: +83.96 ants, but starvation 1.13 per colony fails the safety bar.
   - Cost of 15: the store runs dry at least once in 20 of 48 colonies (8 at
     default), queen health 0.91 → 0.86, and combat deaths rise almost
     one-for-one with extra births.
-  - Recommendation: adopt 15. It is a balance change, so it is the user's
+  - Recommendation: re-run the A/B and adopt 15 if it still passes. It is a balance change, so it is the user's
     call. If adopted, 9,000-tick baselines shift by about +42 ants.
 - **Ship rest-bout variant M? (raised 2026-12-06)** v0.84.0's nurse rest bouts
   made the run ~6% faster but raised nest clumping 0.031 → 0.041. Of nine
@@ -181,6 +185,14 @@ yet tested. Move an entry out when it is decided or answered.
     evaporation and harvest decay. Every pure-speed release kept the replay
     hash; details per release in `docs/STATUS.md`.
 
+53. ✅ Behavior review Tier 1, items 1–6 (v0.85.0–v0.89.0): surface midden for
+    the dead, mound grows where dirt is dropped, escapable ant-lion pits, pale
+    callows and busy diggers, queen walks her chamber.
+54. ✅ Behavior review Tier 2, items 7–13 (v0.90.0–v0.97.1): local queen begging,
+    nearest-worker heir, nurses rescue stray brood, battle alarm and defenders,
+    group attacks, contact-driven raids, visible trophallaxis. Bench numbers
+    are in `docs/STATUS.md`.
+
 ## Active work
 
 - **Adopt the lagged exit scent — done in v0.74.0.** `exitScentField` defaults
@@ -221,7 +233,8 @@ yet tested. Move an entry out when it is decided or answered.
   killer (~149 deaths per colony per 9,000 ticks), but every duel is
   fight-to-the-death by design and losses are symmetric. Stopping wounded
   soldiers from auto-engaging scored +0.1 ants per colony (SE 1.7) and was
-  reverted. The combat design stays as it is.
+  reverted. These numbers predate the v0.93.0–v0.96.0 combat changes, which
+  lowered combat deaths (see `docs/STATUS.md`).
 
 - **Speed work after v0.84.2 — optional.** Next candidate: rebuild a nest
   destination field only as far as the walk needs (bounded or resumable
@@ -231,8 +244,8 @@ yet tested. Move an entry out when it is decided or answered.
 - **High-population performance — unmeasured.** Paired runs stop at 5,000–
   9,000 ticks and never reach the ant cap.
 
-Nothing is half-done at v0.84.2. Beyond the items above, planned work is the
-two pending decisions at the top and the untested questions.
+Nothing is half-done at v0.97.1. Open work is the two pending decisions and
+untested questions at the top, and the unapproved ideas below.
 
 ## Future features
 
@@ -274,6 +287,25 @@ two pending decisions at the top and the untested questions.
   (`docs/worker-heir-restore-experiment.md`, v0.81.0 params): 0.9 / 0.8 vs
   0.7 / 0.6 gives +20.63 ± 1.81 final ants (no brood, 24/24 seeds) and
   +18.02 ± 2.74 (brood heirs). Done: 0.9 / 0.8 is the default since v0.82.0.
+
+## Behavior review Tier 3 (not started)
+
+From `docs/2026-12-06-behavior-review.md`. Each needs a design note before
+code.
+
+- [ ] **14. Day/night activity rhythm.** Shares a world clock with P3 below, so
+  design the two together.
+- [ ] **15. Large prey that needs group transport.**
+- [ ] **16. Nuptial flights for breeders.** Changes what the breeder caste means,
+  so it needs the user's call.
+- [ ] **17. Forager-to-nest handoff at the entrance.** Changes foraging
+  throughput, so bench it. Related to P5 below.
+
+## Reference reading (optional)
+
+- [ ] Read the sim-relevant SimAnt manual pages still unread and add them to
+  `docs/original-simant-notes.md`: pp. 105–106, 108–110, 114–118, 123–125,
+  129–131 and 135–140 (friends and enemies).
 
 ## Real-ant candidates from the SimAnt manual
 
