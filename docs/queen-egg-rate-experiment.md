@@ -189,3 +189,26 @@ Verdicts:
 - [x] Baseline (`e20`, the default config) compared, and it reproduces E3 `free`.
 - [x] Experiment history updated (`docs/open-items-todo.md`, `docs/STATUS.md`).
 - [x] Every interpretation line marked as inference.
+
+## Re-run on v0.97.1 (2026-12-08)
+
+Why: v0.83.0–v0.97.1 changed nest chores, brood, queen movement, couriers,
+predation and combat since the run above. The user asked for a re-run before
+deciding on `queenEggTicks` 15.
+
+Pre-registration (written before any result):
+
+- Same arms, seeds (`ab1`..`ab24`), 16,000 ticks, window, harness, aggregator,
+  hypotheses H1 and H2, safety bar, dose check, mechanism check and decision
+  rule as above.
+- Sim code is v0.97.1 (`3ba7bc0`; later commits touch docs only). Runs use an
+  exported copy of the pre-registration commit. Node v24, 20 cores, 16
+  processes in parallel.
+- One change in reading: colonies are larger now, so the nest-space brake
+  (capacity 300 + dug tiles / 40) may engage, mainly in `e15` and `e10`. It is
+  recorded (`fracNestCrowdedWin`). If it engages, H1 still stands as measured,
+  but the dose result reflects the brake as well as the laying interval.
+- Disclosed smoke test: one 400-tick `e15` run on seed `smoke1`, only to check
+  that the harness still runs.
+- Prior: H1 still supported, with a smaller gain than +38 (I expect +20 to +40).
+- Raw results: `bench/results/queen-egg-rate-2026-12-08.csv`.
