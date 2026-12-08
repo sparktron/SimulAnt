@@ -1097,6 +1097,28 @@ speedup, but it is still a trade-off, not a fix. Tunnel gating (H) shows that
 tunnel occupancy is not the main cause. Repulsion (F/G) is counterproductive.
 v0.84.1 is unchanged.
 
+## Variant M re-run on v0.97.1 (pre-registered 2026-12-08)
+
+v0.85.0–v0.97.1 changed brood, queen, predation and combat behavior, so the M
+numbers above may not carry over. Arms, all from the v0.97.1 source:
+
+- `base`: unchanged.
+- `m`: after starting a bout, a nurse at least 1.5 tiles inside the brood leash
+  takes one `driftWhileHealing` step (the original M patch).
+- `nobout`: `NURSE_IDLE_BOUT_TICKS` 0, to see what the bouts still do.
+
+Probe `bench/rest-bout-ab.mjs`, 6,000 ticks, black colony, sampled every 25
+ticks over t 3,001–6,000. Outcomes: 48 seeds (ab1–ab6, w7–w48), paired. Wall
+time: 3 rounds × ab1–ab6, arms interleaved, 4 runs at a time.
+
+Adopt M only if all hold:
+
+1. The bouts still cost clumping: `base − nobout` clump > 2 SE above 0.
+2. M removes at least half of it, and `m − base` clump is > 2 SE below 0.
+3. M keeps at least half of the bout speedup (`m` wall time vs `nobout`).
+4. No harm: queen alive and ledger drift 0 everywhere; ants and hungry-larva
+   share not worse than `base` by more than 2 SE.
+
 ## Follow-ups
 
 
