@@ -11,22 +11,11 @@ yet tested. Move an entry out when it is decided or answered.
 
 ### Decisions waiting on the user
 
-- **Make `queenEggTicks` 15 the default? (raised 2026-11-30)** Default is 20.
-  A/B (`docs/queen-egg-rate-experiment.md`, ab1..ab24 × 16,000 ticks):
-  - 15: +38.17 ± 3.27 ants in ticks 8,001–16,000 (24/24 seeds), mean store
-    unchanged (+4%, n.s.), no queen deaths, starvation 0.77 per colony. Passes
-    every pre-registered test.
-  - Measured at v0.80.0 parameters, before the v0.83–v0.84 nest-chore and
-    nurse-bout work. Those releases left ants, eggs and starvation unchanged
-    within noise.
-  - Re-run before adopting: v0.85.0–v0.97.1 landed since, and the Tier 2 bench
-    (`docs/STATUS.md`) shows higher populations and fewer combat deaths.
-  - 10: +83.96 ants, but starvation 1.13 per colony fails the safety bar.
-  - Cost of 15: the store runs dry at least once in 20 of 48 colonies (8 at
-    default), queen health 0.91 → 0.86, and combat deaths rise almost
-    one-for-one with extra births.
-  - Recommendation: re-run the A/B and adopt 15 if it still passes. It is a balance change, so it is the user's
-    call. If adopted, 9,000-tick baselines shift by about +42 ants.
+- **Make `queenEggTicks` 15 the default? (raised 2026-11-30, re-run
+  2026-12-08)** Default is 20. On v0.97.1
+  (`docs/queen-egg-rate-experiment.md`, ab1..ab24 × 16,000 ticks), 15 gives
+  +27.4 ± 3.2 window ants but only +6.7 ± 7.1 final ants, drops the mean store
+  22% (fails the food test) and raises eggs only 6%. Recommendation: keep 20.
 - **Ship rest-bout variant M? (raised 2026-12-06)** v0.84.0's nurse rest bouts
   made the run ~6% faster but raised nest clumping 0.031 → 0.041. Of nine
   variants tried (`docs/nest-chores-experiment.md`, clumping null result),
@@ -36,7 +25,8 @@ yet tested. Move an entry out when it is decided or answered.
 
 ### Open questions (not yet tested)
 
-- Do e15's more frequent store stockouts cause trouble over 30,000 ticks?
+- Why does the default colony now empty its store in 38 of 48 colonies (8 of
+  48 at v0.82.0)?
 - Is there a better laying interval between 10 and 15 (e.g. 12)?
 - Does food value per pellet (E5) still matter, now that food does not limit
   population? Probably changes stores, not ant counts.
@@ -318,8 +308,9 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   scales with queen health and fedness only (`src/sim/colony.js`). Add a larval
   signal that reaches the queen through nurses, not a global brood count, and
   raises laying when larvae near maturity. Small change on existing state. The
-  laying ceiling sets population (E3 result below), so settle the
-  `queenEggTicks` 15 decision first and A/B against it.
+  laying ceiling sets population (E3 result below), and on v0.97.1
+  the food store brakes laying too (egg-rate re-run), so A/B this with the store
+  in view.
 - [ ] **P2: Minim workers in the first generation.** A new colony's first
   workers are smaller, do every worker task, and later generations grow to full
   size. Contained and visible. Define what "smaller" changes (sprite only, or
@@ -376,4 +367,5 @@ yet. Each needs a test, and anything that moves population needs an A/B.
     - Laying interval A/B (2026-11-30, `docs/queen-egg-rate-experiment.md`):
       `queenEggTicks` 15 vs 20 gives +38.17 ± 3.27 window ants (24/24 seeds)
       with the store intact; 10 gives +84 but fails the starvation bar.
-      Adoption is pending; see "Open questions and pending decisions" above.
+      Re-run at v0.97.1 fails the food test; see "Open questions and pending
+      decisions" above.

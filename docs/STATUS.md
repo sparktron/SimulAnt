@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.97.1` · **Commit:** the `v0.97.1` commit (`git log --grep v0.97.1`)
 
+## Queen egg-rate re-run — 2026-12-08, v0.97.1 (no code change)
+
+`queenEggTicks` 15 vs 20 (24 seeds × 16,000 ticks): +27.4 ± 3.2 window ants,
+mean store −22% (fails the food test), eggs only +6%. Default stays 20. Details
+in `docs/queen-egg-rate-experiment.md`.
+
 ## Behavior review Tier 2 — 2026-12-06, v0.90.0 to v0.97.1
 
 Items 7–13 of [the behavior review](2026-12-06-behavior-review.md) are done.
