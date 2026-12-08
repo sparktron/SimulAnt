@@ -212,3 +212,51 @@ Pre-registration (written before any result):
   that the harness still runs.
 - Prior: H1 still supported, with a smaller gain than +38 (I expect +20 to +40).
 - Raw results: `bench/results/queen-egg-rate-2026-12-08.csv`.
+
+### Observed (v0.97.1)
+
+All 72 runs completed from `ee8296c`. No queen deaths in any arm. Per-seed means
+of both colonies, ± SE over 24 seeds, window ticks 8,001–16,000.
+
+| metric | e20 (default) | e15 | e10 | e15 − e20 |
+|---|---|---|---|---|
+| **mean ants, window** | 227.00 ± 1.97 | 254.40 ± 2.36 | 275.70 ± 2.55 | **+27.41 ± 3.16** |
+| ants at t=9,000 | 249.33 | 295.02 | 319.15 | +45.69 ± 4.83 |
+| final ants (t=16,000) | 215.46 | 222.19 | 267.67 | +6.73 ± 7.10 |
+| **mean food stored, window** | 1817 ± 57 | 1411 ± 65 | 1283 ± 56 | **−407 ± 96** |
+| eggs laid, window | 321.7 | 340.3 | 415.1 | +18.6 ± 8.3 |
+| mean queen health, window | 0.92 | 0.88 | 0.83 | −0.05 |
+| deaths, combat (window) | 195.3 | 245.4 | 265.8 | +50.1 ± 6.2 |
+| deaths, starvation (per colony) | 0.25 | 0.83 | 0.33 | +0.58 ± 0.59 |
+| colonies (of 48) with an empty store at least once | 38 | 47 | 48 | |
+| starvation deaths, worst colony | 3 | 30 | 5 | |
+| lowest final ants of any colony | 142 | 154 | 180 | |
+| colonies where the nest-space brake engaged | 0 | 0 | 33 | |
+
+Verdicts:
+
+- **H1 (population): supported.** +27.41 ± 3.16 window ants (+12%), better on
+  23 of 24 seeds.
+- **H2 (food balance): refuted.** Mean window store −22.4%, beyond the −10% bar
+  and more than 2 SE. (It was +4.1% at v0.82.0.)
+- **Safety: passed.** No queen deaths; starvation 0.83 per colony (< 1), though
+  one colony lost 30 ants.
+- **Dose:** `e10 − e15` = +21.30 ± 3.23.
+- **Mechanism check: failed.** Window eggs `e15` / `e20` = 1.058 (needs 1.10).
+- **Prior:** the gain fell inside the expected +20 to +40. I did not expect H2
+  to fail.
+
+Interpretation (inference):
+
+- *Inference:* in the second half, the laying interval is no longer the main
+  limit at 15. The queen's laying slows as the store falls below target
+  (`#queenProvisioningFactor`), and the thinner store at `e15` probably cancels
+  most of the faster interval. The factor itself was not recorded.
+- *Inference:* much of the gain comes early (+46 ants at t=9,000) and has
+  mostly gone by t=16,000 (+7, n.s.).
+- *Observed, cause not investigated:* even the default now empties its store at
+  some point in 38 of 48 colonies (8 of 48 at v0.82.0).
+
+Next: per the decision rule (H1 holds, H2 fails) this is a trade-off for the
+user. **Recommendation: keep 20.** The earlier recommendation to adopt 15 no
+longer applies.
