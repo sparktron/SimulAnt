@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-06 · **Branch:** `master` · **Release:** `v0.97.1` · **Commit:** the `v0.97.1` commit (`git log --grep v0.97.1`)
 
+## Rest-bout variant M re-run — 2026-12-08, v0.97.1 (no code change)
+
+48 seeds: clumping 0.051 → 0.045, but hungry-larva share 0.200 → 0.207 (fails
+the pre-registered no-harm test). Recommendation: do not adopt. Details in
+`docs/nest-chores-experiment.md`.
+
 ## Why the food store now empties — 2026-12-08, v0.97.1 (no code change)
 
 The default colony's store runs empty more often because of the combat changes:

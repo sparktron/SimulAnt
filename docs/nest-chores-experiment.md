@@ -1119,6 +1119,30 @@ Adopt M only if all hold:
 4. No harm: queen alive and ledger drift 0 everywhere; ants and hungry-larva
    share not worse than `base` by more than 2 SE.
 
+### Observed (v0.97.1)
+
+Raw rows: `bench/results/rest-bout-m-2026-12-08.csv`. Δ ± SE, paired.
+
+| metric | base | m | nobout | base − nobout | m − base |
+|---|---|---|---|---|---|
+| clump share | 0.051 | 0.045 | 0.041 | +0.0096 ± 0.0036 | −0.0062 ± 0.0029 |
+| hungry-larva share | 0.200 | 0.207 | 0.189 | +0.0110 ± 0.0025 | +0.0072 ± 0.0025 |
+| ants | 216.6 | 217.7 | 218.2 | −1.6 ± 2.7 | +1.1 ± 2.7 |
+| eggs | 258.5 | 257.2 | 255.6 | +2.9 ± 2.7 | −1.3 ± 2.5 |
+| wall time | | | | −6.9% ± 1.9 | −2.5% ± 3.1 |
+
+1. **Pass.** The bouts still add clumping (about 2.7 SE).
+2. **Pass, barely.** M removes 65% of it (2.1 SE).
+3. **Pass.** M is no slower than `base` within noise. (It measured slower than
+   the bouts alone at v0.84.1, so do not read the −2.5% as a gain.)
+4. **Fail.** Hungry-larva share is 0.0072 worse than `base` (2.9 SE). Queen
+   alive everywhere, no extra starvation, ants unchanged. One `m` seed (ab6)
+   showed ledger drift 0.000094; *inference:* that is the discarded remainder
+   of a nearly empty pellet (`amount <= 0.0001`), not a leak.
+
+**Recommendation: do not adopt M.** It fails the no-harm test, and the gain is
+small: clumped ants go from 5.1% to 4.5% of deep ants. The default stays.
+
 ## Follow-ups
 
 
