@@ -9,9 +9,9 @@ Justin McCormick, based largely on E. O. Wilson and Bert Hölldobler's *The Ants
   page numbers are given as `p.N`. Part 1 only: Tutorial, The Basics, Controlling
   SimAnt, Menus (pp. 45-48), Windows (Select a Game through Status, pp. 49-73),
   and Strategies (pp. 74-76). Part 2 (real ant
-  biology) was skimmed selectively, see section 9b. **Not read:** Strategies
-  pp. 77+, Part 2 pp. 80-88, 93-97, 108-110, 114-118, 121, 123-125, 129-131,
-  135-148.
+  biology) was skimmed selectively, see section 9b. **Not read:** Part 2
+  pp. 80-88, 93-97, 105-106, 108-110, 114-118, 123-125, 129-131, 134-148, and
+  Part 3 (pp. 149-164). Part 4 (pp. 165-176) is glossary, bibliography, index.
 - **[seen]**: observed by me running the archive.org DOSBox build in Chrome.
 - **[src]**: secondary sources (COMPUTE! reviews, Wikipedia). Superseded by
   [manual] wherever both exist.
