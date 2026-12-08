@@ -275,6 +275,38 @@ two pending decisions at the top and the untested questions.
   0.7 / 0.6 gives +20.63 ± 1.81 final ants (no brood, 24/24 seeds) and
   +18.02 ± 2.74 (brood heirs). Done: 0.9 / 0.8 is the default since v0.82.0.
 
+## Real-ant candidates from the SimAnt manual
+
+From section 9b of `docs/original-simant-notes.md`, checked against v0.97.1 by
+text search and spot reads. Listed in priority order (player-visible or
+behavioral value against cost and balance risk). None is approved or measured
+yet. Each needs a test, and anything that moves population needs an A/B.
+
+- [ ] **P1: Larval feedback on the queen's egg rate.** Now: `eggProgress`
+  scales with queen health and fedness only (`src/sim/colony.js`). Add a larval
+  signal that reaches the queen through nurses, not a global brood count, and
+  raises laying when larvae near maturity. Small change on existing state. The
+  laying ceiling sets population (E3 result below), so settle the
+  `queenEggTicks` 15 decision first and A/B against it.
+- [ ] **P2: Minim workers in the first generation.** A new colony's first
+  workers are smaller, do every worker task, and later generations grow to full
+  size. Contained and visible. Define what "smaller" changes (sprite only, or
+  carry, health and upkeep too). First check how often a run actually starts
+  from a founding queen, which decides how much players would see it.
+- [ ] **P3: Foraging temperature band.** The sim has no temperature. Add a
+  deterministic day or season temperature and let ants leave the nest only
+  inside the band. Rain would stop foraging if weather is added later. This
+  cuts food income, so it needs a balance sweep.
+- [ ] **P4: Move brood between chambers by temperature.** Depends on P3 plus a
+  depth-dependent nest temperature. Nurses already carry and spread brood, so
+  the new part is choosing the tile by temperature. Humidity (drier pupae) is
+  out of scope.
+- [ ] **P5: Trophallaxis as the only food distribution channel.** Now:
+  trophallaxis is a small survival release and adults mainly eat from the nest
+  store. Replacing that rewires the tuned food economy and risks starvation, for
+  little visible gain since feeding pairs already show in the nest. Do last, if
+  at all.
+
 ## Pheromone roadmap (next forward lever)
 
 12. **Two-pheromone recruitment** (`docs/pheromone-strategy.md` future-direction #3) — ❌ TESTED, NET-NEGATIVE
