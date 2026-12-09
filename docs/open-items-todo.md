@@ -16,10 +16,6 @@ yet tested. Move an entry out when it is decided or answered.
   (`docs/queen-egg-rate-experiment.md`, ab1..ab24 × 16,000 ticks), 15 gives
   +27.4 ± 3.2 window ants but only +6.7 ± 7.1 final ants, drops the mean store
   22% (fails the food test) and raises eggs only 6%. Recommendation: keep 20.
-- **Ship rest-bout variant M? (raised 2026-12-06, re-run 2026-12-08)** On
-  v0.97.1 (`docs/nest-chores-experiment.md`, 48 seeds) M cuts clumping
-  0.051 → 0.045 at no measurable speed cost, but raises the hungry-larva share
-  0.200 → 0.207, failing the no-harm test. Recommendation: do not adopt.
 
 ### Open questions (not yet tested)
 
@@ -35,6 +31,12 @@ yet tested. Move an entry out when it is decided or answered.
   levels were not tested.
 - Do queens die under stress (famine, raids)? The natural census found none
   in normal runs.
+
+### Decided: not adopted
+
+- **Rest-bout variant M (decided 2026-12-08).** On v0.97.1 (48 seeds) it cut
+  clumping 0.051 → 0.045 but raised the hungry-larva share 0.200 → 0.207,
+  failing the no-harm test (`docs/nest-chores-experiment.md`).
 
 ## Completed
 
