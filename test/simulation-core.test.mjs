@@ -734,7 +734,9 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // ant.enemyContact).
   // v0.97.0: underground feeders hold face to face 3-5 ticks (save gains
   // ant feedHold/feedCooldown).
-  assert.equal(replayHash, 4040702376);
+  // v0.98.0: save gains largePrey. Behaviour is unchanged with no beetle on the
+  // map: without that field the hash is still 4040702376.
+  assert.equal(replayHash, 994974984);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

@@ -17,6 +17,8 @@ import * as steering from './steering.js';
 import * as navigation from './navigation.js';
 import * as vitals from './vitals.js';
 import { movementAction, STAY_ACTION } from './action-result.js';
+import { depositCarrierTrail } from './trail.js';
+import { takeHold, LARGE_PREY_DEFAULTS } from '../systems/LargePreySystem.js';
 
 // Per-tick chance (scaled by enemySeekBias) that a fit, patrolling soldier
 // sets off on a raid toward the rival nest. At bias 0.5 that is 1%/tick, so a
@@ -414,46 +416,7 @@ export function carryFood(ant, world, colony, rng, config, context) {
   }
 
   const distToNest = context.entrance ? Math.hypot(ant.x - context.entrance.x, ant.y - context.entrance.y) : 0;
-  // Deposit scales up with distance from the nest so the gradient points
-  // outward: strong near the food source, weak near the entrance.
-  // Foragers following the gradient are naturally pulled toward food.
-  const trailScale = Math.min(
-    config.maxFoodTrailScale ?? 4.0,
-    1 + distToNest * (config.foodTrailDistanceScale ?? 1.0) * 0.05,
-  );
-  // Fade IN the deposit over the first foodDepositMinDistance tiles, so
-  // carriers don't build a pheromone hotspot at the entrance. Without
-  // this, all returning ants funnel through the same few entrance tiles
-  // and stack deposits there — creating a local maximum that pulls
-  // searchers BACK to the nest instead of out to the food source.
-  const foodFadeRadius = config.foodDepositMinDistance ?? 8;
-  const entranceFadeFraction = foodFadeRadius > 0
-    ? Math.min(1, Math.max(0, distToNest / foodFadeRadius))
-    : 1;
-  // Adaptive recruitment decay (config.adaptiveTrail): a carrier's trail-laying
-  // strength starts high at pickup (seeded in pickUpPellet*, richer sources →
-  // higher budget) and decays each tick on the way home. Ants that march
-  // straight back from a rich live cluster lay a strong corridor; ants that
-  // wander, or returned from a marginal/depleting source, lay almost nothing —
-  // so trails to dead sources fade fast and the field consolidates onto the
-  // clusters ants are actually still harvesting. Default off = identity factor.
-  let recruitFactor = 1;
-  if (config.adaptiveTrail) {
-    ant._recruitBudget = (ant._recruitBudget ?? 0) * (config.recruitDecayPerStep ?? 0.97);
-    recruitFactor = ant._recruitBudget;
-  }
-  // Never lay a food trail on an in-nest/underground tile (review bug #7): if a
-  // carrier reaches here via the nest fall-through (no drop point + blocked
-  // shaft), depositing here paints a ghost corridor in the tunnels that pulls
-  // searchers at a spot no food was ever found. Food trails are a surface signal.
-  if (config.enablePheromones !== false && !context.inNest && entranceFadeFraction > 0 && recruitFactor > 0) {
-    world.depositToFood(
-      context.idx,
-      config.depositFood * trailScale * entranceFadeFraction * recruitFactor,
-      config.pheromoneMaxClamp,
-      colony.id,
-    );
-  }
+  depositCarrierTrail(ant, world, colony, config, context.idx, distToNest, context.inNest);
 
   // Follow the existing food trail back to the nest so all returners share
   // a single corridor instead of cutting their own diagonal shortcuts.
@@ -887,4 +850,30 @@ export function forageSearch(ant, world, colony, rng, config, context) {
   }
   if (!didMove) didMove = steering.moveByPheromone(ant, world, rng, config, 'food', context.entrance);
   return movementAction(didMove);
+}
+
+/**
+ * A surface forager that can see large prey goes to it in preference to
+ * pellets, and takes hold once adjacent. Null when there is none to join.
+ */
+export function joinLargePrey(ant, world, colony, rng, config, context) {
+  if (context.inNest || ant.workFocus !== 'forage' || vitals.isLowHealth(ant)) return null;
+  const maxHolders = config.largePreyMaxHolders ?? LARGE_PREY_DEFAULTS.largePreyMaxHolders;
+  const radius = config.foodVisionRadius;
+  for (const item of world.largePrey ?? []) {
+    if (item.holders.length >= maxHolders) continue;
+    if (item.colonyId && item.colonyId !== colony.id) continue;
+    const dx = item.x - ant.x;
+    const dy = item.y - ant.y;
+    if (dx * dx + dy * dy > radius * radius) continue;
+    if (!world.hasClearFoodSight(ant.x, ant.y, item.x, item.y)) continue;
+    ant.failedSurfaceFoodSearchTicks = 0;
+    if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) {
+      takeHold(item, ant, colony);
+      return STAY_ACTION;
+    }
+    ant.state = 'FORAGE_SEARCH';
+    return movementAction(steering.moveToward(ant, world, item.x, item.y, rng));
+  }
+  return null;
 }

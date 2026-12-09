@@ -32,6 +32,7 @@ import { ColonyStats } from './ColonyStats.js';
 import { FoodEconomySystem } from './systems/FoodEconomySystem.js';
 import { CombatSystem } from './systems/CombatSystem.js';
 import { AntLionSystem } from './systems/AntLionSystem.js';
+import { LargePreySystem } from './systems/LargePreySystem.js';
 
 const SURFACE_DEPOSIT_RATIO = 0.7;
 const BLACK_NEST_X_FRACTION = 0.25;
@@ -148,6 +149,7 @@ export class SimulationCore {
     this.spawnFoodCluster(contestedFoodX, this.world.nestY - 25, BOOT_RADIUS, BOOT_PELLETS);
     this.antLionSystem = new AntLionSystem(this.world, this.seed);
     this.antLionSystem.populate();
+    this.largePreySystem = this.#createLargePreySystem();
     this.tick = 0;
   }
 
@@ -173,6 +175,7 @@ export class SimulationCore {
       config,
     });
 
+    this.largePreySystem.update(config);
     this.antLionSystem.update([this.colony, this.rivalColony], config);
 
     // Record stats every 30 ticks (~1 sim second). Passing the world lets
@@ -181,6 +184,17 @@ export class SimulationCore {
     if (this.tick % 30 === 0) {
       this.stats.record(this.tick, this.colony, this.world);
     }
+  }
+
+  /** Drops large prey at a surface tile (replaces any already on the map). */
+  dropLargePrey(x, y, config) {
+    return this.largePreySystem.dropAt(x, y, config);
+  }
+
+  #createLargePreySystem() {
+    return new LargePreySystem(this.world, this.seed, [this.colony, this.rivalColony], (x, y) => {
+      this.foodPellets.push(new FoodPellet(`pellet-${this.nextPelletId++}`, x, y, DEFAULT_PELLET_NUTRITION));
+    });
   }
 
   getPatchState(x, y) {
@@ -343,6 +357,7 @@ export class SimulationCore {
         });
         this.world.markFieldsDirty();
         this.foodPellets = this.foodPellets.filter((pellet) => !erasedCells.has(`${pellet.x},${pellet.y}`));
+        this.largePreySystem.removeWhere((item) => erasedCells.has(`${item.x},${item.y}`));
         break;
       }
       case 'dig':
@@ -413,6 +428,7 @@ export class SimulationCore {
    */
   clearWorld() {
     this.antLionSystem.clear();
+    this.largePreySystem.clear();
     this.world.initializeTerrain();
     this.world.carveStarterNestAt(this.rivalColony.homeX, this.rivalColony.homeY);
     // Mutate in place: the tick pipeline and colonies share these arrays.
@@ -467,6 +483,7 @@ export class SimulationCore {
       stats: this.stats.serialize(),
       combat: this.combatSystem.serialize(),
       antLions: this.antLionSystem.serialize(),
+      largePrey: this.largePreySystem.serialize(),
       bootFoodTotal: this.bootFoodTotal,
       foodEconomy: this.foodEconomySystem.serialize(),
       state,
@@ -621,6 +638,9 @@ export class SimulationCore {
     if (data.antLions) this.antLionSystem.load(data.antLions);
     else this.antLionSystem.populate();
     this.antLionSystem.relinkPrey([this.colony, this.rivalColony]);
+    this.largePreySystem = this.#createLargePreySystem();
+    if (data.largePrey) this.largePreySystem.load(data.largePrey);
+    this.largePreySystem.relinkHolders();
   }
 
   #syncMacroHomeTerritory() {

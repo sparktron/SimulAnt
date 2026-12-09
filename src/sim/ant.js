@@ -237,6 +237,9 @@ export class Ant {
     // Id of the ant-lion pit holding this ant (0 when free). Owned by
     // AntLionSystem, which serializes the trap and relinks it on load.
     this.trappedBy = 0;
+    // Id of the large prey this ant is dragging (0 when none). Owned by
+    // LargePreySystem, which serializes the haul and relinks it on load.
+    this.haulingPreyId = 0;
     this.raiding = false;
     // Set while a hurt forager is recovering in the nest (HEAL_IN_NEST).
     this._recoveringInNest = false;
@@ -267,6 +270,13 @@ export class Ant {
       // Struggling in an ant-lion funnel: AntLionSystem moves the ant and
       // rolls its escape; the ant itself makes no decisions or rng draws.
       this.state = 'TRAPPED';
+      vitals.applyVitals(this, colony, config, context.dt, false, context.inNest);
+      return;
+    }
+    if (this.haulingPreyId) {
+      // Gripping large prey: LargePreySystem moves the ant with the item.
+      this.state = 'HAUL';
+      if (this.#resolveHazard(world, colony, rng, config, context.idx)) return;
       vitals.applyVitals(this, colony, config, context.dt, false, context.inNest);
       return;
     }
@@ -499,6 +509,9 @@ export class Ant {
     if (context.inNest && context.entrance) {
       return decisions.foragerExitNest(this, world, colony, rng, config, context);
     }
+
+    const preyAction = decisions.joinLargePrey(this, world, colony, rng, config, context);
+    if (preyAction) return preyAction;
 
     const visible = colony.findVisiblePellet(this.x, this.y, config.foodVisionRadius);
     if (visible) {

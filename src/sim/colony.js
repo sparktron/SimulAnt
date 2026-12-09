@@ -628,7 +628,7 @@ export class Colony {
     if (holdMax <= 0 || donor._feedHoldLeft > 0 || recipient._feedHoldLeft > 0
         || donor._feedCooldown > 0 || recipient._feedCooldown > 0) return;
     if (!this.world.isUndergroundTile(recipient.x, recipient.y) || !this.world.isUndergroundTile(donor.x, donor.y)) return;
-    for (const ant of [donor, recipient]) if (ant.inDuel || ant.trappedBy) return;
+    for (const ant of [donor, recipient]) if (ant.inDuel || ant.trappedBy || ant.haulingPreyId) return;
     const ticks = holdMin + this.rng.int(holdMax - holdMin + 1);
     if (ticks <= 0) return;
     for (const [ant, other] of [[donor, recipient], [recipient, donor]]) {
@@ -988,7 +988,7 @@ export class Colony {
     const breederDelay = config.queenSuccessionBreederDelayTicks ?? 30;
     const breederCost = config.queenSuccessionBreederFoodCost ?? 20;
     if (elapsed >= breederDelay && this.foodStored >= breederCost) {
-      const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && !ant.trappedBy && ant.role === 'breeder'
+      const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && !ant.trappedBy && !ant.haulingPreyId && ant.role === 'breeder'
         && ant.health >= minHealth && this.world.isUndergroundTile(ant.x, ant.y));
       if (heirIdx !== -1) {
         this.consumeFromStore(breederCost);
@@ -1007,7 +1007,7 @@ export class Colony {
     // combat death of an ant no longer in the colony.
     // v0.91.0: the heir is the eligible worker nearest the royal chamber by
     // walking distance, and it walks there before it takes the throne.
-    const minHealthOk = (ant) => ant.alive && !ant.inDuel && !ant.trappedBy && ant.role === 'worker'
+    const minHealthOk = (ant) => ant.alive && !ant.inDuel && !ant.trappedBy && !ant.haulingPreyId && ant.role === 'worker'
       && ant.health >= minHealth;
     let heir = this.queenHeirId == null ? null : this.ants.find((ant) => ant.id === this.queenHeirId);
     if (heir && !minHealthOk(heir)) heir = null;
@@ -1099,7 +1099,7 @@ export class Colony {
       if (!alarmed) continue;
       for (const ant of this.ants) {
         if (defenders >= maxDefenders) return;
-        if (!ant.alive || ant.role !== 'worker' || ant.inDuel || ant.trappedBy || ant.carrying?.type
+        if (!ant.alive || ant.role !== 'worker' || ant.inDuel || ant.trappedBy || ant.haulingPreyId || ant.carrying?.type
             || ant.workFocus === 'forage' || ant._defenderUntil > ant.stepCounter
             || !world.isUndergroundTile(ant.x, ant.y)
             || Math.hypot(ant.x - entrance.x, ant.y - entrance.y) > mouthRadius

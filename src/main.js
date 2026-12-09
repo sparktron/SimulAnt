@@ -95,6 +95,14 @@ const state = {
     // Diggers forage instead while the store is below this × foodStoreTarget.
     diggerFamineStoreRatio: 0.25,
     foragerScoutChance: 0.001,
+    // Large prey (docs/large-prey-design.md). Off: no natural beetles; the
+    // "Drop beetle" button still works.
+    largePreyEnabled: false,
+    largePreyIntervalTicks: 1500,
+    largePreyPieces: 15,
+    largePreyMinHolders: 2,
+    largePreyMaxHolders: 6,
+    largePreyIdleTicks: 600,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow
@@ -522,6 +530,14 @@ const controls = createControls(state, {
       y: Math.min(simCore.world.nestY - 1, Math.floor(surfaceRenderer.cameraY)),
     };
     simCore.spawnFoodCluster(point.x, point.y, 8, 12);
+  },
+  dropLargePreyAtCursor: () => {
+    if (viewManager.getCurrent() !== VIEW.SURFACE) return;
+    const point = state.cursor.surface ?? {
+      x: Math.floor(surfaceRenderer.cameraX),
+      y: Math.min(simCore.world.nestY - 1, Math.floor(surfaceRenderer.cameraY)),
+    };
+    simCore.dropLargePrey(point.x, point.y, state.config);
   },
   starveSelectedAnt: () => {
     const ant = simCore.findAntById(state.selectedAntId);
