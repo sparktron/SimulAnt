@@ -1,5 +1,5 @@
 /*
-    Large prey: one dead beetle that several foragers drag home together.
+    Large prey: one dead beetle or caterpillar that several foragers drag home together.
     See docs/large-prey-design.md.
 
     - The item is not a FoodPellet. It covers one tile and breaks into ordinary
@@ -23,13 +23,21 @@ export const LARGE_PREY_DEFAULTS = Object.freeze({
   largePreyEnabled: true,
   largePreyIntervalTicks: 1500,
   largePreyPieces: 15,
+  largePreyCaterpillarPieces: 8,
   largePreyMinHolders: 2,
   largePreyMaxHolders: 6,
   largePreyIdleTicks: 600,
 });
 
-// Ticks per tile for a single pair of hands: n holders move it every 8 / n ticks.
-const HAUL_TICKS_PER_TILE = 8;
+// Ticks per tile for a single pair of hands: n holders move it every
+// ticksPerTile / n ticks. A caterpillar is lighter than a beetle. `pieces` names
+// the config key that sets how many pieces it breaks into.
+export const PREY_KINDS = Object.freeze({
+  beetle: { ticksPerTile: 8, piecesKey: 'largePreyPieces' },
+  caterpillar: { ticksPerTile: 5, piecesKey: 'largePreyCaterpillarPieces' },
+});
+// Share of natural spawns that are caterpillars.
+const CATERPILLAR_CHANCE = 0.4;
 // The item breaks up once it is this close to an entrance.
 const ARRIVAL_DISTANCE = 2;
 const SPAWN_MIN_DISTANCE = 30;
@@ -97,7 +105,9 @@ export class LargePreySystem {
       const entrance = colony.nearestEntrance(colony.homeX, colony.homeY);
       const x = Math.round((entrance?.x ?? colony.homeX) + Math.cos(angle) * distance);
       const y = Math.round((entrance?.y ?? colony.homeY) + Math.sin(angle) * distance);
-      if (this.#isOpenGround(x, y)) return this.#add(x, y, config);
+      if (this.#isOpenGround(x, y)) {
+        return this.#add(x, y, config, this.rng.chance(CATERPILLAR_CHANCE) ? 'caterpillar' : 'beetle');
+      }
     }
     return null;
   }
@@ -106,12 +116,12 @@ export class LargePreySystem {
    * Debug/player drop at a chosen tile. There is only ever one item, so a
    * second drop replaces the first. Returns null on blocked ground.
    */
-  dropAt(x, y, config = {}) {
+  dropAt(x, y, config = {}, kind = 'beetle') {
     const tx = Math.round(x);
     const ty = Math.min(this.world.nestY - 1, Math.round(y));
     if (!this.#isGroundTile(tx, ty)) return null;
     this.clear();
-    return this.#add(tx, ty, config);
+    return this.#add(tx, ty, config, kind);
   }
 
   /** Removes items on erased tiles without leaving food behind. */
@@ -142,6 +152,7 @@ export class LargePreySystem {
       if (!this.#isGroundTile(item?.x, item?.y) || !(item.pieces > 0) || !Number.isInteger(item.id)) continue;
       this.items.push({
         id: item.id,
+        kind: item.kind in PREY_KINDS ? item.kind : 'beetle',
         x: item.x,
         y: item.y,
         pieces: Math.floor(item.pieces),
@@ -180,12 +191,15 @@ export class LargePreySystem {
     }
   }
 
-  #add(x, y, config) {
+  #add(x, y, config, kind = 'beetle') {
+    if (!(kind in PREY_KINDS)) kind = 'beetle';
+    const piecesKey = PREY_KINDS[kind].piecesKey;
     const item = {
       id: this.nextId++,
+      kind,
       x,
       y,
-      pieces: Math.max(1, Math.floor(config.largePreyPieces ?? LARGE_PREY_DEFAULTS.largePreyPieces)),
+      pieces: Math.max(1, Math.floor(config[piecesKey] ?? LARGE_PREY_DEFAULTS[piecesKey])),
       colonyId: null,
       holders: [],
       idleTicks: 0,
@@ -229,7 +243,7 @@ export class LargePreySystem {
   }
 
   #haul(item, colony, holders, settings) {
-    item.progress += holders.length / HAUL_TICKS_PER_TILE;
+    item.progress += holders.length / PREY_KINDS[item.kind].ticksPerTile;
     if (item.progress < 1) return;
     item.progress -= 1;
 

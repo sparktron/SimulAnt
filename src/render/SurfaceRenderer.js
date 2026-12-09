@@ -231,28 +231,31 @@ export class SurfaceRenderer {
     for (const item of this.world.largePrey || []) {
       const cx = item.x + 0.5;
       const cy = item.y + 0.5;
-      ctx.strokeStyle = '#14261c';
-      ctx.lineWidth = 0.3;
-      ctx.beginPath();
-      for (const side of [-1, 1]) {
-        for (const leg of [-0.9, 0, 0.9]) {
-          ctx.moveTo(cx + side * 0.8, cy + leg * 0.8);
-          ctx.lineTo(cx + side * 2.2, cy + leg * 1.5);
+      if (item.kind === 'caterpillar') this.#drawCaterpillarBody(ctx, cx, cy);
+      else {
+        ctx.strokeStyle = '#14261c';
+        ctx.lineWidth = 0.3;
+        ctx.beginPath();
+        for (const side of [-1, 1]) {
+          for (const leg of [-0.9, 0, 0.9]) {
+            ctx.moveTo(cx + side * 0.8, cy + leg * 0.8);
+            ctx.lineTo(cx + side * 2.2, cy + leg * 1.5);
+          }
         }
+        ctx.stroke();
+        ctx.fillStyle = '#2fae78';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 0.3, 1.4, 1.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#14261c';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 1.9, 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(cx - 0.12, cy - 1.2, 0.24, 3.3);
+        ctx.fillStyle = '#c4f5da';
+        ctx.fillRect(cx - 0.9, cy - 0.6, 0.35, 1.2);
       }
-      ctx.stroke();
-      ctx.fillStyle = '#2fae78';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 0.3, 1.4, 1.9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#14261c';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 1.9, 0.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(cx - 0.12, cy - 1.2, 0.24, 3.3);
-      ctx.fillStyle = '#c4f5da';
-      ctx.fillRect(cx - 0.9, cy - 0.6, 0.35, 1.2);
 
       ctx.fillStyle = item.colonyId === 'red' ? '#d93828' : '#101010';
       for (let i = 0; i < item.holders.length; i += 1) {
@@ -267,6 +270,34 @@ export class SurfaceRenderer {
         ctx.fill();
       }
     }
+  }
+
+  // A fat green caterpillar lying across the tile: six segments, a dark head
+  // on the left, a pale stripe along the back and tiny legs underneath.
+  #drawCaterpillarBody(ctx, cx, cy) {
+    ctx.strokeStyle = '#2a3a14';
+    ctx.lineWidth = 0.25;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const x = cx - 2.1 + i * 0.85;
+      ctx.moveTo(x, cy + 0.5);
+      ctx.lineTo(x - 0.15, cy + 1.2);
+    }
+    ctx.stroke();
+    for (let i = 5; i >= 0; i -= 1) {
+      const x = cx - 2.1 + i * 0.85;
+      ctx.fillStyle = i % 2 === 0 ? '#9ccc3c' : '#7fb52a';
+      ctx.beginPath();
+      ctx.arc(x, cy, 0.75 - i * 0.03, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#d8ef9a';
+    ctx.fillRect(cx - 2.1, cy - 0.35, 4.25, 0.25);
+    ctx.fillStyle = '#4a2b12';
+    ctx.beginPath();
+    ctx.arc(cx - 2.75, cy, 0.8, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   #drawAntLions(ctx) {

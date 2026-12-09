@@ -1,19 +1,22 @@
 # Current Status
 
-**Updated:** 2026-12-09 · **Branch:** `master` · **Release:** `v0.99.0` · **Commit:** the `v0.99.0` commit (`git log --grep v0.99.0`)
+**Updated:** 2026-12-09 · **Branch:** `master` · **Release:** `v0.100.0` · **Commit:** the `v0.100.0` commit (`git log --grep v0.100.0`)
 
-## Large prey with group transport — v0.98.0, on by default in v0.99.0
+## Large prey with group transport — v0.98.0, on by default in v0.99.0, caterpillar in v0.100.0
 
 Foragers drag a dead beetle home together. Details in
 `docs/large-prey-design.md`; the A/B (24 seeds) passed every criterion with no
 measurable effect on ants or food.
 
-- **Spawning:** on by default since v0.99.0. A beetle appears on its own 30–60
+- **Caterpillar (v0.100.0):** a second kind of large prey. Lighter: 8 pieces
+  (`largePreyCaterpillarPieces`) and 5 ticks per tile per holder instead of 8.
+  About 40% of natural spawns; saves without a `kind` load as beetles.
+- **Spawning:** on by default since v0.99.0. A beetle or caterpillar appears on its own 30–60
   tiles from a random colony, `largePreyIntervalTicks` (1,500) ticks after the
   last one is gone; one on the map at a time. `largePreyEnabled` gates only this
   and has no switch in the panel (edit `src/main.js`).
-- **Drop beetle** button (More actions, surface view, no hotkey): drops one at
-  the last map position, replacing any beetle on the map. It is hauled even
+- **Drop beetle** / **Drop caterpillar** buttons (More actions, surface view, no
+  hotkey): drop one at the last map position, replacing any prey on the map. It is hauled even
   with `largePreyEnabled` off.
 - **Haul:** 2–6 holders; speed is holders/8 tiles per tick. At the entrance it
   breaks into `largePreyPieces` (15) pieces: one load per holder, the rest as
@@ -22,7 +25,8 @@ measurable effect on ants or food.
 - **Params** (PARAMS → Food Economy, advanced): Large Prey Interval
   (`largePreyIntervalTicks`), Large Prey Pieces (`largePreyPieces`), Haul Min
   Holders (`largePreyMinHolders`, 2), Haul Max Holders (`largePreyMaxHolders`, 6),
-  Haul Idle Limit (`largePreyIdleTicks`).
+  Haul Idle Limit (`largePreyIdleTicks`), Caterpillar Pieces
+  (`largePreyCaterpillarPieces`, 8).
 - The in-app HELP panel (H) describes the same.
 
 ## Rest-bout variant M re-run — 2026-12-08, v0.97.1 (no code change)

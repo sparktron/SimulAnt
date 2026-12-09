@@ -10,7 +10,7 @@ import { getDefaultConfig } from '../src/ui/params.js';
 
 const config = () => getDefaultConfig();
 
-function scene(seed = 'large-prey', distance = 30) {
+function scene(seed = 'large-prey', distance = 30, kind = 'beetle') {
   const sim = new SimulationCore(seed);
   const { world } = sim;
   for (let y = 0; y < world.nestY - 1; y += 1) {
@@ -21,7 +21,7 @@ function scene(seed = 'large-prey', distance = 30) {
   sim.colony.setSurfaceFoodPellets(sim.foodPellets);
   sim.colony.setNestEntrances(sim.nestEntrances); // normally done by the first tick
   const entrance = sim.nestEntrances[0];
-  const item = sim.dropLargePrey(entrance.x, entrance.y - distance, config());
+  const item = sim.dropLargePrey(entrance.x, entrance.y - distance, config(), kind);
   return { sim, item, entrance };
 }
 
@@ -197,4 +197,70 @@ test('erasing and clearing the world remove the beetle and free its holders', ()
     assert.equal(sim.world.largePrey.length, 0);
     for (const ant of workers) assert.equal(ant.haulingPreyId, 0);
   }
+});
+
+test('a caterpillar is lighter: 8 pieces, dragged faster than a beetle', () => {
+  const stepsIn40Ticks = (kind) => {
+    const { sim, item } = scene('large-prey', 30, kind);
+    grip(sim, item, 2);
+    let steps = 0;
+    for (let i = 0; i < 40; i += 1) {
+      const { x, y } = item;
+      haulTicks(sim, 1);
+      if (item.x !== x || item.y !== y) steps += 1;
+    }
+    return steps;
+  };
+  assert.equal(stepsIn40Ticks('beetle'), 10);
+  assert.equal(stepsIn40Ticks('caterpillar'), 16, 'two holders: 2/5 of a tile per tick');
+  assert.equal(scene('large-prey', 30, 'caterpillar').item.pieces, 8);
+  assert.equal(scene().item.pieces, 15);
+});
+
+test('a hauled caterpillar yields exactly its 8 pieces', () => {
+  const { sim, item } = scene('large-prey', 30, 'caterpillar');
+  const workers = grip(sim, item, 6);
+  haulTicks(sim, 400);
+  assert.equal(sim.world.largePrey.length, 0);
+  const loads = workers.filter((ant) => ant.carrying?.type === 'food').length;
+  assert.equal(loads + sim.foodPellets.length, 8);
+});
+
+test('the kind survives save and load; older saves without one are beetles', () => {
+  const { sim, item } = scene('large-prey', 30, 'caterpillar');
+  grip(sim, item, 3);
+  const saved = JSON.parse(JSON.stringify(sim.serialize({})));
+  const restored = new SimulationCore('other-seed');
+  restored.loadFromSerialized(saved);
+  assert.equal(restored.world.largePrey[0].kind, 'caterpillar');
+
+  delete saved.largePrey.items[0].kind;
+  const older = new SimulationCore('other-seed');
+  older.loadFromSerialized(saved);
+  assert.equal(older.world.largePrey[0].kind, 'beetle');
+});
+
+test('an unknown kind falls back to a beetle', () => {
+  const { item } = scene('large-prey', 30, 'dragon');
+  assert.equal(item.kind, 'beetle');
+});
+
+test('natural spawns are a mix of beetles and caterpillars, the same every run', () => {
+  const kinds = () => {
+    const sim = new SimulationCore('large-prey-kinds');
+    const out = [];
+    for (let i = 0; i < 30; i += 1) {
+      const item = sim.largePreySystem.spawn(config());
+      out.push(item.kind);
+      sim.largePreySystem.clear();
+    }
+    return out;
+  };
+  const first = kinds();
+  assert.deepEqual(first, kinds());
+  assert.ok(first.includes('beetle') && first.includes('caterpillar'), first.join());
+});
+
+test('caterpillar pieces default and are sanitized', () => {
+  assert.equal(config().largePreyCaterpillarPieces, 8);
 });

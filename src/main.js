@@ -100,6 +100,7 @@ const state = {
     largePreyEnabled: true,
     largePreyIntervalTicks: 1500,
     largePreyPieces: 15,
+    largePreyCaterpillarPieces: 8,
     largePreyMinHolders: 2,
     largePreyMaxHolders: 6,
     largePreyIdleTicks: 600,
@@ -531,13 +532,13 @@ const controls = createControls(state, {
     };
     simCore.spawnFoodCluster(point.x, point.y, 8, 12);
   },
-  dropLargePreyAtCursor: () => {
+  dropLargePreyAtCursor: (kind = 'beetle') => {
     if (viewManager.getCurrent() !== VIEW.SURFACE) return;
     const point = state.cursor.surface ?? {
       x: Math.floor(surfaceRenderer.cameraX),
       y: Math.min(simCore.world.nestY - 1, Math.floor(surfaceRenderer.cameraY)),
     };
-    simCore.dropLargePrey(point.x, point.y, state.config);
+    simCore.dropLargePrey(point.x, point.y, state.config, kind);
   },
   starveSelectedAnt: () => {
     const ant = simCore.findAntById(state.selectedAntId);

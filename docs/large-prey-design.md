@@ -142,3 +142,21 @@ the haul, and more than one item at a time.
 
 1. Drag home (recommended) or cut up on the spot?
 2. On by default once it passes (recommended), or a toggle that stays off?
+
+## Caterpillar (v0.100.0)
+
+A second kind of large prey. `item.kind` is `'beetle'` or `'caterpillar'`
+(`PREY_KINDS` in `LargePreySystem.js`); saves without a kind load as beetles.
+
+| | Beetle | Caterpillar |
+|---|---|---|
+| Pieces | 15 (`largePreyPieces`) | 8 (`largePreyCaterpillarPieces`) |
+| Haul | 8 ticks per tile per holder | 5 ticks per tile per holder |
+| Natural spawns | ~60% | ~40% (drawn from the system's own RNG after placement) |
+| Button | Drop beetle | Drop caterpillar |
+
+Re-run of the 24-seed A/B (16,000 ticks, same harness) with caterpillars in the
+mix, on vs the original off arm: ants +1.8 ± 2.9, food +79 ± 107, starvation
+deaths +0.04 ± 0.12, no queen deaths; 215 items spawned, 202 delivered, 11 broke
+up, 2 still out at the end. Still no measurable effect. The 360-tick replay
+baseline is unchanged (no spawn happens that early).

@@ -506,7 +506,7 @@ export const parameterDefinitions = {
   },
   largePreyIntervalTicks: {
     label: 'Large Prey Interval',
-    description: 'Ticks without large prey on the map before a new beetle appears (only when largePreyEnabled).',
+    description: 'Ticks without large prey on the map before a new beetle or caterpillar appears (only when largePreyEnabled).',
     group: 'Food Economy',
     min: 100,
     max: 20000,
@@ -516,6 +516,15 @@ export const parameterDefinitions = {
   largePreyPieces: {
     label: 'Large Prey Pieces',
     description: 'Food pieces (40 nutrition each) in one beetle.',
+    group: 'Food Economy',
+    min: 1,
+    max: 100,
+    step: 1,
+    advanced: true,
+  },
+  largePreyCaterpillarPieces: {
+    label: 'Caterpillar Pieces',
+    description: 'Food pieces (40 nutrition each) in one caterpillar. It is lighter than a beetle, so it is dragged faster.',
     group: 'Food Economy',
     min: 1,
     max: 100,
@@ -792,6 +801,7 @@ export function getDefaultConfig() {
     largePreyEnabled: true,
     largePreyIntervalTicks: 1500,
     largePreyPieces: 15,
+    largePreyCaterpillarPieces: 8,
     largePreyMinHolders: 2,
     largePreyMaxHolders: 6,
     largePreyIdleTicks: 600,

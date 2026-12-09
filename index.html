@@ -60,7 +60,8 @@
           <details class="secondary-actions">
             <summary>More actions</summary>
             <button type="button" class="palette-btn" id="foodClusterBtn" title="Spawn near the last map position (F)">Food cluster</button>
-            <button type="button" class="palette-btn" id="largePreyBtn" title="Drop large prey at the last map position">Drop beetle</button>
+            <button type="button" class="palette-btn" id="largePreyBtn" title="Drop a beetle at the last map position">Drop beetle</button>
+            <button type="button" class="palette-btn" id="caterpillarBtn" title="Drop a caterpillar at the last map position">Drop caterpillar</button>
             <button type="button" class="palette-btn" id="autoDigBtn" title="Toggle auto-dig (G)">Auto-dig</button>
             <button type="button" class="palette-btn" id="forceChamberBtn" title="Carve a chamber at the dig front (C)">Carve chamber</button>
             <button type="button" class="palette-btn" id="addFoodBtn" title="Cheat: add 50 nutrition to the store (O)">Add nest food</button>
@@ -231,14 +232,14 @@
         <li>Right drag / Shift+drag: pan camera (active view only)</li>
         <li>Wheel: zoom camera (active view only)</li>
       </ul>
-      <h3>Large prey (beetles)</h3>
+      <h3>Large prey (beetles and caterpillars)</h3>
       <ul>
-        <li>A dead beetle appears on the surface by itself, 30&ndash;60 tiles from a colony, about every 1,500 ticks after the last one is gone. Only one is on the map at a time.</li>
+        <li>A dead beetle or caterpillar (about 1 in 3 is a caterpillar) appears on the surface by itself, 30&ndash;60 tiles from a colony, about every 1,500 ticks after the last one is gone. Only one is on the map at a time.</li>
         <li>Foragers that see it walk over and grab on, up to 6 at a time. Two or more can drag it; more holders move it faster.</li>
-        <li>At the entrance it is cut into 15 pieces: each holder carries one in, the rest drop as food nearby.</li>
+        <li>At the entrance it is cut up: a beetle gives 15 pieces, a caterpillar 8 and is dragged faster. Each holder carries one piece in, the rest drop as food nearby.</li>
         <li>If nobody finds it, or the haul stops getting closer to home for 600 ticks, it breaks into food where it lies.</li>
-        <li><strong>Drop beetle</strong> (More actions, surface view): puts one at the last map position, replacing any beetle already out. It is hauled even if automatic spawning is off.</li>
-        <li>Tune it in PARAMS &rarr; Food Economy (advanced): Large Prey Interval, Large Prey Pieces, Haul Min Holders, Haul Max Holders, Haul Idle Limit. Automatic spawning is the <code>largePreyEnabled</code> setting in <code>src/main.js</code>; it has no switch in the panel.</li>
+        <li><strong>Drop beetle</strong> and <strong>Drop caterpillar</strong> (More actions, surface view): put one at the last map position, replacing any prey already out. It is hauled even if automatic spawning is off.</li>
+        <li>Tune it in PARAMS &rarr; Food Economy (advanced): Large Prey Interval, Large Prey Pieces, Caterpillar Pieces, Haul Min Holders, Haul Max Holders, Haul Idle Limit. Automatic spawning is the <code>largePreyEnabled</code> setting in <code>src/main.js</code>; it has no switch in the panel.</li>
       </ul>
       <button id="closeHelpBtn">Close</button>
     </dialog>

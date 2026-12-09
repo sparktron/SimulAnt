@@ -137,6 +137,7 @@ export function sanitizeTickConfig(config = {}) {
     largePreyEnabled: Boolean(config.largePreyEnabled),
     largePreyIntervalTicks: Math.floor(clampFiniteRangeNumber(config.largePreyIntervalTicks, 1500, 1, 1000000)),
     largePreyPieces: Math.floor(clampFiniteRangeNumber(config.largePreyPieces, 15, 1, 100)),
+    largePreyCaterpillarPieces: Math.floor(clampFiniteRangeNumber(config.largePreyCaterpillarPieces, 8, 1, 100)),
     largePreyMinHolders: Math.floor(clampFiniteRangeNumber(config.largePreyMinHolders, 2, 1, 8)),
     largePreyMaxHolders: Math.floor(clampFiniteRangeNumber(config.largePreyMaxHolders, 6, 1, 8)),
     largePreyIdleTicks: Math.floor(clampFiniteRangeNumber(config.largePreyIdleTicks, 600, 1, 1000000)),
