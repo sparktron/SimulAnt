@@ -19,6 +19,7 @@ import * as vitals from './vitals.js';
 import { movementAction, STAY_ACTION } from './action-result.js';
 import { depositCarrierTrail } from './trail.js';
 import { takeHold, LARGE_PREY_DEFAULTS } from '../systems/LargePreySystem.js';
+import { PREDATOR_DEFAULTS } from '../systems/PredatorSystem.js';
 
 // Per-tick chance (scaled by enemySeekBias) that a fit, patrolling soldier
 // sets off on a raid toward the rival nest. At bias 0.5 that is 1%/tick, so a
@@ -874,6 +875,36 @@ export function joinLargePrey(ant, world, colony, rng, config, context) {
     }
     ant.state = 'FORAGE_SEARCH';
     return movementAction(steering.moveToward(ant, world, item.x, item.y, rng));
+  }
+  return null;
+}
+
+/**
+ * A surface forager that can see a spider joins the fight only when enough of
+ * its nestmates are around it (PredatorSystem counts them in `spider.crowd`);
+ * a lone ant keeps clear. Ants already in contact keep fighting. Null when
+ * there is no fight to join.
+ */
+export function joinSpiderFight(ant, world, colony, rng, config, context) {
+  if (context.inNest || ant.workFocus !== 'forage' || vitals.isLowHealth(ant)) return null;
+  const quorum = config.spiderQuorum ?? PREDATOR_DEFAULTS.spiderQuorum;
+  const radius = config.spiderSightRadius ?? PREDATOR_DEFAULTS.spiderSightRadius;
+  for (const spider of world.predators ?? []) {
+    const dx = spider.x - ant.x;
+    const dy = spider.y - ant.y;
+    if (dx * dx + dy * dy > radius * radius) continue;
+    const inContact = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+    // Once blood is drawn, two nestmates are enough to keep the fight going.
+    const needed = spider.health < spider.maxHealth ? Math.min(quorum, 2) : quorum;
+    if (!(inContact && ant.state === 'ATTACK') && (spider.crowd[colony.id] ?? 0) < needed) continue;
+    if (!world.hasClearFoodSight(ant.x, ant.y, spider.x, spider.y)) continue;
+    ant.failedSurfaceFoodSearchTicks = 0;
+    if (inContact) {
+      ant.state = 'ATTACK';
+      return STAY_ACTION;
+    }
+    ant.state = 'FORAGE_SEARCH';
+    return movementAction(steering.moveToward(ant, world, spider.x, spider.y, rng));
   }
   return null;
 }

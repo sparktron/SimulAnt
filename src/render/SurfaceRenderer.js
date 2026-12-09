@@ -156,6 +156,7 @@ export class SurfaceRenderer {
       );
     }
     this.#drawLargePrey(ctx);
+    this.#drawPredators(ctx);
     if (options.showDebugStats && options.cursor) this.#drawCursorDebug(ctx, options.cursor);
     if (options.showEntranceInfo) this.#drawEntranceDebug(ctx, nestEntrances);
 
@@ -232,6 +233,7 @@ export class SurfaceRenderer {
       const cx = item.x + 0.5;
       const cy = item.y + 0.5;
       if (item.kind === 'caterpillar') this.#drawCaterpillarBody(ctx, cx, cy);
+      else if (item.kind === 'spider') this.#drawSpider(ctx, cx, cy, null);
       else {
         ctx.strokeStyle = '#14261c';
         ctx.lineWidth = 0.3;
@@ -269,6 +271,56 @@ export class SurfaceRenderer {
         }
         ctx.fill();
       }
+    }
+  }
+
+  // A big brown spider: eight bent legs, round abdomen, small head and eyes.
+  // `spider` is the live predator (legs spread and a health bar when it is
+  // running or hurt); null draws the corpse, curled and grey, on its back.
+  #drawSpider(ctx, cx, cy, spider) {
+    const dead = spider === null;
+    const chasing = spider?.state === 'CHASE';
+    ctx.strokeStyle = dead ? '#6b6b66' : '#2b1a10';
+    ctx.lineWidth = 0.32;
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i += 1) {
+        const spread = dead ? 0.55 : chasing ? 1.35 : 1;
+        const y0 = cy - 0.9 + i * 0.6;
+        const kneeX = cx + side * (1.5 + (dead ? 0.1 : 0.4)) * spread;
+        const kneeY = y0 - (dead ? 0.1 : 0.9);
+        ctx.moveTo(cx + side * 0.7, y0 * 0.4 + cy * 0.6);
+        ctx.lineTo(kneeX, kneeY);
+        ctx.lineTo(cx + side * (dead ? 1.0 : 2.7) * spread, y0 + (dead ? 0.9 : 0.8));
+      }
+    }
+    ctx.stroke();
+    ctx.fillStyle = dead ? '#8a8a84' : '#4a2e1a';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 0.7, 1.15, 1.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dead ? '#9a9a94' : '#5e3b22';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 0.8, 0.75, 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (!dead) {
+      ctx.fillStyle = '#e8d24a';
+      ctx.fillRect(cx - 0.4, cy - 1.1, 0.25, 0.25);
+      ctx.fillRect(cx + 0.15, cy - 1.1, 0.25, 0.25);
+      ctx.fillStyle = '#8a1c14';
+      ctx.fillRect(cx - 0.35, cy + 0.2, 0.7, 0.25);
+      if (spider.health < spider.maxHealth) {
+        ctx.fillStyle = '#300';
+        ctx.fillRect(cx - 1.5, cy - 2.6, 3, 0.4);
+        ctx.fillStyle = '#e04a30';
+        ctx.fillRect(cx - 1.5, cy - 2.6, 3 * Math.max(0, spider.health / spider.maxHealth), 0.4);
+      }
+    }
+  }
+
+  #drawPredators(ctx) {
+    for (const spider of this.world.predators || []) {
+      this.#drawSpider(ctx, spider.x + 0.5, spider.y + 0.5, spider);
     }
   }
 

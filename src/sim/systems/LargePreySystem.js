@@ -24,6 +24,7 @@ export const LARGE_PREY_DEFAULTS = Object.freeze({
   largePreyIntervalTicks: 1500,
   largePreyPieces: 15,
   largePreyCaterpillarPieces: 8,
+  spiderPieces: 30,
   largePreyMinHolders: 2,
   largePreyMaxHolders: 6,
   largePreyIdleTicks: 600,
@@ -35,11 +36,15 @@ export const LARGE_PREY_DEFAULTS = Object.freeze({
 export const PREY_KINDS = Object.freeze({
   beetle: { ticksPerTile: 8, piecesKey: 'largePreyPieces' },
   caterpillar: { ticksPerTile: 5, piecesKey: 'largePreyCaterpillarPieces' },
+  // A dead spider: heavy, and it takes at least three ants to shift it.
+  spider: { ticksPerTile: 14, piecesKey: 'spiderPieces', minHolders: 3 },
 });
 // Share of natural spawns that are caterpillars.
 const CATERPILLAR_CHANCE = 0.4;
 // The item breaks up once it is this close to an entrance.
 const ARRIVAL_DISTANCE = 2;
+// A beetle or caterpillar plus a spider corpse can be out together.
+const MAX_ITEMS = 4;
 const SPAWN_MIN_DISTANCE = 30;
 const SPAWN_MAX_DISTANCE = 60;
 
@@ -124,6 +129,14 @@ export class LargePreySystem {
     return this.#add(tx, ty, config, kind);
   }
 
+  /**
+   * A dead predator's body, where it fell. Unlike dropAt this leaves any
+   * other item alone; only natural spawning waits until the map is clear.
+   */
+  addCorpse(x, y, config = {}, kind = 'spider') {
+    return this.#add(x, y, config, kind);
+  }
+
   /** Removes items on erased tiles without leaving food behind. */
   removeWhere(predicate) {
     for (let i = this.items.length - 1; i >= 0; i -= 1) {
@@ -148,7 +161,7 @@ export class LargePreySystem {
   load(data) {
     this.items.length = 0;
     for (const item of Array.isArray(data?.items) ? data.items : []) {
-      if (this.items.length >= 1) break;
+      if (this.items.length >= MAX_ITEMS) break;
       if (!this.#isGroundTile(item?.x, item?.y) || !(item.pieces > 0) || !Number.isInteger(item.id)) continue;
       this.items.push({
         id: item.id,
@@ -216,7 +229,8 @@ export class LargePreySystem {
 
     // Idle = no new ground gained toward home: too few hands, or stuck.
     item.idleTicks += 1;
-    if (holders.length >= settings.largePreyMinHolders) this.#haul(item, colony, holders, settings);
+    const minHolders = Math.max(settings.largePreyMinHolders, PREY_KINDS[item.kind].minHolders ?? 0);
+    if (holders.length >= minHolders) this.#haul(item, colony, holders, settings);
     else item.progress = 0;
 
     // #haul may have delivered the item.
