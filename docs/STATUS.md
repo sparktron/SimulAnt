@@ -5,7 +5,7 @@
 ## Rest-bout variant M re-run — 2026-12-08, v0.97.1 (no code change)
 
 48 seeds: clumping 0.051 → 0.045, but hungry-larva share 0.200 → 0.207 (fails
-the pre-registered no-harm test). Recommendation: do not adopt. Details in
+the pre-registered no-harm test). Decided: not adopted. Details in
 `docs/nest-chores-experiment.md`.
 
 ## Why the food store now empties — 2026-12-08, v0.97.1 (no code change)
@@ -738,9 +738,9 @@ Full list, with evidence: `docs/open-items-todo.md`.
    more store stockouts (20/48 colonies vs 8) and more combat deaths
    (`docs/queen-egg-rate-experiment.md`). Balance change, so the user's call.
    Untested follow-ups: stockouts over 30,000 ticks, and an interval of 12.
-2. **Decision: rest-bout variant M.** Removes ~90% of v0.84.0's extra nest
-   clumping (0.031 → 0.041) for about a third of its ~6% speedup
-   (`docs/nest-chores-experiment.md`). Default stays as is until decided.
+2. **Closed: rest-bout variant M, not adopted** (2026-12-08). It cut nest
+   clumping a little but left more larvae hungry
+   (`docs/nest-chores-experiment.md`).
 3. **Untested questions:** pellet food value (E5) now that food does not cap
    population; long-run effect of the 0.65 courier threshold and whether
    higher helps; queen deaths under famine or raids.
