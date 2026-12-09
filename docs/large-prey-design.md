@@ -1,7 +1,7 @@
 # Large prey with group transport (design, 2026-12-08)
 
 Behavior review item 15. **v1 and v2 are built (v0.98.0), off by default. v3
-(the A/B) has not been run.** The numbers are starting values, not tuned ones.
+(the A/B) passed on 2026-12-09.** The numbers are starting values, not tuned ones.
 
 ## As built (v0.98.0)
 
@@ -108,6 +108,30 @@ the replay baseline.
 - ants and mean food store not worse by more than 2 SE;
 - no queen deaths and starvation under 1 per colony;
 - holder counts never exceed the cap.
+
+## v3 result (2026-12-09, v0.98.0): passes
+
+Harness `bench/large-prey-ab.mjs`, seeds `ab1`..`ab24`, 16,000 ticks, window
+8,001–16,000, both colonies averaged per seed, ± SE over 24 seeds, paired
+(on minus off). Raw rows: `bench/results/large-prey-ab-2026-12-09.csv`.
+Not pre-registered beyond the criteria below; the harness was smoke-tested on
+one non-experiment seed.
+
+| measure | off | on | diff |
+|---|---|---|---|
+| window ants | 226.9 | 229.6 | +2.7 ± 2.5 |
+| final ants | 215.5 | 213.1 | −2.4 ± 4.7 |
+| window mean store | 1816 | 1814 | −2 ± 106 |
+| window min store | 31 | 87 | +57 ± 46 |
+| starvation deaths per colony | 0.33 | 0.31 | −0.02 ± 0.10 |
+
+- 215 beetles spawned (about 9 per run). Of the 211 that finished, 201 (95%)
+  reached an entrance and 10 broke up where they lay; 4 were still on the map.
+- Holders never exceeded 6. No queen deaths in either arm.
+- Every criterion holds; the effect on ants and food is within noise. One item
+  is small beside the food economy, as predicted.
+- "Reached an entrance" is judged by the last position seen (within 4 tiles of
+  the owning colony's nearest entrance).
 
 ## Left out of v1
 

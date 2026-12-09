@@ -5,7 +5,7 @@
 ## Large prey with group transport — 2026-12-08, v0.98.0
 
 Foragers drag a dead beetle home together. Off by default; the "Drop beetle"
-button places one. The v3 A/B has not been run. Details in
+button places one. The v3 A/B (24 seeds) passes every criterion with no measurable effect on ants or food; still off by default. Details in
 `docs/large-prey-design.md`.
 
 ## Rest-bout variant M re-run — 2026-12-08, v0.97.1 (no code change)
