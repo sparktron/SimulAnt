@@ -231,6 +231,15 @@
         <li>Right drag / Shift+drag: pan camera (active view only)</li>
         <li>Wheel: zoom camera (active view only)</li>
       </ul>
+      <h3>Large prey (beetles)</h3>
+      <ul>
+        <li>A dead beetle appears on the surface by itself, 30&ndash;60 tiles from a colony, about every 1,500 ticks after the last one is gone. Only one is on the map at a time.</li>
+        <li>Foragers that see it walk over and grab on, up to 6 at a time. Two or more can drag it; more holders move it faster.</li>
+        <li>At the entrance it is cut into 15 pieces: each holder carries one in, the rest drop as food nearby.</li>
+        <li>If nobody finds it, or the haul stops getting closer to home for 600 ticks, it breaks into food where it lies.</li>
+        <li><strong>Drop beetle</strong> (More actions, surface view): puts one at the last map position, replacing any beetle already out. It is hauled even if automatic spawning is off.</li>
+        <li>Tune it in PARAMS &rarr; Food Economy (advanced): Large Prey Interval, Large Prey Pieces, Haul Min Holders, Haul Max Holders, Haul Idle Limit. Automatic spawning is the <code>largePreyEnabled</code> setting in <code>src/main.js</code>; it has no switch in the panel.</li>
+      </ul>
       <button id="closeHelpBtn">Close</button>
     </dialog>
 

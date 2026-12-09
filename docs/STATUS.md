@@ -4,9 +4,26 @@
 
 ## Large prey with group transport — v0.98.0, on by default in v0.99.0
 
-Foragers drag a dead beetle home together. On by default since v0.99.0 (`largePreyEnabled`); the "Drop beetle"
-button places one. The v3 A/B (24 seeds) passes every criterion with no measurable effect on ants or food. Details in
-`docs/large-prey-design.md`.
+Foragers drag a dead beetle home together. Details in
+`docs/large-prey-design.md`; the A/B (24 seeds) passed every criterion with no
+measurable effect on ants or food.
+
+- **Spawning:** on by default since v0.99.0. A beetle appears on its own 30–60
+  tiles from a random colony, `largePreyIntervalTicks` (1,500) ticks after the
+  last one is gone; one on the map at a time. `largePreyEnabled` gates only this
+  and has no switch in the panel (edit `src/main.js`).
+- **Drop beetle** button (More actions, surface view, no hotkey): drops one at
+  the last map position, replacing any beetle on the map. It is hauled even
+  with `largePreyEnabled` off.
+- **Haul:** 2–6 holders; speed is holders/8 tiles per tick. At the entrance it
+  breaks into `largePreyPieces` (15) pieces: one load per holder, the rest as
+  pellets. With no new ground gained toward home for `largePreyIdleTicks` (600)
+  it breaks into pellets where it lies.
+- **Params** (PARAMS → Food Economy, advanced): Large Prey Interval
+  (`largePreyIntervalTicks`), Large Prey Pieces (`largePreyPieces`), Haul Min
+  Holders (`largePreyMinHolders`, 2), Haul Max Holders (`largePreyMaxHolders`, 6),
+  Haul Idle Limit (`largePreyIdleTicks`).
+- The in-app HELP panel (H) describes the same.
 
 ## Rest-bout variant M re-run — 2026-12-08, v0.97.1 (no code change)
 
