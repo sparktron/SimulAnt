@@ -1,0 +1,103 @@
+# Large prey with group transport (design, 2026-12-08)
+
+Behavior review item 15. **Design only: nothing here is built or measured.**
+Written against v0.97.1. The numbers are starting values, not tuned ones.
+
+## What you would see
+
+Now and then a dead beetle appears on the surface. A forager finds it, others
+join, and once enough hold it they drag it slowly home. At the entrance they
+cut it up and carry the pieces down.
+
+## Drag it, or cut it up where it lies?
+
+Cutting it up on the spot is much simpler, but it would look like the pellet
+clusters the game already has. **Recommendation: drag it.** The shared haul is
+the point of the feature.
+
+## Rules (all local)
+
+**The item.** One entity, not a `FoodPellet`: `{ id, x, y, pieces, colonyId,
+holders, idleTicks }`. It has a one-tile footprint in the simulation and is
+drawn larger.
+
+**Spawning.** A new `LargePreySystem` with its own seeded stream
+(`<seed>:large-prey`, as `AntLionSystem` does). At most one on the map, about
+every 1,500 ticks, on open ground 30–60 tiles from a randomly chosen colony.
+It is worth 15 pieces of 40 nutrition (600).
+
+**Joining.** A surface forager that is empty-handed, not low on health and
+within `foodVisionRadius` walks to the item in preference to pellets. When
+adjacent it takes hold (`ant.haulingPreyId`, state `HAUL`). At most 6 holders,
+all from the colony that took hold first.
+
+**Hauling.** With 2 or more holders the item moves one tile every 8 / holders
+ticks (2 holders: every 4 ticks). The step is chosen the way a food carrier
+already steers home, from the first holder's position, so walls and entrances
+need no new pathfinding. Holders move with it through `moveAntInGrid`.
+
+**Trail.** Only the first holder lays the normal `toFood` deposit. No new
+channel and no stronger trail: `docs/pheromone-strategy.md` shows that extra
+recruitment and stickier trails both lose food.
+
+**Letting go.** A holder drops out if it dies, is trapped, enters a duel or
+becomes low on health. With fewer than 2 holders the item stops. After 600
+idle ticks it breaks into ordinary pellets where it lies.
+
+**Arrival.** Within 2 tiles of the entrance it breaks up. Each holder takes one
+piece as a normal food load; the rest become surface pellets there. Nest
+storage, nurses and the food ledger need no changes.
+
+## Where the code goes
+
+| Part | Change |
+|---|---|
+| `src/sim/systems/LargePreySystem.js` (new) | spawn, holders, movement, break-up, save/load |
+| `src/sim/SimulationCore.js` | call it after `foodEconomySystem.update`; save, load, clear, eraser |
+| `src/sim/ant.js`, `ant/decisions.js` | join; a hauling ant holds still like a duelling one |
+| `src/render/SurfaceRenderer.js` | beetle sprite |
+| `src/ui/params.js` | `largePreyEnabled`, interval, pieces, min and max holders, idle limit |
+
+`TickScheduler` and its phase order do not change. Saves gain optional fields,
+so old saves still load (MINOR version).
+
+## Risks
+
+- **Food economy.** One item (600) is small beside one ordinary food drop
+  (about 98 pellets, 3,900). The bigger risk is the 6 foragers it ties up.
+- **Chaotic comparisons.** A separate spawn stream keeps runs with the feature
+  off identical to today, but any run with it on diverges, so compare means
+  over many seeds.
+- **Stuck hauls** behind walls or water. The idle limit bounds the damage.
+- **Ant lions** on the route can take holders. That is acceptable.
+
+## Build order
+
+1. **v1:** spawn, render, save/load and break-up, off by default, plus a debug
+   button that drops one at the cursor.
+2. **v2:** joining and hauling. Check by eye in the browser.
+3. **v3:** A/B, then turn it on by default if it passes.
+
+Tests: no movement with one holder; speed rises with holders; a dead or
+duelling holder lets go; the ant grid stays correct; arrival yields exactly 15
+pieces; save/load mid-haul; same seed gives the same run; feature off matches
+the replay baseline.
+
+## Pass criteria for v3
+
+24 seeds, 16,000 ticks, on against off:
+
+- at least 60% of spawned items reach an entrance;
+- ants and mean food store not worse by more than 2 SE;
+- no queen deaths and starvation under 1 per colony;
+- holder counts never exceed the cap.
+
+## Left out of v1
+
+Live prey that fights back, a tug-of-war between colonies, soldiers guarding
+the haul, and more than one item at a time.
+
+## Decisions for you
+
+1. Drag home (recommended) or cut up on the spot?
+2. On by default once it passes (recommended), or a toggle that stays off?
