@@ -155,6 +155,7 @@ export class SurfaceRenderer {
         overlays,
       );
     }
+    this.#drawLargePrey(ctx);
     if (options.showDebugStats && options.cursor) this.#drawCursorDebug(ctx, options.cursor);
     if (options.showEntranceInfo) this.#drawEntranceDebug(ctx, nestEntrances);
 
@@ -221,6 +222,50 @@ export class SurfaceRenderer {
       if (pellet.y > this.world.nestY) continue;
       if (this.skin.drawFood) this.skin.drawFood(ctx, pellet.x, pellet.y);
       else ctx.fillRect(pellet.x, pellet.y, 1, 1);
+    }
+  }
+
+  // A dead beetle with its holders around it. Drawn over the ants: the holders'
+  // own dots sit under the shell, so one small ant per holder rings the rim.
+  #drawLargePrey(ctx) {
+    for (const item of this.world.largePrey || []) {
+      const cx = item.x + 0.5;
+      const cy = item.y + 0.5;
+      ctx.strokeStyle = '#14261c';
+      ctx.lineWidth = 0.3;
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        for (const leg of [-0.9, 0, 0.9]) {
+          ctx.moveTo(cx + side * 0.8, cy + leg * 0.8);
+          ctx.lineTo(cx + side * 2.2, cy + leg * 1.5);
+        }
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#2fae78';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 0.3, 1.4, 1.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#14261c';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 1.9, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(cx - 0.12, cy - 1.2, 0.24, 3.3);
+      ctx.fillStyle = '#c4f5da';
+      ctx.fillRect(cx - 0.9, cy - 0.6, 0.35, 1.2);
+
+      ctx.fillStyle = item.colonyId === 'red' ? '#d93828' : '#101010';
+      for (let i = 0; i < item.holders.length; i += 1) {
+        const angle = (i / item.holders.length) * Math.PI * 2 + Math.PI / 6;
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        ctx.beginPath();
+        for (const [reach, radius] of [[2.3, 0.35], [2.9, 0.3], [3.55, 0.5]]) {
+          ctx.moveTo(cx + dx * reach + radius, cy + dy * reach);
+          ctx.arc(cx + dx * reach, cy + dy * reach, radius, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
     }
   }
 

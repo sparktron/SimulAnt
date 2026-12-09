@@ -287,7 +287,8 @@ code.
 - [ ] **14. Day/night activity rhythm.** Shares a world clock with P3 below, so
   design the two together.
 - [ ] **15. Large prey that needs group transport.** Design note:
-  `docs/large-prey-design.md` (not built).
+  `docs/large-prey-design.md`. v1 and v2 built in v0.98.0, off by default;
+  the v3 A/B and the default-on decision are open.
 - [ ] **16. Nuptial flights for breeders.** Changes what the breeder caste means,
   so it needs the user's call.
 - [ ] **17. Forager-to-nest handoff at the entrance.** Changes foraging

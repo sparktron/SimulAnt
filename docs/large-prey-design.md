@@ -1,7 +1,24 @@
 # Large prey with group transport (design, 2026-12-08)
 
-Behavior review item 15. **Design only: nothing here is built or measured.**
-Written against v0.97.1. The numbers are starting values, not tuned ones.
+Behavior review item 15. **v1 and v2 are built (v0.98.0), off by default. v3
+(the A/B) has not been run.** The numbers are starting values, not tuned ones.
+
+## As built (v0.98.0)
+
+"Drop beetle" (under "More actions", surface view) drops one at the last map
+position. Where the code differs from, or adds to, the rules below:
+
+- `largePreyEnabled` gates only natural spawning. A dropped beetle is always
+  hauled.
+- "Idle" means no new ground gained toward home, so it also ends a stuck haul.
+  An unfound beetle breaks into pellets after the same 600 ticks.
+- Dropping a second beetle replaces the first.
+- The first holder lays the trail once per tile moved.
+- The spawn interval is `largePreyIntervalTicks`.
+
+Headless check, 12 seeds, dropped 30 tiles up from the black entrance after 600
+ticks: all 12 reached it, in 122–456 ticks (median 193). This only shows the
+haul works; it says nothing about the effect on the colony.
 
 ## What you would see
 
