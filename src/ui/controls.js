@@ -208,7 +208,8 @@ export function createControls(state, actions) {
   };
   const commands = {
     foodClusterBtn: () => actions.spawnFoodAtCursor?.(),
-    largePreyBtn: () => actions.dropLargePreyAtCursor?.(),
+    largePreyBtn: () => actions.dropLargePreyAtCursor?.('beetle'),
+    caterpillarBtn: () => actions.dropLargePreyAtCursor?.('caterpillar'),
     autoDigBtn: () => actions.toggleAutoDig?.(),
     forceChamberBtn: () => actions.forceChamber?.(),
     addFoodBtn: () => actions.addFoodToStore?.(),
@@ -367,6 +368,8 @@ export function syncControlState(state, view) {
   if (foodCluster) foodCluster.disabled = view !== 'SURFACE';
   const largePrey = document.getElementById('largePreyBtn');
   if (largePrey) largePrey.disabled = view !== 'SURFACE';
+  const caterpillar = document.getElementById('caterpillarBtn');
+  if (caterpillar) caterpillar.disabled = view !== 'SURFACE';
   const starve = document.getElementById('starveAntBtn');
   if (starve) starve.disabled = state.selectedAntId == null;
   const debug = document.getElementById('debugOverlayBtn');

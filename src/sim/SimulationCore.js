@@ -186,9 +186,9 @@ export class SimulationCore {
     }
   }
 
-  /** Drops large prey at a surface tile (replaces any already on the map). */
-  dropLargePrey(x, y, config) {
-    return this.largePreySystem.dropAt(x, y, config);
+  /** Drops a beetle or caterpillar at a surface tile (replaces any already on the map). */
+  dropLargePrey(x, y, config, kind = 'beetle') {
+    return this.largePreySystem.dropAt(x, y, config, kind);
   }
 
   #createLargePreySystem() {
