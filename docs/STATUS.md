@@ -18,7 +18,7 @@ v0.97.1 takes it from 17 to 6 of 24 colonies (5 at v0.94.0). Details in
 ## Queen egg-rate re-run — 2026-12-08, v0.97.1 (no code change)
 
 `queenEggTicks` 15 vs 20 (24 seeds × 16,000 ticks): +27.4 ± 3.2 window ants,
-mean store −22% (fails the food test), eggs only +6%. Default stays 20. Details
+mean store −22% (fails the food test), eggs only +6%. Decided: default stays 20. Details
 in `docs/queen-egg-rate-experiment.md`.
 
 ## Behavior review Tier 2 — 2026-12-06, v0.90.0 to v0.97.1
@@ -733,11 +733,9 @@ nest chores (v0.83.0–v0.83.1) and a performance pass (v0.83.2–v0.84.2).
 
 Full list, with evidence: `docs/open-items-todo.md`.
 
-1. **Decision: `queenEggTicks` 20 → 15.** +38.17 ± 3.27 ants in ticks
-   8,001–16,000 (24/24 seeds), store intact, starvation under the bar; costs
-   more store stockouts (20/48 colonies vs 8) and more combat deaths
-   (`docs/queen-egg-rate-experiment.md`). Balance change, so the user's call.
-   Untested follow-ups: stockouts over 30,000 ticks, and an interval of 12.
+1. **Closed: `queenEggTicks` stays 20** (2026-12-08). On v0.97.1, 15 gave
+   +27.4 ± 3.2 window ants but cut the mean store 22% and raised eggs only 6%
+   (`docs/queen-egg-rate-experiment.md`).
 2. **Closed: rest-bout variant M, not adopted** (2026-12-08). It cut nest
    clumping a little but left more larvae hungry
    (`docs/nest-chores-experiment.md`).
