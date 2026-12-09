@@ -104,6 +104,13 @@ const state = {
     largePreyMinHolders: 2,
     largePreyMaxHolders: 6,
     largePreyIdleTicks: 600,
+    spiderEnabled: false,
+    spiderIntervalTicks: 4000,
+    spiderHealth: 120,
+    spiderSightRadius: 8,
+    spiderChaseSpeed: 2,
+    spiderQuorum: 5,
+    spiderPieces: 30,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow
@@ -531,6 +538,14 @@ const controls = createControls(state, {
       y: Math.min(simCore.world.nestY - 1, Math.floor(surfaceRenderer.cameraY)),
     };
     simCore.spawnFoodCluster(point.x, point.y, 8, 12);
+  },
+  dropSpiderAtCursor: () => {
+    if (viewManager.getCurrent() !== VIEW.SURFACE) return;
+    const point = state.cursor.surface ?? {
+      x: Math.floor(surfaceRenderer.cameraX),
+      y: Math.min(simCore.world.nestY - 1, Math.floor(surfaceRenderer.cameraY)),
+    };
+    simCore.dropSpider(point.x, point.y, state.config);
   },
   dropLargePreyAtCursor: (kind = 'beetle') => {
     if (viewManager.getCurrent() !== VIEW.SURFACE) return;

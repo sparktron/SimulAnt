@@ -62,6 +62,7 @@
             <button type="button" class="palette-btn" id="foodClusterBtn" title="Spawn near the last map position (F)">Food cluster</button>
             <button type="button" class="palette-btn" id="largePreyBtn" title="Drop a beetle at the last map position">Drop beetle</button>
             <button type="button" class="palette-btn" id="caterpillarBtn" title="Drop a caterpillar at the last map position">Drop caterpillar</button>
+            <button type="button" class="palette-btn" id="spiderBtn" title="Drop a spider at the last map position">Drop spider</button>
             <button type="button" class="palette-btn" id="autoDigBtn" title="Toggle auto-dig (G)">Auto-dig</button>
             <button type="button" class="palette-btn" id="forceChamberBtn" title="Carve a chamber at the dig front (C)">Carve chamber</button>
             <button type="button" class="palette-btn" id="addFoodBtn" title="Cheat: add 50 nutrition to the store (O)">Add nest food</button>
@@ -240,6 +241,14 @@
         <li>If nobody finds it, or the haul stops getting closer to home for 600 ticks, it breaks into food where it lies.</li>
         <li><strong>Drop beetle</strong> and <strong>Drop caterpillar</strong> (More actions, surface view): put one at the last map position, replacing any prey already out. It is hauled even if automatic spawning is off.</li>
         <li>Tune it in PARAMS &rarr; Food Economy (advanced): Large Prey Interval, Large Prey Pieces, Caterpillar Pieces, Haul Min Holders, Haul Max Holders, Haul Idle Limit. Automatic spawning is the <code>largePreyEnabled</code> setting in <code>src/main.js</code>; it has no switch in the panel.</li>
+      </ul>
+      <h3>Spiders (large predators)</h3>
+      <ul>
+        <li>A spider sits still almost all the time. When an ant comes within 8 tiles it runs the ant down at about two tiles per tick, bites it dead, then pauses to eat for 20 ticks.</li>
+        <li>A lone ant, or a few, cannot beat it: foragers only attack when at least 5 nestmates are near the spider, and once it is hurt 2 are enough. Each ant in contact does a little damage, so about a dozen ants fell it while losing a few.</li>
+        <li>A dead spider becomes large prey: 30 pieces, and at least 3 ants are needed to drag it home.</li>
+        <li><strong>Drop spider</strong> (More actions, surface view): puts a live spider at the last map position, replacing any spider already out. Spiders do not appear by themselves: automatic spawning is the <code>spiderEnabled</code> setting in <code>src/main.js</code> (off by default; no switch in the panel).</li>
+        <li>Tune it in PARAMS &rarr; Food Economy (advanced): Spider Interval, Spider Health, Spider Sight, Spider Chase Speed, Fight Quorum, Spider Pieces.</li>
       </ul>
       <button id="closeHelpBtn">Close</button>
     </dialog>

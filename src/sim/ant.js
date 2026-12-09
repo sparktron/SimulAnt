@@ -510,6 +510,9 @@ export class Ant {
       return decisions.foragerExitNest(this, world, colony, rng, config, context);
     }
 
+    const fightAction = decisions.joinSpiderFight(this, world, colony, rng, config, context);
+    if (fightAction) return fightAction;
+
     const preyAction = decisions.joinLargePrey(this, world, colony, rng, config, context);
     if (preyAction) return preyAction;
 

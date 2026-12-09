@@ -1,6 +1,25 @@
 # Current Status
 
-**Updated:** 2026-12-09 · **Branch:** `master` · **Release:** `v0.100.0` · **Commit:** the `v0.100.0` commit (`git log --grep v0.100.0`)
+**Updated:** 2026-12-09 · **Branch:** `master` · **Release:** `v0.101.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
+
+## Spider, a large predator — v0.101.0, off by default
+
+- `src/sim/systems/PredatorSystem.js` (`world.predators`, own RNG stream
+  `<seed>:predators`). A spider LURKs (moves one tile about once per 250 ticks,
+  within 6 of where it started), CHASEs any ant it can see within
+  `spiderSightRadius` at `spiderChaseSpeed` tiles per tick, bites an adjacent ant
+  dead (predation death) and EATs for 20 ticks.
+- Ants fight by their own decision (`joinSpiderFight` in `ant/decisions.js`):
+  foragers attack only when `spiderQuorum` (5) nestmates are within sight of the
+  spider (it publishes the count in `spider.crowd`), or 2 once it is hurt. Each
+  ant in contact (state `ATTACK`) does 0.4 damage per tick; the spider bites one
+  ant per 20 ticks. Measured: 3–5 ants lose, 6 win narrowly, 12 win losing 2.
+- A dead spider becomes large prey of kind `spider` (30 pieces,
+  `spiderPieces`; 14 ticks per tile per holder; needs 3 holders).
+- Off by default (`spiderEnabled` in `src/main.js`, no panel switch): **Drop
+  spider** (More actions, surface view) puts a live one on the map. Not yet
+  A/B-tested for colony impact; do that before turning natural spawning on.
+- Save format gained `predators`; saves without it load with no spider.
 
 ## Large prey with group transport — v0.98.0, on by default in v0.99.0, caterpillar in v0.100.0
 

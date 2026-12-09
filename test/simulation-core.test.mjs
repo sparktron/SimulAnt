@@ -738,7 +738,10 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // map: without that field the hash is still 4040702376.
   // v0.99.0: large prey is on by default, so a beetle spawns in the first 360
   // ticks. With largePreyEnabled false the hash is still 994974984.
-  assert.equal(replayHash, 1999598669);
+  // v0.101.0: save gains predators (the spider system). Spiders are off by
+  // default, so behaviour is unchanged: without that field the hash is still
+  // 1999598669.
+  assert.equal(replayHash, 3580210903);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

@@ -33,6 +33,7 @@ import { FoodEconomySystem } from './systems/FoodEconomySystem.js';
 import { CombatSystem } from './systems/CombatSystem.js';
 import { AntLionSystem } from './systems/AntLionSystem.js';
 import { LargePreySystem } from './systems/LargePreySystem.js';
+import { PredatorSystem } from './systems/PredatorSystem.js';
 
 const SURFACE_DEPOSIT_RATIO = 0.7;
 const BLACK_NEST_X_FRACTION = 0.25;
@@ -150,6 +151,7 @@ export class SimulationCore {
     this.antLionSystem = new AntLionSystem(this.world, this.seed);
     this.antLionSystem.populate();
     this.largePreySystem = this.#createLargePreySystem();
+    this.predatorSystem = this.#createPredatorSystem();
     this.tick = 0;
   }
 
@@ -177,6 +179,7 @@ export class SimulationCore {
 
     this.largePreySystem.update(config);
     this.antLionSystem.update([this.colony, this.rivalColony], config);
+    this.predatorSystem.update(config);
 
     // Record stats every 30 ticks (~1 sim second). Passing the world lets
     // the snapshot include pheromone stats; otherwise the recorder still
@@ -189,6 +192,17 @@ export class SimulationCore {
   /** Drops a beetle or caterpillar at a surface tile (replaces any already on the map). */
   dropLargePrey(x, y, config, kind = 'beetle') {
     return this.largePreySystem.dropAt(x, y, config, kind);
+  }
+
+  /** Drops a live spider at a surface tile (replaces any already on the map). */
+  dropSpider(x, y, config) {
+    return this.predatorSystem.dropAt(x, y, config);
+  }
+
+  #createPredatorSystem() {
+    // A dead predator becomes large prey, hauled home like a beetle.
+    return new PredatorSystem(this.world, this.seed, [this.colony, this.rivalColony],
+      (x, y, kind, config) => this.largePreySystem.addCorpse(x, y, config, kind));
   }
 
   #createLargePreySystem() {
@@ -358,6 +372,7 @@ export class SimulationCore {
         this.world.markFieldsDirty();
         this.foodPellets = this.foodPellets.filter((pellet) => !erasedCells.has(`${pellet.x},${pellet.y}`));
         this.largePreySystem.removeWhere((item) => erasedCells.has(`${item.x},${item.y}`));
+        this.predatorSystem.removeWhere((spider) => erasedCells.has(`${spider.x},${spider.y}`));
         break;
       }
       case 'dig':
@@ -429,6 +444,7 @@ export class SimulationCore {
   clearWorld() {
     this.antLionSystem.clear();
     this.largePreySystem.clear();
+    this.predatorSystem.clear();
     this.world.initializeTerrain();
     this.world.carveStarterNestAt(this.rivalColony.homeX, this.rivalColony.homeY);
     // Mutate in place: the tick pipeline and colonies share these arrays.
@@ -484,6 +500,7 @@ export class SimulationCore {
       combat: this.combatSystem.serialize(),
       antLions: this.antLionSystem.serialize(),
       largePrey: this.largePreySystem.serialize(),
+      predators: this.predatorSystem.serialize(),
       bootFoodTotal: this.bootFoodTotal,
       foodEconomy: this.foodEconomySystem.serialize(),
       state,
@@ -641,6 +658,8 @@ export class SimulationCore {
     this.largePreySystem = this.#createLargePreySystem();
     if (data.largePrey) this.largePreySystem.load(data.largePrey);
     this.largePreySystem.relinkHolders();
+    this.predatorSystem = this.#createPredatorSystem();
+    if (data.predators) this.predatorSystem.load(data.predators);
   }
 
   #syncMacroHomeTerritory() {
