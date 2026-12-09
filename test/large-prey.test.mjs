@@ -51,6 +51,10 @@ function assertGridMatchesAnts(sim) {
 
 const travelled = (item, start) => Math.hypot(item.x - start.x, item.y - start.y);
 
+test('large prey is on by default', () => {
+  assert.equal(config().largePreyEnabled, true);
+});
+
 test('one holder cannot move large prey', () => {
   const { sim, item } = scene();
   const start = { x: item.x, y: item.y };
@@ -147,10 +151,9 @@ test('save and load in the middle of a haul', () => {
   assert.equal(restored.world.largePrey.length, 0);
 });
 
-test('foragers find a dropped beetle and drag it home with the feature off', () => {
+test('foragers find a dropped beetle and drag it home even with natural spawning off', () => {
   const sim = new SimulationCore('haul-0');
-  const c = config();
-  assert.equal(c.largePreyEnabled, false);
+  const c = { ...config(), largePreyEnabled: false };
   for (let i = 0; i < 600; i += 1) sim.update(c);
   const entrance = sim.nestEntrances[0];
   const item = sim.dropLargePrey(entrance.x - 4, entrance.y - 20, c);
@@ -175,10 +178,10 @@ test('the same seed gives the same run with natural beetles on', () => {
   assert.equal(run(), run());
 });
 
-test('feature off spawns nothing and draws nothing from its stream', () => {
+test('natural spawning off spawns nothing and draws nothing from its stream', () => {
   const sim = new SimulationCore('large-prey-off');
   const before = sim.largePreySystem.serialize();
-  const c = { ...config(), largePreyIntervalTicks: 10 };
+  const c = { ...config(), largePreyEnabled: false, largePreyIntervalTicks: 10 };
   for (let i = 0; i < 100; i += 1) sim.update(c);
   assert.deepEqual(sim.largePreySystem.serialize(), before);
 });

@@ -789,7 +789,7 @@ export function getDefaultConfig() {
     nurseReversionUnderfedTicks: 40,
     diggerFamineStoreRatio: 0.25,
     foragerScoutChance: 0.001,
-    largePreyEnabled: false,
+    largePreyEnabled: true,
     largePreyIntervalTicks: 1500,
     largePreyPieces: 15,
     largePreyMinHolders: 2,
