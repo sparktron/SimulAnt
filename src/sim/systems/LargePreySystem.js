@@ -20,7 +20,7 @@ import * as vitals from '../ant/vitals.js';
 import { depositCarrierTrail } from '../ant/trail.js';
 
 export const LARGE_PREY_DEFAULTS = Object.freeze({
-  largePreyEnabled: false,
+  largePreyEnabled: true,
   largePreyIntervalTicks: 1500,
   largePreyPieces: 15,
   largePreyMinHolders: 2,

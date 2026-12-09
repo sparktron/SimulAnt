@@ -1,7 +1,7 @@
 # Large prey with group transport (design, 2026-12-08)
 
-Behavior review item 15. **v1 and v2 are built (v0.98.0), off by default. v3
-(the A/B) passed on 2026-12-09.** The numbers are starting values, not tuned ones.
+Behavior review item 15. **v1 and v2 are built (v0.98.0). v3
+(the A/B) passed on 2026-12-09; on by default since v0.99.0.** The numbers are starting values, not tuned ones.
 
 ## As built (v0.98.0)
 

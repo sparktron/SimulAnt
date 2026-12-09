@@ -97,7 +97,7 @@ const state = {
     foragerScoutChance: 0.001,
     // Large prey (docs/large-prey-design.md). Off: no natural beetles; the
     // "Drop beetle" button still works.
-    largePreyEnabled: false,
+    largePreyEnabled: true,
     largePreyIntervalTicks: 1500,
     largePreyPieces: 15,
     largePreyMinHolders: 2,
