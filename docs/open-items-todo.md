@@ -288,7 +288,11 @@ code.
   design the two together.
 - [ ] **15. Large prey that needs group transport.** Design note:
   `docs/large-prey-design.md`. v1 and v2 built in v0.98.0, off by default;
-  the v3 A/B passed (2026-12-09); on by default since v0.99.0.
+  the v3 A/B passed (2026-12-09); on by default since v0.99.0. Caterpillar
+  added in v0.100.0. Spider (a large predator, felled by a crowd and hauled
+  home) added in v0.101.0, on by default since v0.102.0 after a 24-seed A/B
+  showed no harm. Open: several spiders at once, famine, and a spider
+  difficulty setting.
 - [ ] **16. Nuptial flights for breeders.** Changes what the breeder caste means,
   so it needs the user's call.
 - [ ] **17. Forager-to-nest handoff at the entrance.** Changes foraging
