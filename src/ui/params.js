@@ -859,7 +859,7 @@ export function getDefaultConfig() {
     largePreyMinHolders: 2,
     largePreyMaxHolders: 6,
     largePreyIdleTicks: 600,
-    spiderEnabled: false,
+    spiderEnabled: true,
     spiderIntervalTicks: 4000,
     spiderHealth: 120,
     spiderSightRadius: 8,
