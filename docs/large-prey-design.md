@@ -160,3 +160,58 @@ mix, on vs the original off arm: ants +1.8 ± 2.9, food +79 ± 107, starvation
 deaths +0.04 ± 0.12, no queen deaths; 215 items spawned, 202 delivered, 11 broke
 up, 2 still out at the end. Still no measurable effect. The 360-tick replay
 baseline is unchanged (no spawn happens that early).
+
+## Spider (v0.101.0, on by default since v0.102.0)
+
+A large predator, and the first thing in the sim that hunts ants. Code:
+`src/sim/systems/PredatorSystem.js` (the animal), `joinSpiderFight` in
+`src/sim/ant/decisions.js` (the ants' side). Its corpse reuses this document's
+machinery as a third large-prey kind (`PREY_KINDS.spider`).
+
+### Behaviour
+
+- One spider at a time, spawned on open ground 30–60 tiles from the nests
+  about every 4,000 ticks while none is out (`spiderIntervalTicks`, own seeded
+  stream). The Drop spider button puts one at the cursor, replacing any spider
+  already out.
+- **Lurk:** it sits still almost all the time (a one-tile wander about once per
+  250 ticks, within 6 tiles of home).
+- **Chase:** an untrapped surface ant within 8 tiles (`spiderSightRadius`)
+  makes it run at 2 tiles per tick (`spiderChaseSpeed`), twice an ant's speed.
+  It gives up after about 40 ticks without sight of its target.
+- **Bite and eat:** an adjacent ant is bitten dead (fighters first, counted as
+  a predation death), then the spider pauses 20 ticks to eat.
+- Health 120 (`spiderHealth`). It regenerates 0.1 per tick when no ant is in
+  contact.
+
+### The quorum fight rule
+
+Ants stay purely local: each forager decides alone, using a head count the
+spider publishes (`spider.crowd[colonyId]`, ants of that colony within sight).
+
+- A forager joins only if at least 5 nestmates are near (`spiderQuorum`).
+  Once the spider is hurt the bar drops to 2, so a fight that is going well
+  does not collapse as ants die.
+- A forager in contact with the spider keeps fighting; otherwise it moves in.
+  Low-health ants never join.
+- Each ant in contact does 0.4 damage per tick; the spider kills one ant per
+  bite cycle (about 20 ticks).
+- Measured fights: a handful of ants loses; 6 win narrowly; 8 lose; 12 win
+  losing about 2. So it takes roughly a dozen.
+
+### The corpse
+
+At 0 health the spider becomes large prey where it fell: 30 pieces
+(`spiderPieces`), 14 ticks per tile per holder, at least 3 holders. The save
+allows up to 4 large-prey items so a corpse can sit beside a beetle.
+
+### A/B result (v0.102.0)
+
+`bench/spider-ab.mjs`: 24 seeds, 16,000 ticks, window 8,001–16,000, spiders on
+vs off, paired differences ± SE. Ants +0.7 ± 3.0, final ants +3.8 ± 4.2, food
++166 ± 106, min food +60 ± 44, starvation deaths +0.5 ± 0.5 per colony, queen
+deaths 0 in both arms. Predation deaths +29.7 ± 3.7 per colony (the bites).
+69 spiders spawned, 66 felled, 3 still out. No measurable harm.
+
+Not tested: spiders against a colony under famine, several spiders at once,
+and the spider's effect on the rival colony alone.
