@@ -18,7 +18,7 @@ import { TERRAIN } from '../world.js';
 import { SeededRng } from '../rng.js';
 
 export const PREDATOR_DEFAULTS = Object.freeze({
-  spiderEnabled: false,
+  spiderEnabled: true,
   spiderIntervalTicks: 4000,
   spiderHealth: 120,
   spiderSightRadius: 8,
