@@ -45,10 +45,10 @@ const spiderTicks = (sim, ticks, settings = config()) => {
   for (let i = 0; i < ticks; i += 1) sim.predatorSystem.update(settings);
 };
 
-test('spiders are off by default and never spawn on their own then', () => {
-  assert.equal(getDefaultConfig().spiderEnabled, false);
+test('spiders are on by default (v0.102.0); with spiderEnabled false none spawn on their own', () => {
+  assert.equal(getDefaultConfig().spiderEnabled, true);
   const sim = new SimulationCore('spider-off');
-  const cfg = config({ spiderIntervalTicks: 10 });
+  const cfg = config({ spiderEnabled: false, spiderIntervalTicks: 10 });
   for (let i = 0; i < 100; i += 1) sim.update(cfg);
   assert.equal(sim.world.predators.length, 0);
 });

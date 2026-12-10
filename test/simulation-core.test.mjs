@@ -741,7 +741,10 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.101.0: save gains predators (the spider system). Spiders are off by
   // default, so behaviour is unchanged: without that field the hash is still
   // 1999598669.
-  assert.equal(replayHash, 3580210903);
+  // v0.102.0: spiders on by default. No spider spawns inside this 360-tick
+  // window; the hash changes only because the saved predators.spawnClock now
+  // counts up (24-seed x 16000-tick A/B showed no harm).
+  assert.equal(replayHash, 4090300210);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

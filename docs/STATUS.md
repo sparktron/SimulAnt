@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-09 · **Branch:** `master` · **Release:** `v0.101.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
 
-## Spider, a large predator — v0.101.0, off by default
+## Spider, a large predator — v0.101.0, on by default since v0.102.0
 
 - `src/sim/systems/PredatorSystem.js` (`world.predators`, own RNG stream
   `<seed>:predators`). A spider LURKs (moves one tile about once per 250 ticks,
@@ -889,3 +889,5 @@ Earlier run on 2026-11-08 with Node v24.16.0:
 | Codebase onboarding walkthrough | `docs/onboarding-analysis.md` |
 | Post-refactor plan (all items complete) | `docs/post-refactor-improvement-plan.md` |
 | Change history | `CHANGE_HISTORY.md` |
+
+**Spider A/B (v0.102.0):** 24 seeds (`ab1`..`ab24`), 16,000 ticks, window 8,001–16,000, `bench/spider-ab.mjs`, spiders on vs off, paired differences ± SE. Window ants +0.7 ± 3.0, final ants +3.8 ± 4.2, window food +166 ± 106, min food +60 ± 44, starvation deaths +0.5 ± 0.5 per colony, queen deaths 0 in both arms. Predation deaths rise by +29.7 ± 3.7 per colony (the spider's bites, as intended). 69 spiders spawned, 66 felled by crowds, 3 still out. No measurable harm, so `spiderEnabled` is now on by default.
