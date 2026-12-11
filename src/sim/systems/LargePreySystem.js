@@ -1,5 +1,5 @@
 /*
-    Large prey: one dead beetle or caterpillar that several foragers drag home together.
+    Large prey: a live beetle or caterpillar (it wanders slowly) or a spider corpse that several foragers drag home together.
     See docs/large-prey-design.md.
 
     - The item is not a FoodPellet. It covers one tile and breaks into ordinary
@@ -34,13 +34,17 @@ export const LARGE_PREY_DEFAULTS = Object.freeze({
 // ticksPerTile / n ticks. A caterpillar is lighter than a beetle. `pieces` names
 // the config key that sets how many pieces it breaks into.
 export const PREY_KINDS = Object.freeze({
-  beetle: { ticksPerTile: 8, piecesKey: 'largePreyPieces' },
-  caterpillar: { ticksPerTile: 5, piecesKey: 'largePreyCaterpillarPieces' },
+  // A beetle or caterpillar is alive: left alone it wanders slowly (one tile
+  // per `wanderTicks`). It is only "killed" when ants drag it home.
+  beetle: { ticksPerTile: 8, piecesKey: 'largePreyPieces', wanderTicks: 14 },
+  caterpillar: { ticksPerTile: 5, piecesKey: 'largePreyCaterpillarPieces', wanderTicks: 9 },
   // A dead spider: heavy, and it takes at least three ants to shift it.
   spider: { ticksPerTile: 14, piecesKey: 'spiderPieces', minHolders: 3 },
 });
 // Share of natural spawns that are caterpillars.
 const CATERPILLAR_CHANCE = 0.4;
+// A wandering creature turns about this often (per step it takes).
+const WANDER_TURN_CHANCE = 0.2;
 // The item breaks up once it is this close to an entrance.
 const ARRIVAL_DISTANCE = 2;
 // A beetle or caterpillar plus a spider corpse can be out together.
@@ -174,6 +178,8 @@ export class LargePreySystem {
         idleTicks: finiteOr(item.idleTicks, 0),
         progress: finiteOr(item.progress, 0),
         bestDistance: finiteOr(item.bestDistance, null),
+        heading: Math.max(0, Math.min(7, Math.floor(finiteOr(item.heading, 0)))),
+        wanderClock: Math.max(0, finiteOr(item.wanderClock, 0)),
       });
     }
     this.spawnClock = finiteOr(data?.spawnClock, 0);
@@ -218,6 +224,8 @@ export class LargePreySystem {
       idleTicks: 0,
       progress: 0,
       bestDistance: null,
+      heading: this.rng.int(8),
+      wanderClock: 0,
     };
     this.items.push(item);
     return item;
@@ -232,10 +240,30 @@ export class LargePreySystem {
     const minHolders = Math.max(settings.largePreyMinHolders, PREY_KINDS[item.kind].minHolders ?? 0);
     if (holders.length >= minHolders) this.#haul(item, colony, holders, settings);
     else item.progress = 0;
+    // A live creature nobody has hold of wanders off, and is not "stuck".
+    if (holders.length === 0 && PREY_KINDS[item.kind].wanderTicks) {
+      item.idleTicks = 0;
+      this.#wander(item);
+    }
 
     // #haul may have delivered the item.
     if (this.items.includes(item) && item.idleTicks >= settings.largePreyIdleTicks) {
       this.#breakUp(item, item.pieces);
+    }
+  }
+
+  // One slow step along a gently turning heading; bumps pick a new heading.
+  #wander(item) {
+    item.wanderClock += 1;
+    if (item.wanderClock < PREY_KINDS[item.kind].wanderTicks) return;
+    item.wanderClock = 0;
+    if (this.rng.chance(WANDER_TURN_CHANCE)) item.heading = (item.heading + (this.rng.chance(0.5) ? 1 : 7)) % 8;
+    const [dx, dy] = HEADINGS[item.heading];
+    if (this.#isGroundTile(item.x + dx, item.y + dy)) {
+      item.x += dx;
+      item.y += dy;
+    } else {
+      item.heading = this.rng.int(8);
     }
   }
 
@@ -372,6 +400,8 @@ export class LargePreySystem {
     return true;
   }
 }
+
+const HEADINGS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
 function release(ant) {
   ant.haulingPreyId = 0;

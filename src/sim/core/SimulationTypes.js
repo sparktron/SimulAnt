@@ -146,6 +146,8 @@ export function sanitizeTickConfig(config = {}) {
     spiderHealth: clampFiniteRangeNumber(config.spiderHealth, 120, 1, 2000),
     spiderSightRadius: clampFiniteRangeNumber(config.spiderSightRadius, 8, 2, 30),
     spiderChaseSpeed: clampFiniteRangeNumber(config.spiderChaseSpeed, 2, 0.25, 6),
+    spiderEatTicks: Math.floor(clampFiniteRangeNumber(config.spiderEatTicks, 150, 1, 2000)),
+    spiderAlertRadius: clampFiniteRangeNumber(config.spiderAlertRadius, 24, 2, 80),
     spiderQuorum: Math.floor(clampFiniteRangeNumber(config.spiderQuorum, 5, 1, 30)),
     spiderPieces: Math.floor(clampFiniteRangeNumber(config.spiderPieces, 30, 1, 200)),
     oophagyDelayTicks: Math.floor(clampFiniteRangeNumber(config.oophagyDelayTicks, 120, 1, 600)),

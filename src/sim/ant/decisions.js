@@ -908,3 +908,42 @@ export function joinSpiderFight(ant, world, colony, rng, config, context) {
   }
   return null;
 }
+
+/**
+ * A soldier that senses a spider's alarm (it is eating, or being fought) runs
+ * to it and attacks, with no quorum needed: the spider cannot bite while it
+ * eats. Workers near an alarmed spider that is not yet being beaten bolt away
+ * from the danger scent instead of wandering in. Null when no spider alarm
+ * applies to this ant.
+ */
+export function answerSpiderAlarm(ant, world, colony, rng, config, context) {
+  if (context.inNest || ant.carrying?.type) return null;
+  for (const spider of world.predators ?? []) {
+    if (!(spider.alarm > 0)) continue;
+    const dx = spider.x - ant.x;
+    const dy = spider.y - ant.y;
+    const distance2 = dx * dx + dy * dy;
+    if (ant.role === 'soldier') {
+      const radius = config.spiderAlertRadius ?? PREDATOR_DEFAULTS.spiderAlertRadius;
+      if (distance2 > radius * radius || vitals.isLowHealth(ant)) continue;
+      ant.raiding = false;
+      if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) {
+        ant.state = 'ATTACK';
+        return STAY_ACTION;
+      }
+      ant.state = 'RESPOND_ALARM';
+      return movementAction(steering.moveToward(ant, world, spider.x, spider.y, rng));
+    }
+    if (ant.role !== 'worker' || ant.workFocus !== 'forage') continue;
+    const sight = config.spiderSightRadius ?? PREDATOR_DEFAULTS.spiderSightRadius;
+    const quorum = config.spiderQuorum ?? PREDATOR_DEFAULTS.spiderQuorum;
+    if (distance2 > sight * sight || (spider.crowd[colony.id] ?? 0) >= quorum) continue;
+    if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && ant.state === 'ATTACK') continue;
+    // Away from the spider, a few steps at a time.
+    const tx = Math.max(0, Math.min(world.width - 1, ant.x - Math.sign(dx) * 6));
+    const ty = Math.max(0, Math.min(world.height - 1, ant.y - Math.sign(dy) * 6));
+    ant.state = 'PANIC';
+    return movementAction(steering.moveToward(ant, world, tx, ty, rng));
+  }
+  return null;
+}

@@ -161,6 +161,14 @@ deaths +0.04 ± 0.12, no queen deaths; 215 items spawned, 202 delivered, 11 brok
 up, 2 still out at the end. Still no measurable effect. The 360-tick replay
 baseline is unchanged (no spawn happens that early).
 
+## Living beetles and caterpillars (v0.103.0)
+
+Beetles and caterpillars are alive until ants drag them home: with no holders
+they wander one tile every 14 (beetle) or 9 (caterpillar) ticks along a gently
+turning heading, bumping to a new heading at water or walls. They no longer
+break up by themselves while unheld; the idle-limit break-up applies only to a
+held item that is going nowhere. A spider corpse stays put.
+
 ## Spider (v0.101.0, on by default since v0.102.0)
 
 A large predator, and the first thing in the sim that hunts ants. Code:
@@ -180,7 +188,8 @@ machinery as a third large-prey kind (`PREY_KINDS.spider`).
   makes it run at 2 tiles per tick (`spiderChaseSpeed`), twice an ant's speed.
   It gives up after about 40 ticks without sight of its target.
 - **Bite and eat:** an adjacent ant is bitten dead (fighters first, counted as
-  a predation death), then the spider pauses 20 ticks to eat.
+  a predation death), then the spider spends `spiderEatTicks` (150, was 20
+  until v0.103.0) eating. It cannot bite or chase meanwhile.
 - Health 120 (`spiderHealth`). It regenerates 0.1 per tick when no ant is in
   contact.
 
@@ -198,6 +207,21 @@ spider publishes (`spider.crowd[colonyId]`, ants of that colony within sight).
   bite cycle (about 20 ticks).
 - Measured fights: a handful of ants loses; 6 win narrowly; 8 lose; 12 win
   losing about 2. So it takes roughly a dozen.
+
+### Eating alarm (v0.103.0)
+
+While eating, or whenever an ant is fighting it, the spider throws danger
+pheromone (radius 5, every tick) and holds `spider.alarm` up for 40 ticks.
+
+- **Soldiers** within `spiderAlertRadius` (24) of an alarmed spider run to it
+  and attack, with no quorum. A soldier's bite does double damage. Low-health
+  soldiers stay out.
+- **Workers** near an alarmed spider, with fewer than the quorum of nestmates in
+  sight, back away from it (state PANIC); the danger scent also steers them off.
+  With a quorum, the old fight rule applies.
+- Effect (same 24 seeds, 16,000 ticks): spider-caused predation deaths fell from
+  +29.7 ± 3.7 to +6.6 ± 3.4 per colony versus no spiders; ants, food and queen
+  survival still unchanged within noise (ants +1.8 ± 2.9); 60 spawned, 52 felled.
 
 ### The corpse
 

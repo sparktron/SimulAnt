@@ -81,7 +81,7 @@ test('a spider runs down an ant in sight at about two tiles per tick, then bites
   assert.equal(spider.state, 'EAT');
 });
 
-test('after a kill the spider eats: no biting for 20 ticks', () => {
+test('after a kill the spider eats for spiderEatTicks (150): no biting meanwhile', () => {
   const { sim, spider } = scene();
   const [a, b] = place(sim, spider.x, spider.y, 2, 1);
   a.x = spider.x + 1; a.y = spider.y;
@@ -89,10 +89,78 @@ test('after a kill the spider eats: no biting for 20 ticks', () => {
   sim.colony.rebuildAntGridFromAnts();
   spiderTicks(sim, 1);
   assert.equal([a, b].filter((ant) => !ant.alive).length, 1);
-  spiderTicks(sim, 19);
+  spiderTicks(sim, 149);
   assert.equal([a, b].filter((ant) => !ant.alive).length, 1, 'still eating');
   spiderTicks(sim, 2);
   assert.equal([a, b].filter((ant) => !ant.alive).length, 2);
+});
+
+function placeSoldiers(sim, x, y, count, radius) {
+  const soldiers = sim.colony.ants.filter((ant) => ant.role === 'soldier').slice(0, count);
+  assert.equal(soldiers.length, count);
+  soldiers.forEach((ant, i) => {
+    const angle = (i / count) * Math.PI * 2;
+    ant.x = Math.round(x + Math.cos(angle) * radius);
+    ant.y = Math.round(y + Math.sin(angle) * radius);
+    ant.health = ant.healthMax;
+    ant.raiding = false;
+  });
+  sim.colony.rebuildAntGridFromAnts();
+  return soldiers;
+}
+
+test('an eating spider throws danger scent and raises an alarm', () => {
+  const { sim, spider } = scene();
+  const [a] = place(sim, spider.x, spider.y, 1, 1);
+  a.x = spider.x + 1; a.y = spider.y;
+  sim.colony.rebuildAntGridFromAnts();
+  const here = sim.world.index(spider.x, spider.y);
+  const before = sim.world.danger[here];
+  spiderTicks(sim, 5);
+  assert.equal(spider.state, 'EAT');
+  assert.ok(spider.alarm > 0);
+  assert.ok(sim.world.danger[here] > before);
+});
+
+test('soldiers run to an eating spider and attack it, no quorum needed', () => {
+  const { sim, spider } = scene();
+  const [victim] = place(sim, spider.x, spider.y, 1, 1);
+  victim.x = spider.x + 1; victim.y = spider.y;
+  const soldiers = placeSoldiers(sim, spider.x, spider.y, 4, 12);
+  sim.colony.rebuildAntGridFromAnts();
+  const cfg = config();
+  let engaged = false;
+  for (let i = 0; i < 60; i += 1) {
+    sim.update(cfg);
+    if (soldiers.some((ant) => ant.state === 'ATTACK')) engaged = true;
+  }
+  assert.ok(engaged, 'soldiers engaged the eating spider');
+  assert.ok(spider.health < spider.maxHealth || sim.world.predators.length === 0, 'soldiers hurt it');
+});
+
+test('a soldier out of the alarm radius ignores the spider', () => {
+  const { sim, spider } = scene();
+  const [victim] = place(sim, spider.x, spider.y, 1, 1);
+  victim.x = spider.x + 1; victim.y = spider.y;
+  const [far] = placeSoldiers(sim, spider.x, spider.y, 1, 40);
+  const start = { x: far.x, y: far.y };
+  const cfg = config();
+  for (let i = 0; i < 10; i += 1) sim.update(cfg);
+  assert.ok(Math.hypot(far.x - spider.x, far.y - spider.y) > 24, 'stays out of it');
+  assert.notEqual(far.state, 'RESPOND_ALARM');
+  assert.ok(start);
+});
+
+test('workers near an alarmed spider without a crowd back away', () => {
+  const { sim, spider } = scene();
+  const [victim, w] = place(sim, spider.x, spider.y, 2, 1);
+  victim.x = spider.x + 1; victim.y = spider.y;
+  w.x = spider.x - 5; w.y = spider.y;
+  sim.colony.rebuildAntGridFromAnts();
+  const cfg = config();
+  const before = Math.hypot(w.x - spider.x, w.y - spider.y);
+  for (let i = 0; i < 6; i += 1) sim.update(cfg);
+  assert.ok(Math.hypot(w.x - spider.x, w.y - spider.y) > before, 'moved away');
 });
 
 test('a few ants lose to a spider; it takes a crowd', () => {

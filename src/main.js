@@ -109,6 +109,8 @@ const state = {
     spiderHealth: 120,
     spiderSightRadius: 8,
     spiderChaseSpeed: 2,
+    spiderEatTicks: 150,
+    spiderAlertRadius: 24,
     spiderQuorum: 5,
     spiderPieces: 30,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and

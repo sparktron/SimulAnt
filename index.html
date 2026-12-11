@@ -235,7 +235,7 @@
       </ul>
       <h3>Large prey (beetles and caterpillars)</h3>
       <ul>
-        <li>A dead beetle or caterpillar (about 1 in 3 is a caterpillar) appears on the surface by itself, 30&ndash;60 tiles from a colony, about every 1,500 ticks after the last one is gone. Only one is on the map at a time.</li>
+        <li>A live beetle or caterpillar (about 1 in 3 is a caterpillar) appears on the surface by itself, 30&ndash;60 tiles from a colony, about every 1,500 ticks after the last one is gone. Only one is on the map at a time. Left alone it wanders slowly around the map (a caterpillar a little faster) and never dies on its own: it is only killed when ants drag it home.</li>
         <li>Foragers that see it walk over and grab on, up to 6 at a time. Two or more can drag it; more holders move it faster.</li>
         <li>At the entrance it is cut up: a beetle gives 15 pieces, a caterpillar 8 and is dragged faster. Each holder carries one piece in, the rest drop as food nearby.</li>
         <li>If nobody finds it, or the haul stops getting closer to home for 600 ticks, it breaks into food where it lies.</li>
@@ -244,11 +244,12 @@
       </ul>
       <h3>Spiders (large predators)</h3>
       <ul>
-        <li>A spider sits still almost all the time. When an ant comes within 8 tiles it runs the ant down at about two tiles per tick, bites it dead, then pauses to eat for 20 ticks.</li>
+        <li>A spider sits still almost all the time. When an ant comes within 8 tiles it runs the ant down at about two tiles per tick, bites it dead, then spends about 150 ticks eating it. It cannot bite or chase while it eats.</li>
+        <li>An eating spider throws danger scent and sounds an alarm. Soldiers within 24 tiles run to it and attack with no crowd needed (a soldier bite does double damage), and workers near it without a crowd back away from the scent.</li>
         <li>A lone ant, or a few, cannot beat it: foragers only attack when at least 5 nestmates are near the spider, and once it is hurt 2 are enough. Each ant in contact does a little damage, so about a dozen ants fell it while losing a few.</li>
         <li>A dead spider becomes large prey: 30 pieces, and at least 3 ants are needed to drag it home.</li>
         <li><strong>Drop spider</strong> (More actions, surface view): puts a live spider at the last map position, replacing any spider already out. One also turns up by itself roughly every 4000 ticks, while none is out: automatic spawning is the <code>spiderEnabled</code> setting in <code>src/main.js</code> (on by default; no switch in the panel).</li>
-        <li>Tune it in PARAMS &rarr; Food Economy (advanced): Spider Interval, Spider Health, Spider Sight, Spider Chase Speed, Fight Quorum, Spider Pieces.</li>
+        <li>Tune it in PARAMS &rarr; Food Economy (advanced): Spider Interval, Spider Health, Spider Sight, Spider Chase Speed, Fight Quorum, Spider Pieces, Spider Eating Time, Spider Alarm Radius.</li>
       </ul>
       <button id="closeHelpBtn">Close</button>
     </dialog>
