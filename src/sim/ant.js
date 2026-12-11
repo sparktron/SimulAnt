@@ -420,6 +420,9 @@ export class Ant {
     const panicAction = decisions.panicDash(this, world, rng, config, context);
     if (panicAction) return panicAction;
 
+    const alarmAction = decisions.answerSpiderAlarm(this, world, colony, rng, config, context);
+    if (alarmAction) return alarmAction;
+
     // Existing cargo takes priority over newly assigned work. In particular, a
     // queen-courier assignment must not replace food or dirt already in transit.
     if (this.carrying?.type === 'corpse') {

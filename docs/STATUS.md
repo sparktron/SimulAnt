@@ -1,8 +1,8 @@
 # Current Status
 
-**Updated:** 2026-12-09 · **Branch:** `master` · **Release:** `v0.101.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
+**Updated:** 2026-12-09 · **Branch:** `master` · **Release:** `v0.103.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
 
-## Spider, a large predator — v0.101.0, on by default since v0.102.0
+## Spider, a large predator — v0.101.0, on by default since v0.102.0; eating alarm and soldiers v0.103.0 (see docs/large-prey-design.md); beetles and caterpillars wander
 
 - `src/sim/systems/PredatorSystem.js` (`world.predators`, own RNG stream
   `<seed>:predators`). A spider LURKs (moves one tile about once per 250 ticks,

@@ -117,14 +117,63 @@ test('arrival yields exactly the beetle\'s 15 pieces', () => {
   for (const ant of workers) assert.equal(ant.haulingPreyId, 0);
 });
 
-test('an unclaimed beetle breaks into pellets where it lies', () => {
+test('an unclaimed beetle wanders slowly and never breaks up on its own', () => {
   const { sim, item } = scene();
+  const start = { x: item.x, y: item.y };
+  haulTicks(sim, 1400);
+  assert.equal(sim.world.largePrey.length, 1);
+  assert.equal(sim.foodPellets.length, 0);
+  const walked = travelled(item, start);
+  assert.ok(walked > 3, `wandered ${walked}`);
+  assert.ok(walked <= 1400 / 14 + 1, `too fast: ${walked}`);
+});
+
+test('a caterpillar wanders faster than a beetle', () => {
+  const beetle = scene('large-prey', 30, 'beetle');
+  const cat = scene('large-prey', 30, 'caterpillar');
+  let beetleSteps = 0;
+  let catSteps = 0;
+  for (let i = 0; i < 900; i += 1) {
+    const bx = beetle.item.x + beetle.item.y;
+    const cx = cat.item.x + cat.item.y;
+    haulTicks(beetle.sim, 1);
+    haulTicks(cat.sim, 1);
+    if (beetle.item.x + beetle.item.y !== bx) beetleSteps += 1;
+    if (cat.item.x + cat.item.y !== cx) catSteps += 1;
+  }
+  assert.ok(catSteps > beetleSteps, `${catSteps} vs ${beetleSteps}`);
+});
+
+test('wandering is deterministic and survives save and load', () => {
+  const a = scene('wander-seed');
+  const b = scene('wander-seed');
+  haulTicks(a.sim, 300);
+  haulTicks(b.sim, 300);
+  assert.deepEqual(a.item, b.item);
+  const saved = JSON.parse(JSON.stringify(a.sim.serialize({})));
+  const restored = new SimulationCore('other-seed');
+  restored.loadFromSerialized(saved);
+  assert.deepEqual(restored.world.largePrey[0], a.item);
+});
+
+test('a spider corpse does not wander', () => {
+  const { sim, entrance } = scene();
+  sim.largePreySystem.items.length = 0;
+  const corpse = sim.largePreySystem.addCorpse(entrance.x, entrance.y - 30, config(), 'spider');
+  const { x, y } = corpse;
+  haulTicks(sim, 600);
+  assert.equal(corpse.x, x);
+  assert.equal(corpse.y, y);
+});
+
+test('a beetle held by too few ants and going nowhere breaks into pellets', () => {
+  const { sim, item } = scene();
+  grip(sim, item, 1); // one holder is below the minimum of two
   haulTicks(sim, 599);
   assert.equal(sim.world.largePrey.length, 1);
   haulTicks(sim, 1);
   assert.equal(sim.world.largePrey.length, 0);
   assert.equal(sim.foodPellets.length, 15);
-  for (const pellet of sim.foodPellets) assert.ok(travelled(item, pellet) <= 3);
 });
 
 test('save and load in the middle of a haul', () => {

@@ -23,11 +23,18 @@ export const PREDATOR_DEFAULTS = Object.freeze({
   spiderHealth: 120,
   spiderSightRadius: 8,
   spiderChaseSpeed: 2,
+  spiderEatTicks: 150,
+  spiderAlertRadius: 24,
   spiderQuorum: 5,
 });
 
 // Combat numbers that are not worth a panel slider.
-const BITE_PAUSE_TICKS = 20; // eating after a kill; no biting or chasing
+// Eating after a kill is `spiderEatTicks` (no biting or chasing). A spider that
+// is eating, or being fought, throws danger scent and sounds an alarm that
+// soldiers within `spiderAlertRadius` answer.
+const ALARM_TICKS = 40;
+const SOLDIER_DAMAGE_MULT = 2; // a soldier's bite hurts a spider twice as much
+const DANGER_RADIUS = 5;
 const ANT_DAMAGE = 0.4; // per fighting ant per tick, so 8 ants fell a spider in ~40 ticks
 const REGEN_PER_TICK = 0.1; // a spider left alone slowly heals
 const WANDER_CHANCE = 0.004; // per tick, one tile; it "sits still most of the time"
@@ -144,6 +151,7 @@ export class PredatorSystem {
         lostTicks: Math.max(0, finiteOr(p.lostTicks, 0)),
         moveProgress: Math.max(0, finiteOr(p.moveProgress, 0)),
         crowd: p.crowd && typeof p.crowd === 'object' ? { ...p.crowd } : {},
+        alarm: Math.max(0, finiteOr(p.alarm, 0)),
       });
     }
     this.spawnClock = finiteOr(data?.spawnClock, 0);
@@ -169,6 +177,7 @@ export class PredatorSystem {
       lostTicks: 0,
       moveProgress: 0,
       crowd: {},
+      alarm: 0,
     };
     this.predators.push(spider);
     return spider;
@@ -211,9 +220,20 @@ export class PredatorSystem {
     }
 
     // The fight: every ant in contact that has chosen to attack.
-    if (fighters.length > 0) spider.health -= fighters.length * ANT_DAMAGE;
+    if (fighters.length > 0) {
+      const power = fighters.reduce((sum, ant) => sum + (ant.role === 'soldier' ? SOLDIER_DAMAGE_MULT : 1), 0);
+      spider.health -= power * ANT_DAMAGE;
+    }
     else spider.health = Math.min(spider.maxHealth, spider.health + REGEN_PER_TICK);
     if (spider.health <= 0) return;
+
+    // Eating, or under attack: scent the ground and raise the alarm.
+    if (spider.cooldown > 0 || fighters.length > 0) {
+      spider.alarm = ALARM_TICKS;
+      this.#markDanger(spider, settings);
+    } else if (spider.alarm > 0) {
+      spider.alarm -= 1;
+    }
 
     if (spider.cooldown > 0) {
       spider.cooldown -= 1;
@@ -227,7 +247,7 @@ export class PredatorSystem {
         ?? adjacent.find(([a]) => a === target)
         ?? adjacent[0];
       this.#kill(ant, colony, affected);
-      spider.cooldown = BITE_PAUSE_TICKS;
+      spider.cooldown = settings.spiderEatTicks;
       spider.state = 'EAT';
       spider.targetId = null;
       spider.targetColonyId = null;
@@ -259,6 +279,21 @@ export class PredatorSystem {
     if (stuck) {
       spider.lostTicks += 1;
       if (spider.lostTicks > GIVE_UP_TICKS) this.#standDown(spider);
+    }
+  }
+
+  // Danger scent around the spider: workers steer away from it (as from any
+  // danger), and it marks the spot for the soldiers' alarm.
+  #markDanger(spider, config) {
+    if (config.enablePheromones === false) return;
+    for (let dy = -DANGER_RADIUS; dy <= DANGER_RADIUS; dy += 1) {
+      for (let dx = -DANGER_RADIUS; dx <= DANGER_RADIUS; dx += 1) {
+        const distance = Math.hypot(dx, dy);
+        if (distance > DANGER_RADIUS || !this.world.inBounds(spider.x + dx, spider.y + dy)) continue;
+        if (!this.#isGroundTile(spider.x + dx, spider.y + dy)) continue;
+        const amount = (config.dangerDeposit ?? 0.3) * (DANGER_RADIUS + 1 - distance);
+        this.world.depositDanger(this.world.index(spider.x + dx, spider.y + dy), amount, config.pheromoneMaxClamp);
+      }
     }
   }
 
