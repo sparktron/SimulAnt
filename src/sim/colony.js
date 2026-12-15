@@ -2472,6 +2472,9 @@ export class Colony {
         state: ant.state,
         stepCounter: ant.stepCounter,
         nurseIdleUntil: ant._nurseIdleUntil,
+        // Drafted-defender deadline (combat alarm); lost on load, a restored
+        // run drafted different defenders than the run it came from.
+        defenderUntil: ant._defenderUntil,
         age: ant.age,
         maxAge: ant.maxAge,
         agingRate: ant.agingRate,
@@ -2646,6 +2649,7 @@ export class Colony {
       ant._enemyContact = Number.isFinite(a.enemyContact) ? Math.max(0, Math.min(1, a.enemyContact)) : 0;
       ant.stepCounter = a.stepCounter || 0;
       ant._nurseIdleUntil = Number.isFinite(a.nurseIdleUntil) ? a.nurseIdleUntil : 0;
+      if (Number.isFinite(a.defenderUntil)) ant._defenderUntil = a.defenderUntil;
       ant.age = a.age || 0;
       if (a.maxAge) ant.maxAge = a.maxAge;
       if (Number.isFinite(a.agingRate) && a.agingRate > 0) ant.agingRate = a.agingRate;

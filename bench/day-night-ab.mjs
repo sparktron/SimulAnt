@@ -1,14 +1,14 @@
 // Day/night A/B (v0.104.0): same harness as spider-ab, arm toggles dayNightEnabled.
-// node bench/day-night-ab.mjs <repoRoot> <seed> <ticks> <on|off>  (see docs/day-night-temperature-design.md)
+// node bench/day-night-ab.mjs <repoRoot> <seed> <ticks> <on|off> [configOverridesJson] [variantLabel]  (see docs/day-night-temperature-design.md)
 // One JSON line per colony. Window = second half of the run.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const [rootArg, seed = 'ab1', ticksArg = '16000', arm = 'off'] = process.argv.slice(2);
+const [rootArg, seed = 'ab1', ticksArg = '16000', arm = 'off', overridesArg = '{}', variant = arm] = process.argv.slice(2);
 const ROOT = pathToFileURL(resolve(rootArg)).href;
 const { SimulationCore } = await import(ROOT + '/src/sim/SimulationCore.js');
 const { sanitizeTickConfig } = await import(ROOT + '/src/sim/core/SimulationTypes.js');
 const { getDefaultConfig } = await import(ROOT + '/src/ui/params.js');
-const config = sanitizeTickConfig({ ...getDefaultConfig(), dayNightEnabled: arm === 'on' });
+const config = sanitizeTickConfig({ ...getDefaultConfig(), dayNightEnabled: arm === 'on', ...JSON.parse(overridesArg) });
 const sim = new SimulationCore(seed);
 sim.stats.record = () => {};
 const TICKS = Number(ticksArg);
@@ -26,7 +26,7 @@ for (let t = 1; t <= TICKS; t += 1) {
 }
 colonies.forEach(([name, c], i) => {
   const a = acc[i];
-  console.log(JSON.stringify({ seed, arm, colony: name, finalAnts: c.ants.length, winAnts: +(a.ants / a.n).toFixed(2),
+  console.log(JSON.stringify({ seed, arm, variant, colony: name, finalAnts: c.ants.length, winAnts: +(a.ants / a.n).toFixed(2),
     winFood: +(a.food / a.n).toFixed(1), minFood: Math.round(a.minFood), queenAlive: c.queen.alive && !a.queenDead,
     starv: c.deathsByCause?.starvation ?? 0, pred: c.deathsByCause?.predation ?? 0 }));
 });

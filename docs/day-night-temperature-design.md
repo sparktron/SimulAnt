@@ -23,8 +23,9 @@ designed together because they share one world clock.
    - `isForagingWeather(tick)`: true while the temperature is inside
      `[forageMinTempC, forageMaxTempC]`.
    - `daylight(tick)` in [0, 1] for the renderer only.
-2. **The tick reaches the ants through the world.** `MicroPatchEngine.update`
-   sets `world.clockTick = tick` before the colonies update. This is an
+2. **The tick reaches the ants through the world.** `TickScheduler.runTick`
+   sets `world.clockTick = tick` before the macro and micro phases run (in
+   v0.104.0 this was in `MicroPatchEngine.update`; moved in v0.105.0). This is an
    environment value, not a colony director, so the local-AI rule holds: each
    ant reads the temperature at its own location the way it reads a pheromone.
 3. **Two ant rules, both for unladen foragers only.**
@@ -40,23 +41,25 @@ designed together because they share one world clock.
 
 ## Defaults and the flag
 
-`dayNightEnabled` is **off** in v1. Turning it on by default needs an A/B
-(below).
+`dayNightEnabled` was **off** in v1 (v0.104.0). After the balance sweep below
+it is **on by default since v0.105.0**, with a shorter day and a lower minimum
+temperature. The table shows the current defaults.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `dayNightEnabled` | false | Master switch. Off: the clock is not read by ants and the surface is not tinted. |
-| `dayLengthTicks` | 3000 | One full day. Paired runs of 9,000–16,000 ticks see 3–5 days. |
+| `dayNightEnabled` | true | Master switch. Off: the clock is not read by ants and the surface is not tinted. |
+| `dayLengthTicks` | 1000 | One full day (3000 in v0.104.0). A 16,000-tick run sees 16 days. |
 | `surfaceTempMeanC` | 22 | Daily mean surface temperature. |
 | `surfaceTempAmplitudeC` | 10 | Half the daily swing: 12 °C at midnight, 32 °C at noon. |
-| `forageMinTempC` | 15 | Below this, foragers stay in or go home. |
+| `forageMinTempC` | 13 | Below this, foragers stay in or go home (15 in v0.104.0). |
 | `forageMaxTempC` | 35 | Above this, the same. Not reached by the defaults. |
 
-With these defaults the band closes while the temperature is under 15 °C,
-which is about 25% of each day, centred on midnight. The behavior review's
-guidance was a gentle swing (about ±30% activity), so the closed share is kept
-near a quarter of the day rather than the half that a narrow 20–30 °C band
-would give.
+With these defaults the band closes while the temperature is under 13 °C,
+which is about 14% of each day (about 140 ticks), centred on midnight. The
+v0.104.0 defaults (15 °C, 3,000-tick day) closed about 25% of each day in
+750-tick stretches. That cost the colony too much (see Results). The behavior
+review's guidance was a gentle swing (about ±30% activity), and the sweep
+shows the short night is the version the colony absorbs.
 
 ## What is deliberately left out of v1
 
@@ -110,6 +113,39 @@ population and leaves the store close to empty at its lowest point (the
 minimum falls from about 1,250 to about 25). Starvation stays rare, and
 fewer foragers on the surface means fewer spider bites. The rhythm works as
 intended, but at these defaults it is a clear handicap, so
-**`dayNightEnabled` stays off by default.** Before turning it on, run a balance
-sweep, for example a narrower closed share (a lower `forageMinTempC`), a
-longer day, or more food income while the surface is open.
+**`dayNightEnabled` stayed off by default** in v0.104.0, pending the balance
+sweep below.
+
+**Balance sweep (v0.105.0, 2026-12-14):** the same 24 seeds and 9,000 ticks,
+each variant on vs the shared off arm above, paired difference ± SE:
+
+| Variant | Closed share | Final ants | Window food | Min food | Min food (mean) |
+|---|---|---|---|---|---|
+| v0.104.0 defaults (15 °C, 3,000-tick day) | 25% | −32.9 ± 3.0 | −859 ± 65 | −1,224 ± 76 | 25 |
+| min 14 °C | 20% | −22.9 ± 2.7 | −568 ± 61 | −1,182 ± 83 | 68 |
+| min 13 °C | 14% | −10.6 ± 3.1 | −379 ± 76 | −875 ± 92 | 374 |
+| min 12.5 °C | 10% | −0.4 ± 2.0 | −115 ± 64 | −403 ± 104 | 847 |
+| 1,000-tick day | 25% | +3.3 ± 2.9 | −187 ± 79 | −578 ± 100 | 671 |
+| 12,000-tick day | 25% | (not valid, see below) | | | |
+| **1,000-tick day, min 13 °C** | **14%** | **+8.4 ± 2.6** | **+10 ± 84** | **−172 ± 116** | **1,078** |
+
+Short nights matter more than the closed share. The same 25% closed share
+costs little when it comes as 250-tick nights instead of 750-tick nights,
+because a short night ends before the store runs down. The 12,000-tick row
+is not a real comparison: a 9,000-tick run never reaches its first night after
+the colony has grown, so it mostly measures an always-open surface.
+
+**Confirmation (fresh seeds):** `ab25`..`ab48`, 16,000 ticks, window
+8,001–16,000, off vs 1,000-tick day with a 13 °C minimum, 48 colony pairs:
+final ants +30.7 ± 3.8 (off 210.4), window ants +21.8 ± 2.0, window food
++755 ± 86 (off 1,912), min food +264 ± 84 (off 120), starvation −0.4 ± 0.5,
+predation −6.0 ± 4.5, queen deaths 0 in both arms. On longer runs the rhythm
+helps rather than hurts: the off colonies run their store close to empty late
+in the run, and the nightly pause slows that. **`dayNightEnabled` is on by
+default since v0.105.0** with `dayLengthTicks` 1000 and `forageMinTempC` 13.
+
+Two save/load fixes came out of turning it on: the clock is now set at the
+start of the tick (`TickScheduler`), and an ant's drafted-defender deadline
+(`_defenderUntil`) is now saved. The second was an older gap; the cycle made
+it show in the queen-drift save test.
+

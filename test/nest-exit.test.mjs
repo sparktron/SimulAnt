@@ -12,7 +12,9 @@ import * as vitals from '../src/sim/ant/vitals.js';
 import { getDefaultConfig } from '../src/ui/params.js';
 import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
 
-const CONFIG = sanitizeTickConfig(getDefaultConfig());
+// Day/night (on by default since v0.105.0) is off here: these tests call the
+// ant directly with the world clock at 0, which is midnight.
+const CONFIG = sanitizeTickConfig({ ...getDefaultConfig(), dayNightEnabled: false });
 
 // 32x32 world (nestY = 16) with one mouth at (10,16). A shaft drops to y=24,
 // runs east to x=16, then climbs back up to a dead-end pocket at (16,19). The

@@ -284,10 +284,10 @@ untested questions at the top, and the unapproved ideas below.
 From `docs/2026-12-06-behavior-review.md`. Each needs a design note before
 code.
 
-- [ ] **14. Day/night activity rhythm.** v1 built in v0.104.0 together with P3
-  (`docs/day-night-temperature-design.md`), off by default (More actions →
-  Day/night). The A/B shows −13% ants and a near-empty minimum store, so it
-  needs a balance sweep before it can be on by default.
+- [x] **14. Day/night activity rhythm.** Built in v0.104.0 together with P3
+  (`docs/day-night-temperature-design.md`). On by default since v0.105.0 after
+  a balance sweep: a 1,000-tick day with a 13 °C minimum gives +31 ± 4 ants on
+  16,000-tick runs (More actions → Day/night turns it off).
 - [ ] **15. Large prey that needs group transport.** Design note:
   `docs/large-prey-design.md`. v1 and v2 built in v0.98.0, off by default;
   the v3 A/B passed (2026-12-09); on by default since v0.99.0. Caterpillar
@@ -327,7 +327,7 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   from a founding queen, which decides how much players would see it.
 - [ ] **P3: Foraging temperature band.** v1 in v0.104.0: a daily sinusoidal
   surface temperature, and unladen foragers stay in outside 15–35 °C (see item
-  14 for the A/B). Still open: seasons and the balance sweep. Rain would stop foraging if weather is added later. This
+  14 for the A/B and sweep). Still open: seasons. Rain would stop foraging if weather is added later. This
   cuts food income, so it needs a balance sweep.
 - [ ] **P4: Move brood between chambers by temperature.** Depends on P3 plus a
   depth-dependent nest temperature. Nurses already carry and spread brood, so

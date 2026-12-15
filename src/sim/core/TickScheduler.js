@@ -23,6 +23,11 @@ export class TickScheduler {
       throw new Error(`TickScheduler expected positive integer tick, received: ${tick}`);
     }
 
+    // World clock (docs/day-night-temperature-design.md): a pure function of
+    // the tick, set before either phase runs. Both phases move ants (the rival
+    // colony updates in Macro), so setting it any later would let a loaded save
+    // see a stale clock for one phase and replay differently.
+    if (this.microEngine.world) this.microEngine.world.clockTick = tick;
     this.macroEngine.update({ tick, config });
     this.microEngine.setExternalState({ foodPellets, nestEntrances, rivalNestEntrances });
     this.microEngine.update({ tick, config });
