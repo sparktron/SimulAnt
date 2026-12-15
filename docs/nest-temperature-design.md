@@ -1,4 +1,4 @@
-# Nest temperature by depth and brood moved by temperature (P4, v0.107.0)
+# Nest temperature by depth and brood moved by temperature (P4, v0.107.0; carry-only v0.108.0)
 
 Off by default (`broodTemperatureEnabled: false`; More actions → Brood temp).
 It needs day/night on (`dayNightEnabled`), which is the default. It adds no save
@@ -35,6 +35,14 @@ tick and the depth.
     and forth at a fixed tick.
   - The check is local: the nurse uses only chamber rows near the larva, with
     no colony-wide choice.
+  - **Own trips** (`broodTempOwnTrips`, default false since v0.108.0). In
+    v0.107.0, a larva that was only too hot or too cold counted as misplaced,
+    so nurses walked to it just to move it. Now that happens only with
+    `broodTempOwnTrips` on. By default, temperature only steers larvae a nurse
+    moves anyway (for crowding, food or the queen's tile). Those go to a row at
+    least the hysteresis better when one is free. Otherwise they go to any tile
+    no more than the hysteresis worse, so crowding relief never waits on
+    temperature.
 
 Measured on seed b1 at default settings: resting brood sits about 18 tiles deep
 at night and about 6 tiles deep in the afternoon. With moving off it stays at
@@ -55,7 +63,10 @@ depth; the off arm's value is 1.02.
 | move, hysteresis 4 °C | −5.2 ± 2.2 | −6.3 ± 2.7 | −87 ± 79 | −7.6 ± 1.9 | +0.05 | +2.7 | −6.0 ± 5.9 |
 | move, hysteresis 6 °C | −6.4 ± 2.5 | −2.7 ± 3.2 | −160 ± 82 | −5.0 ± 2.8 | +0.00 | +2.1 | −1.4 ± 5.1 |
 
-No queen died in any arm.
+| carry only, hysteresis 2 °C (v0.108.0 default) | −2.6 ± 2.8 | −3.2 ± 3.5 | −1 ± 70 | −2.4 ± 2.4 | −0.01 | +1.9 | +0.7 ± 5.5 |
+
+No queen died in any arm. The carry-only arm is from v0.108.0. In the same
+run, the own-trips arm (`move`) reproduced the v0.107.0 numbers exactly.
 
 **Reading:**
 - Temperature-dependent development on its own is neutral. Shallow brood
@@ -66,15 +77,24 @@ No queen died in any arm.
   from feeding and other brood care, and that costs more than the faster
   development returns.
 - A larger hysteresis cuts the cost and the gain together.
-- The feature stays off by default.
+- Carry only (v0.108.0) removes the cost: it is within noise of off on every
+  measure, and +8 ± 3 window ants against own trips. It also removes the gain.
+  Brood sits 1.9 tiles deeper on average, but the development factor is
+  unchanged (−0.01 against off, +0.03 against dev-only), because too few larvae
+  are moved for crowding to track the daily cycle. In the 4,000-tick test, the
+  night-minus-afternoon depth difference is 3.0 tiles with carry only, against
+  4.0 with own trips.
+- The feature stays off by default. Turning it on now costs nothing
+  measurable, so it is a visible behaviour with no balance effect.
 
 ## Not done / next levers
 
 - Pupae and eggs are not moved; only larvae are.
 - The nurse's gain test uses chamber rows within the chore radius. Real nurses
   would sample temperature along their path.
-- Moves could become cheaper by only moving larvae a nurse is already carrying
-  (for spreading or feeding), rather than starting a trip for temperature.
-  That is the most likely way to make this pay off.
+- Moving only the larvae a nurse already carries was tried in v0.108.0. It
+  costs nothing and gains nothing (see the A/B). To pay off, the gain would
+  need to be bigger, for example a stronger development response or hotter
+  shallow rows, rather than the moves cheaper.
 - A sunlit/shaded surface (P3 weather) would give the shallow rows a stronger
   daytime peak and make moving pay more.
