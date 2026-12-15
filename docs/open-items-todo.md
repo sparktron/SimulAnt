@@ -338,7 +338,9 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   v0.108.0: only steering larvae a nurse moves anyway is neutral (−3 ± 4
   ants) but gains nothing. A payoff needs a bigger gain, not cheaper moves.
   v0.109.0: per-stage optima (eggs 25, larvae 27, pupae 30 °C) sort brood by
-  depth; A/B within noise of one shared optimum.
+  depth; A/B within noise of one shared optimum. v0.111.0: own trips on by
+  default at a 4 °C margin: −3 ± 2 ants, pupae above eggs on warm afternoons
+  in 48/48 colonies.
   Humidity (drier pupae)
   is out of scope.
 - [ ] **P5: Trophallaxis as the only food distribution channel.** Now:
