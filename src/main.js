@@ -7,6 +7,7 @@ import { MiniMap } from './render/MiniMap.js';
 import { DEFAULT_WORK_ALLOCATION } from './sim/colony.js';
 import { SimulationCore } from './sim/SimulationCore.js';
 import { sanitizeTickConfig } from './sim/core/SimulationTypes.js';
+import { daylight, clockLabel, surfaceTemperature } from './sim/WorldClock.js';
 import { ViewManager, VIEW } from './ui/ViewManager.js';
 import { InputRouter } from './input/InputRouter.js';
 import { normalizeUnhandledRejectionReason, shouldReportFatalWindowError } from './ui/runtimeErrorGate.js';
@@ -19,6 +20,8 @@ const SIM_DT = 1 / 30;
 const BASE_SIM_SPEED_SCALE = 0.4;
 const DEBUG_UI = false;
 const DEBUG_RENDER = false;
+// Strongest night wash on the surface view (alpha at midnight).
+const NIGHT_SHADE_MAX = 0.5;
 const EDIT_TOOLS = new Set(['food', 'wall', 'water', 'hazard', 'erase', 'dig', 'fill']);
 
 const state = {
@@ -113,6 +116,14 @@ const state = {
     spiderAlertRadius: 24,
     spiderQuorum: 5,
     spiderPieces: 30,
+    // Day/night cycle and foraging temperature band
+    // (docs/day-night-temperature-design.md). Off: no clock effect on ants.
+    dayNightEnabled: false,
+    dayLengthTicks: 3000,
+    surfaceTempMeanC: 22,
+    surfaceTempAmplitudeC: 10,
+    forageMinTempC: 15,
+    forageMaxTempC: 35,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow
@@ -744,6 +755,9 @@ function loop(now) {
           cursor: state.cursor.surface,
           rivalColony: simCore.rivalColony,
           rivalNestEntrances: simCore.rivalNestEntrances,
+          nightShade: state.config.dayNightEnabled
+            ? NIGHT_SHADE_MAX * (1 - daylight(simCore.tick, state.config))
+            : 0,
         });
       } else {
         nestRenderer.draw(simCore.colony, state.overlays, {
@@ -783,6 +797,9 @@ function loop(now) {
         cursor: state.cursor[activeView === VIEW.SURFACE ? 'surface' : 'nest'],
         fps,
         tick: simCore.tick,
+        clock: state.config.dayNightEnabled
+          ? { time: clockLabel(simCore.tick, state.config), tempC: surfaceTemperature(simCore.tick, state.config) }
+          : null,
         ants: simCore.colony.ants.length,
         redAnts: simCore.rivalColony.ants.length,
         workers: hudCounts.workers,

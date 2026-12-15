@@ -80,6 +80,10 @@ export class Ant {
       case 'RETURN_TO_NEST_HEAL':
         return '#00d4ff';
 
+      // Forager walking home out of the foraging temperature band
+      case 'RETURN_NEST_COLD':
+        return '#6f7fd6';
+
       // Eating/feeding - green
       case 'EAT':
         return '#00ff00';
@@ -518,6 +522,10 @@ export class Ant {
 
     const preyAction = decisions.joinLargePrey(this, world, colony, rng, config, context);
     if (preyAction) return preyAction;
+
+    if (!context.inNest && decisions.isOutOfForagingBand(this, world, config)) {
+      return decisions.returnFromWeather(this, world, rng, config, context);
+    }
 
     const visible = colony.findVisiblePellet(this.x, this.y, config.foodVisionRadius);
     if (visible) {

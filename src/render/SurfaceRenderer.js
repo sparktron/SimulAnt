@@ -161,6 +161,13 @@ export class SurfaceRenderer {
     if (options.showEntranceInfo) this.#drawEntranceDebug(ctx, nestEntrances);
 
     ctx.restore();
+    // Night shade (day/night cycle): a blue-black wash whose strength the
+    // caller derives from the world clock. 0 draws nothing.
+    const nightShade = options.nightShade ?? 0;
+    if (nightShade > 0) {
+      ctx.fillStyle = `rgba(8, 14, 44, ${nightShade})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
     this.skin.postProcess(ctx, cw, ch, this);
   }
 
