@@ -67,9 +67,8 @@ shows the short night is the version the colony absorbs.
 - **Rest-bout length by time of day** (the review's second lever). Nurse rest
   bouts are a fixed 30 ticks in `roles.js`; scaling them changes brood care and
   needs its own A/B.
-- **Nest temperature by depth** (P4, brood moved by temperature). The design
-  hook is a `nestTemperature(tick, depth)` that damps the surface swing with
-  depth toward the mean. P4 builds on this clock.
+- **Nest temperature by depth.** Added in v0.107.0 with brood moved by
+  temperature, off by default; see docs/nest-temperature-design.md.
 - **Rain and humidity.** Rain would close the band and wash trails; it needs a
   weather state, which means save data.
 - **Rival differences.** Both colonies share one clock and one band.

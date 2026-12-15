@@ -1,0 +1,80 @@
+# Nest temperature by depth and brood moved by temperature (P4, v0.107.0)
+
+Off by default (`broodTemperatureEnabled: false`; More actions → Brood temp).
+It needs day/night on (`dayNightEnabled`), which is the default. It adds no save
+state and draws no RNG, because every temperature is a pure function of the
+tick and the depth.
+
+## Model
+
+- **Nest temperature** (`nestTemperature(tick, depth, config)` in
+  `src/sim/WorldClock.js`). Depth is the tile row minus `world.nestY`. Using the
+  heat-equation solution for a periodic surface, the daily swing shrinks by
+  `exp(-d/D)` and arrives `d/D` radians late, where D = `nestTempDampingDepth`
+  (10 tiles). The seasonal swing works the same way, with a damping depth of
+  D·√(yearLengthDays), so it reaches much deeper. At depth 0 the result equals
+  `surfaceTemperature`. With the default 22 ± 10 °C day, the swing is ±3.7 °C
+  at depth 10 and under ±0.2 °C at depth 40. Chambers span depths of about
+  1–43, and brood normally rests at depths 2–12.
+- **Development rate** (`broodDevelopmentFactor`). This multiplies how fast a
+  larva advances through its stage:
+  - Up to the optimum, it is Q10^((T − mean)/10), with Q10 = `broodTempQ10` (2):
+    ×1.41 at 27 °C (`broodOptimalTempC`), ×1 at the 22 °C mean, ×0.5 at 12 °C.
+  - It falls linearly to a floor of 0.1 at `broodMaxTempC` (38 °C) and stays
+    there.
+  - Total food per larva is unchanged; only the time changes.
+- **Nurses move brood** (`broodMoveByTemperature`, on when the feature is on).
+  - A resting larva counts as misplaced, like an over-crowded one, when some
+    chamber row within the chore radius (`nestChoreRadius`) is closer to the
+    optimum by at least `broodTempHysteresisC` (2 °C).
+  - The nurse then searches for a strict brood tile only among rows that are
+    that much better.
+  - When a nurse picks up a larva for spreading, its new tile may be no more
+    than the hysteresis worse.
+  - A move always gains at least the hysteresis, so brood does not shuttle back
+    and forth at a fixed tick.
+  - The check is local: the nurse uses only chamber rows near the larva, with
+    no colony-wide choice.
+
+Measured on seed b1 at default settings: resting brood sits about 18 tiles deep
+at night and about 6 tiles deep in the afternoon. With moving off it stays at
+6.5 tiles all day.
+
+## A/B (`bench/brood-temp-ab.mjs`)
+
+Seeds bt1–24, 16,000 ticks, both colonies (n = 48), defaults otherwise
+(day/night on, seasons off). The window is the second half of the run. Each
+value is the arm minus off, ± the standard error of the paired difference.
+broodFactor is the mean development factor resting brood would get at its
+depth; the off arm's value is 1.02.
+
+| arm | winAnts | finalAnts | winFood | winBirths | broodFactor | broodDepth | pred |
+|---|---|---|---|---|---|---|---|
+| dev (develops by temperature, not moved) | −1.8 ± 2.3 | −2.2 ± 3.5 | +29 ± 76 | +1.0 ± 2.1 | −0.03 | +0.0 | +0.4 ± 4.4 |
+| move, hysteresis 2 °C (default) | −10.6 ± 2.9 | −10.5 ± 3.8 | −224 ± 60 | −12.1 ± 2.8 | +0.10 | +4.3 | −5.6 ± 4.4 |
+| move, hysteresis 4 °C | −5.2 ± 2.2 | −6.3 ± 2.7 | −87 ± 79 | −7.6 ± 1.9 | +0.05 | +2.7 | −6.0 ± 5.9 |
+| move, hysteresis 6 °C | −6.4 ± 2.5 | −2.7 ± 3.2 | −160 ± 82 | −5.0 ± 2.8 | +0.00 | +2.1 | −1.4 ± 5.1 |
+
+No queen died in any arm.
+
+**Reading:**
+- Temperature-dependent development on its own is neutral. Shallow brood
+  averages about the mean temperature, so the warm afternoons and cold nights
+  cancel out.
+- Moving the brood works: brood develops about 10% faster on average. But it
+  costs 5–11 ants and fewer births. Nurse trips spent hauling larvae are taken
+  from feeding and other brood care, and that costs more than the faster
+  development returns.
+- A larger hysteresis cuts the cost and the gain together.
+- The feature stays off by default.
+
+## Not done / next levers
+
+- Pupae and eggs are not moved; only larvae are.
+- The nurse's gain test uses chamber rows within the chore radius. Real nurses
+  would sample temperature along their path.
+- Moves could become cheaper by only moving larvae a nurse is already carrying
+  (for spreading or feeding), rather than starting a trip for temperature.
+  That is the most likely way to make this pay off.
+- A sunlit/shaded surface (P3 weather) would give the shallow rows a stronger
+  daytime peak and make moving pay more.

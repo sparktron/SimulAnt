@@ -84,3 +84,44 @@ export function clockLabel(tick, config) {
   const mm = String(minutes % 60).padStart(2, '0');
   return `${hh}:${mm}`;
 }
+
+/**
+ * Nest temperature in °C at `depth` tiles below the surface (P4, v0.107.0).
+ * Each surface wave (daily, and seasonal when on) is damped and delayed with
+ * depth like heat soaking into soil: amplitude × e^(−d/D), lagged d/D
+ * radians. D is `nestTempDampingDepth` for the day; a slower wave reaches
+ * deeper, by √(period), so the year uses D·√yearLengthDays. Depth 0 matches
+ * surfaceTemperature; deep tunnels settle at the mean.
+ */
+export function nestTemperature(tick, depth, config) {
+  const d = Math.max(0, Number.isFinite(depth) ? depth : 0);
+  const mean = config?.surfaceTempMeanC ?? 22;
+  const dayDamping = Math.max(0.1, config?.nestTempDampingDepth ?? 10);
+  const amplitude = config?.surfaceTempAmplitudeC ?? 10;
+  const dayLag = d / dayDamping;
+  const daily = -amplitude * Math.exp(-dayLag) * Math.cos(TWO_PI * dayPhase(tick, config) - dayLag);
+  let seasonal = 0;
+  if (config?.seasonsEnabled) {
+    const days = Math.max(1, Math.floor(config.yearLengthDays ?? 8));
+    const yearLag = d / (dayDamping * Math.sqrt(days));
+    seasonal = (config.seasonAmplitudeC ?? 8) * Math.exp(-yearLag) * Math.sin(TWO_PI * yearPhase(tick, config) - yearLag);
+  }
+  return mean + seasonal + daily;
+}
+
+/**
+ * Brood development speed multiplier at `tempC` (P4). 1 at the mean surface
+ * temperature (where deep brood sits); Q10 scaling up to the optimum, then a
+ * linear fall to a floor of 0.1 at broodMaxTempC.
+ */
+export function broodDevelopmentFactor(tempC, config) {
+  const ref = config?.surfaceTempMeanC ?? 22;
+  const optimum = config?.broodOptimalTempC ?? 27;
+  const max = config?.broodMaxTempC ?? 38;
+  const q10 = config?.broodTempQ10 ?? 2;
+  const FLOOR = 0.1;
+  const atOptimum = q10 ** ((optimum - ref) / 10);
+  if (tempC <= optimum) return Math.max(FLOOR, q10 ** ((tempC - ref) / 10));
+  if (tempC >= max) return FLOOR;
+  return Math.max(FLOOR, atOptimum - (atOptimum - FLOOR) * ((tempC - optimum) / (max - optimum)));
+}
