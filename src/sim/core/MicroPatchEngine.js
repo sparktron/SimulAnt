@@ -44,6 +44,9 @@ export class MicroPatchEngine {
 
   update({ tick, config }) {
     const safeConfig = sanitizeTickConfig(config);
+    // The world clock is an environment value ants read locally
+    // (docs/day-night-temperature-design.md); set before any ant decides.
+    this.world.clockTick = tick;
 
     // Phase 1: per-ant sensing/decisions + local interactions.
     this.colony.update(safeConfig);

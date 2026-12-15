@@ -20,6 +20,7 @@ import { movementAction, STAY_ACTION } from './action-result.js';
 import { depositCarrierTrail } from './trail.js';
 import { takeHold, LARGE_PREY_DEFAULTS } from '../systems/LargePreySystem.js';
 import { PREDATOR_DEFAULTS } from '../systems/PredatorSystem.js';
+import { isForagingWeather } from '../WorldClock.js';
 
 // Per-tick chance (scaled by enemySeekBias) that a fit, patrolling soldier
 // sets off on a raid toward the rival nest. At bias 0.5 that is 1%/tick, so a
@@ -565,6 +566,32 @@ export function shouldRestForFullStore(ant, colony, rng, config) {
   return true;
 }
 
+/**
+ * Foraging temperature band (docs/day-night-temperature-design.md). True when
+ * the day/night cycle is on and the surface is too cold or too hot for an
+ * unladen forager to be out. Reads only the world clock, no RNG.
+ */
+export function isOutOfForagingBand(ant, world, config) {
+  if (!config.dayNightEnabled) return false;
+  if (ant.carrying?.type) return false;
+  return !isForagingWeather(world.clockTick ?? 0, config);
+}
+
+/** An unladen surface forager outside the band walks home. */
+export function returnFromWeather(ant, world, rng, config, context) {
+  ant.state = 'RETURN_NEST_COLD';
+  if (context.entrance) {
+    return movementAction(steering.moveThroughEntranceShaft(
+      ant,
+      world,
+      context.entrance,
+      navigation.getNestEntryTargetY(ant, world, context.entrance),
+      rng,
+    ));
+  }
+  return movementAction(steering.moveByPheromone(ant, world, rng, config, 'home', context.entrance));
+}
+
 export function foragerExitNest(ant, world, colony, rng, config, context) {
   const returnHungerThreshold = vitals.nestMealFraction(config);
   const shouldContinueIntoNestForFood = !context.inNestInterior
@@ -591,6 +618,14 @@ export function foragerExitNest(ant, world, colony, rng, config, context) {
   }
 
   if (context.inNestInterior && shouldRestForFullStore(ant, colony, rng, config)) {
+    const restAction = restOnNestGround(ant, world, colony, rng, 'REST_IN_NEST');
+    if (restAction) return restAction;
+  }
+
+  if (isOutOfForagingBand(ant, world, config)) {
+    // In the shaft, keep going down so an ant sent home at dusk does not
+    // turn round at the mouth and walk straight back out.
+    if (!context.inNestInterior) return returnFromWeather(ant, world, rng, config, context);
     const restAction = restOnNestGround(ant, world, colony, rng, 'REST_IN_NEST');
     if (restAction) return restAction;
   }

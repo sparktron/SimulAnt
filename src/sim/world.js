@@ -41,6 +41,8 @@ export class World {
     this.toHome = new Float32Array(this.size);
     this._rivalTrails = null;
     this.combatAlarms = [];
+    // Current tick, set by MicroPatchEngine; read through WorldClock.
+    this.clockTick = 0;
     this.danger = new Float32Array(this.size);
 
     // Recruitment channel (config.dualPheromone): a SECOND food-scent field,
