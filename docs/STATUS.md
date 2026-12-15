@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-12-15 · **Branch:** `master` · **Release:** `v0.108.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
+**Updated:** 2026-12-15 · **Branch:** `master` · **Release:** `v0.109.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
 
 ## Day/night cycle and foraging temperature band — v0.104.0, on by default since v0.105.0 (see docs/day-night-temperature-design.md)
 
@@ -9,7 +9,7 @@
 - The surface view darkens at night, and the status line under the map shows the time and temperature. The toggle is More actions → Day/night; the tuning params are under Environment.
 - v0.104.0 defaults (3,000-tick day, 15 °C) cost −33 ± 3 ants. The v0.105.0 sweep found short nights are what matter: a 1,000-tick day with a 13 °C minimum gives +31 ± 4 final ants and +755 ± 86 food on fresh seeds at 16,000 ticks, so it is now on by default.
 - v0.106.0 adds seasons, off by default (More actions → Seasons). The daily mean rides ±8 °C over an 8-day year, starting at the spring equinox, and the status line shows the season. A/B on 24 seeds: −7 ± 4 ants, and winter stores run empty in most colonies, with no rise in starvation.
-- v0.107.0 adds nest temperature by depth (P4), off by default (More actions → Brood temp; docs/nest-temperature-design.md). Brood develops faster near 27 °C, and nurses carry larvae deeper at night and shallower by day. A/B on 24 seeds: development alone is neutral, but moving brood costs −11 ± 3 ants, because nurse time goes to hauling. v0.108.0: by default nurses only steer larvae they move anyway (`broodTempOwnTrips` false). That is neutral against off (−3 ± 4 ants) but gives no faster development either.
+- v0.107.0 adds nest temperature by depth (P4), off by default (More actions → Brood temp; docs/nest-temperature-design.md). Brood develops faster near 27 °C, and nurses carry larvae deeper at night and shallower by day. A/B on 24 seeds: development alone is neutral, but moving brood costs −11 ± 3 ants, because nurse time goes to hauling. v0.108.0: by default nurses only steer larvae they move anyway (`broodTempOwnTrips` false). That is neutral against off (−3 ± 4 ants) but gives no faster development either. v0.109.0: eggs, larvae and pupae have their own optima (25/27/30 °C), so with nurse trips on, pupae sit shallower than eggs on warm afternoons. A/B: within noise of one shared optimum.
 - v0.105.0 also fixes two save/load gaps: the clock is set at the start of each tick, and `_defenderUntil` is saved.
 
 ## Spider, a large predator — v0.101.0, on by default since v0.102.0; eating alarm and soldiers v0.103.0 (see docs/large-prey-design.md); beetles and caterpillars wander

@@ -136,6 +136,8 @@ const state = {
     broodMoveByTemperature: true,
     nestTempDampingDepth: 10,
     broodOptimalTempC: 27,
+    broodEggOptimalTempC: 25,
+    broodPupaOptimalTempC: 30,
     broodMaxTempC: 38,
     broodTempQ10: 2,
     broodTempHysteresisC: 2,

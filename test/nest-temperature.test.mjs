@@ -4,7 +4,7 @@ import { SimulationCore } from '../src/sim/SimulationCore.js';
 import { getDefaultConfig } from '../src/ui/params.js';
 import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
 import {
-  dayPhase, surfaceTemperature, nestTemperature, broodDevelopmentFactor,
+  dayPhase, surfaceTemperature, nestTemperature, broodDevelopmentFactor, broodStageOptimum,
 } from '../src/sim/WorldClock.js';
 
 // P4: nest temperature by depth, brood development by temperature, and
@@ -66,6 +66,51 @@ test('brood develops fastest at the optimum, normally at the mean and slowly whe
   assert.ok(broodDevelopmentFactor(32, BASE) < broodDevelopmentFactor(27, BASE));
   assert.ok(broodDevelopmentFactor(32, BASE) > broodDevelopmentFactor(38, BASE));
   assert.equal(broodDevelopmentFactor(15, { ...BASE, broodTempQ10: 1 }), 1, 'Q10 1 turns the effect off below the optimum');
+});
+
+test('eggs, larvae and pupae each have their own optimum', () => {
+  assert.equal(broodStageOptimum(1, BASE), 25, 'egg');
+  assert.equal(broodStageOptimum(2, BASE), 27, 'young larva');
+  assert.equal(broodStageOptimum(3, BASE), 27, 'old larva');
+  assert.equal(broodStageOptimum(4, BASE), 30, 'pupa');
+  assert.equal(broodStageOptimum(5, BASE), 30, 'hatchling waiting for room');
+  // At 30 °C a pupa is at its optimum; an egg is already past its own.
+  assert.ok(broodDevelopmentFactor(30, BASE, broodStageOptimum(4, BASE)) > broodDevelopmentFactor(30, BASE, broodStageOptimum(1, BASE)));
+  assert.ok(near(broodDevelopmentFactor(27, BASE), broodDevelopmentFactor(27, BASE, 27)), 'the larva optimum is the default');
+  const safe = sanitizeTickConfig({ ...BASE, broodEggOptimalTempC: 'x', broodPupaOptimalTempC: 500 });
+  assert.equal(safe.broodEggOptimalTempC, 25);
+  assert.equal(safe.broodPupaOptimalTempC, 80);
+});
+
+// Mean resting brood depth by stage (1 egg, 4 pupa) in the night and
+// afternoon windows of broodDepths.
+function stageDepths(config, seed = 'nt-brood') {
+  const sim = new SimulationCore(seed);
+  const sums = {};
+  for (let t = 1; t <= 4000; t += 1) {
+    sim.update(config);
+    if (t < 2000 || t % 10 !== 0) continue;
+    const phase = dayPhase(t, config);
+    const window = phase >= 0.9 || phase < 0.1 ? 'night' : (phase >= 0.5 && phase < 0.7 ? 'afternoon' : null);
+    if (!window) continue;
+    for (const larva of sim.colony.larvae) {
+      if (larva.carriedBy != null || !Number.isFinite(larva.y)) continue;
+      const key = `${window}${Math.min(4, larva.stage)}`;
+      const entry = (sums[key] ??= { total: 0, n: 0 });
+      entry.total += larva.y - sim.world.nestY;
+      entry.n += 1;
+    }
+  }
+  return Object.fromEntries(Object.entries(sums).map(([k, { total, n }]) => [k, total / n]));
+}
+
+test('full simulation: nurses move eggs and pupae too, and keep pupae warmer than eggs', () => {
+  const d = stageDepths({ ...ON, broodTempOwnTrips: true });
+  const f = (v) => v.toFixed(1);
+  assert.ok(d.night1 > d.afternoon1 + 2, `eggs: night ${f(d.night1)}, afternoon ${f(d.afternoon1)}`);
+  assert.ok(d.night4 > d.afternoon4 + 5, `pupae: night ${f(d.night4)}, afternoon ${f(d.afternoon4)}`);
+  // Afternoon shallow rows are the warmest; pupae (30 °C) go higher than eggs (25 °C).
+  assert.ok(d.afternoon4 < d.afternoon1 - 2, `afternoon: pupae ${f(d.afternoon4)}, eggs ${f(d.afternoon1)}`);
 });
 
 // Warm a colony up, then return mean larva depth (tiles below the surface)

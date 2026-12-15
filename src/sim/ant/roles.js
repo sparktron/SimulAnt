@@ -323,11 +323,11 @@ function runBroodChore(ant, world, colony, rng, config) {
   }
   // Brood temperature (P4): a move for warmth must reach a better row.
   let maxTempGap = colony.broodMoveGapLimit(larva);
-  let destination = colony.findBroodTile(larva.x, larva.y, ant, false, maxTempGap);
+  let destination = colony.findBroodTile(larva.x, larva.y, ant, false, maxTempGap, larva.stage);
   const fallback = destination ? null : colony.broodMoveFallbackGapLimit(larva);
   if (fallback != null) {
     maxTempGap = fallback;
-    destination = colony.findBroodTile(larva.x, larva.y, ant, false, maxTempGap);
+    destination = colony.findBroodTile(larva.x, larva.y, ant, false, maxTempGap, larva.stage);
   }
   if (!destination) return restFromChores(ant, colony);
   colony.pickUpLarva(ant, larva, destination, maxTempGap);
@@ -351,7 +351,7 @@ function carryLarva(ant, world, colony, rng) {
     return STAY_ACTION;
   }
   if (!colony.isBroodTileFree(cargo.targetX, cargo.targetY, ant)) {
-    const destination = colony.findBroodTile(ant.x, ant.y, ant, false, cargo.maxTempGap ?? Infinity)
+    const destination = colony.findBroodTile(ant.x, ant.y, ant, false, cargo.maxTempGap ?? Infinity, larva.stage)
       ?? colony.findBroodTile(ant.x, ant.y, ant, true);
     if (!destination) {
       if (here) {

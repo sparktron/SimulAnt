@@ -114,9 +114,8 @@ export function nestTemperature(tick, depth, config) {
  * temperature (where deep brood sits); Q10 scaling up to the optimum, then a
  * linear fall to a floor of 0.1 at broodMaxTempC.
  */
-export function broodDevelopmentFactor(tempC, config) {
+export function broodDevelopmentFactor(tempC, config, optimum = config?.broodOptimalTempC ?? 27) {
   const ref = config?.surfaceTempMeanC ?? 22;
-  const optimum = config?.broodOptimalTempC ?? 27;
   const max = config?.broodMaxTempC ?? 38;
   const q10 = config?.broodTempQ10 ?? 2;
   const FLOOR = 0.1;
@@ -124,4 +123,16 @@ export function broodDevelopmentFactor(tempC, config) {
   if (tempC <= optimum) return Math.max(FLOOR, q10 ** ((tempC - ref) / 10));
   if (tempC >= max) return FLOOR;
   return Math.max(FLOOR, atOptimum - (atOptimum - FLOOR) * ((tempC - optimum) / (max - optimum)));
+}
+
+/**
+ * Temperature optimum for a brood stage (v0.109.0). Stage 1 is the egg,
+ * stages 2–3 the larva, stage 4 (and a stage-5 hatchling waiting for room)
+ * the pupa. Eggs and larvae default to cooler optima than pupae, so nurses
+ * sort brood by depth.
+ */
+export function broodStageOptimum(stage, config) {
+  if (stage <= 1) return config?.broodEggOptimalTempC ?? 25;
+  if (stage >= 4) return config?.broodPupaOptimalTempC ?? 30;
+  return config?.broodOptimalTempC ?? 27;
 }

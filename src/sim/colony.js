@@ -23,7 +23,7 @@ import { TERRAIN } from './world.js';
 import { NestExitField } from './behavior/NestExitField.js';
 import { surfacePelletIndexFor } from './SurfacePelletIndex.js';
 import { AntTileBuckets } from './AntTileBuckets.js';
-import { nestTemperature, broodDevelopmentFactor } from './WorldClock.js';
+import { nestTemperature, broodDevelopmentFactor, broodStageOptimum } from './WorldClock.js';
 
 const BASE_TICK_SECONDS = 1 / 30;
 
@@ -841,7 +841,7 @@ export class Colony {
       // Brood temperature (P4): warmer brood develops faster, up to the
       // optimum. Total nutrition per larva is unchanged (it is per progress).
       const climateFactor = this._broodClimate && Number.isFinite(larva.y)
-        ? broodDevelopmentFactor(this.broodTempAt(larva.y), this._broodClimate.config)
+        ? broodDevelopmentFactor(this.broodTempAt(larva.y), this._broodClimate.config, broodStageOptimum(larva.stage, this._broodClimate.config))
         : 1;
       const requestedProgress = Math.min(stageSeconds - larva.progress, dt * (1 - this.larvaeCrowding * 0.4) * climateFactor);
       const requested = Math.max(0, requestedProgress * nutritionPerSecond);
@@ -2032,7 +2032,6 @@ export class Colony {
       ownTrips: config.broodTempOwnTrips === true,
       hysteresis: config.broodTempHysteresisC ?? 2,
       radius: config.nestChoreRadius ?? 24,
-      optimum: config.broodOptimalTempC ?? 27,
       temps: new Map(),
     };
   }
@@ -2048,10 +2047,10 @@ export class Colony {
     return temp;
   }
 
-  /** °C between row y and the brood optimum; 0 when the feature is off. */
-  broodTempGap(y) {
+  /** °C between row y and the optimum for a brood stage (egg, larva or pupa); 0 when the feature is off. */
+  broodTempGap(y, stage = 2) {
     if (!this._broodClimate) return 0;
-    return Math.abs(this.broodTempAt(y) - this._broodClimate.optimum);
+    return Math.abs(this.broodTempAt(y) - broodStageOptimum(stage, this._broodClimate.config));
   }
 
   // Rows holding chamber tiles, rebuilt when the terrain changes.
@@ -2078,10 +2077,10 @@ export class Colony {
   isBroodTooHotOrCold(larva) {
     const climate = this._broodClimate;
     if (!climate?.move || !Number.isFinite(larva.y)) return false;
-    const limit = this.broodTempGap(larva.y) - climate.hysteresis;
+    const limit = this.broodTempGap(larva.y, larva.stage) - climate.hysteresis;
     if (limit < 0) return false;
     for (const row of this.#chamberRows()) {
-      if (Math.abs(row - larva.y) <= climate.radius && this.broodTempGap(row) <= limit) return true;
+      if (Math.abs(row - larva.y) <= climate.radius && this.broodTempGap(row, larva.stage) <= limit) return true;
     }
     return false;
   }
@@ -2094,7 +2093,7 @@ export class Colony {
   broodMoveGapLimit(larva) {
     const climate = this._broodClimate;
     if (!climate?.move || !Number.isFinite(larva.y)) return Infinity;
-    const gap = this.broodTempGap(larva.y);
+    const gap = this.broodTempGap(larva.y, larva.stage);
     return this.isBroodTooHotOrCold(larva) ? gap - climate.hysteresis : gap + climate.hysteresis;
   }
 
@@ -2108,7 +2107,7 @@ export class Colony {
   broodMoveFallbackGapLimit(larva) {
     const climate = this._broodClimate;
     if (!climate?.move || climate.ownTrips || !Number.isFinite(larva.y)) return null;
-    const relaxed = this.broodTempGap(larva.y) + climate.hysteresis;
+    const relaxed = this.broodTempGap(larva.y, larva.stage) + climate.hysteresis;
     return relaxed > this.broodMoveGapLimit(larva) ? relaxed : null;
   }
 
@@ -2129,11 +2128,11 @@ export class Colony {
    * off the food when no well-spaced one is left. The brood chore stays
    * strict so a moved larva is never itself misplaced.
    */
-  findBroodTile(nearX, nearY, ant = null, relaxed = false, maxTempGap = Infinity) {
+  findBroodTile(nearX, nearY, ant = null, relaxed = false, maxTempGap = Infinity, stage = 2) {
     const counts = this.#larvaTileCounts();
     const exitField = this.getNestExitField();
     const from = ant && this.world.isUndergroundTile(ant.x, ant.y) ? ant : null;
-    const warmEnough = Number.isFinite(maxTempGap) ? (y) => this.broodTempGap(y) <= maxTempGap : () => true;
+    const warmEnough = Number.isFinite(maxTempGap) ? (y) => this.broodTempGap(y, stage) <= maxTempGap : () => true;
     const strict = this.findChamberTile(nearX, nearY, (x, y) => warmEnough(y) && this.#isBroodSpot(x, y, counts, exitField, ant, true), null, from);
     if (strict || !relaxed) return strict;
     return this.findChamberTile(nearX, nearY, (x, y) => this.#isBroodSpot(x, y, counts, exitField, ant, false), null, from);
