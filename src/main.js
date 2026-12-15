@@ -139,6 +139,7 @@ const state = {
     broodMaxTempC: 38,
     broodTempQ10: 2,
     broodTempHysteresisC: 2,
+    broodTempOwnTrips: false,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow

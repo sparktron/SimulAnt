@@ -166,6 +166,7 @@ export function sanitizeTickConfig(config = {}) {
     broodMaxTempC: clampFiniteRangeNumber(config.broodMaxTempC, 38, -50, 90),
     broodTempQ10: clampFiniteRangeNumber(config.broodTempQ10, 2, 1, 5),
     broodTempHysteresisC: clampFiniteRangeNumber(config.broodTempHysteresisC, 2, 0, 20),
+    broodTempOwnTrips: config.broodTempOwnTrips === true,
     oophagyDelayTicks: Math.floor(clampFiniteRangeNumber(config.oophagyDelayTicks, 120, 1, 600)),
     oophagyRecycleNutrition: clampNonNegativeNumber(config.oophagyRecycleNutrition, 5),
     nestSpaceBaseCapacity: clampNonNegativeNumber(config.nestSpaceBaseCapacity, 300),

@@ -1,8 +1,10 @@
 // Brood temperature A/B (P4, v0.107.0): same harness as day-night-ab. Arms:
 //   off  — broodTemperatureEnabled false (the current game)
 //   dev  — brood develops by nest temperature, nurses ignore it
-//   move — brood develops by temperature and nurses carry it toward the optimum
-// node bench/brood-temp-ab.mjs <repoRoot> <seed> <ticks> <off|dev|move> [configOverridesJson] [variantLabel]
+//   move — brood develops by temperature and nurses make trips to carry it
+//          toward the optimum (broodTempOwnTrips, the v0.107.0 behaviour)
+//   carry — nurses only steer larvae they move anyway (v0.108.0 default)
+// node bench/brood-temp-ab.mjs <repoRoot> <seed> <ticks> <off|dev|move|carry> [configOverridesJson] [variantLabel]
 // One JSON line per colony. Window = second half of the run. broodFactor is the
 // mean development factor the resting brood would get at its depth (computed in
 // every arm, so off shows what the brood would feel without any help).
@@ -15,7 +17,7 @@ const { sanitizeTickConfig } = await import(ROOT + '/src/sim/core/SimulationType
 const { getDefaultConfig } = await import(ROOT + '/src/ui/params.js');
 const { nestTemperature, broodDevelopmentFactor } = await import(ROOT + '/src/sim/WorldClock.js');
 const config = sanitizeTickConfig({
-  ...getDefaultConfig(), broodTemperatureEnabled: arm !== 'off', broodMoveByTemperature: arm === 'move', ...JSON.parse(overridesArg),
+  ...getDefaultConfig(), broodTemperatureEnabled: arm !== 'off', broodMoveByTemperature: arm === 'move' || arm === 'carry', broodTempOwnTrips: arm === 'move', ...JSON.parse(overridesArg),
 });
 const sim = new SimulationCore(seed);
 sim.stats.record = () => {};

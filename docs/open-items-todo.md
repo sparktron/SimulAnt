@@ -335,7 +335,9 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   Q10 toward a 27 °C optimum, and nurses carry larvae to rows at least 2 °C
   closer to it. A/B on 24 seeds: development alone is neutral; moving costs
   −11 ± 3 ants (−5 ± 2 at a 4 °C margin), because the hauling takes nurse time.
-  Next: only re-target larvae a nurse already carries. Humidity (drier pupae)
+  v0.108.0: only steering larvae a nurse moves anyway is neutral (−3 ± 4
+  ants) but gains nothing. A payoff needs a bigger gain, not cheaper moves.
+  Humidity (drier pupae)
   is out of scope.
 - [ ] **P5: Trophallaxis as the only food distribution channel.** Now:
   trophallaxis is a small survival release and adults mainly eat from the nest

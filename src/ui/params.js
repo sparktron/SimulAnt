@@ -1014,6 +1014,7 @@ export function getDefaultConfig() {
     broodMaxTempC: 38,
     broodTempQ10: 2,
     broodTempHysteresisC: 2,
+    broodTempOwnTrips: false,
     oophagyDelayTicks: 120,
     oophagyRecycleNutrition: 5,
     nestSpaceBaseCapacity: 300,

@@ -2012,7 +2012,7 @@ export class Colony {
     const mouth = exitField.distanceAt(larva.x, larva.y);
     if (mouth >= 0 && mouth < BROOD_MIN_MOUTH_DISTANCE) return true;
     if (this.#aroundSum(larva.x, larva.y, i => counts.get(i) ?? 0) >= BROOD_CLUSTER_LIMIT) return true;
-    return this.isBroodTooHotOrCold(larva);
+    return this._broodClimate?.ownTrips === true && this.isBroodTooHotOrCold(larva);
   }
 
   // ---- Brood temperature (P4, v0.107.0; docs/nest-temperature-design.md) ----
@@ -2028,6 +2028,8 @@ export class Colony {
       config,
       tick: this.world.clockTick ?? 0,
       move: config.broodMoveByTemperature !== false,
+      // v0.108.0: false = nurses only steer larvae they carry anyway.
+      ownTrips: config.broodTempOwnTrips === true,
       hysteresis: config.broodTempHysteresisC ?? 2,
       radius: config.nestChoreRadius ?? 24,
       optimum: config.broodOptimalTempC ?? 27,
@@ -2094,6 +2096,20 @@ export class Colony {
     if (!climate?.move || !Number.isFinite(larva.y)) return Infinity;
     const gap = this.broodTempGap(larva.y);
     return this.isBroodTooHotOrCold(larva) ? gap - climate.hysteresis : gap + climate.hysteresis;
+  }
+
+  /**
+   * Gap limit to fall back on when no tile meets broodMoveGapLimit. Only
+   * without own trips: there the larva is being moved for crowding, which
+   * must still happen, so it may go anywhere no more than the hysteresis
+   * worse. With own trips, null (a warmth move that finds no better row
+   * does not happen).
+   */
+  broodMoveFallbackGapLimit(larva) {
+    const climate = this._broodClimate;
+    if (!climate?.move || climate.ownTrips || !Number.isFinite(larva.y)) return null;
+    const relaxed = this.broodTempGap(larva.y) + climate.hysteresis;
+    return relaxed > this.broodMoveGapLimit(larva) ? relaxed : null;
   }
 
   // Strict spots have at most one larva around them, so a placed larva is

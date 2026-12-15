@@ -21,6 +21,7 @@ test('brood temperature is off by default and the sanitizer keeps its keys', () 
   assert.equal(d.broodMoveByTemperature, true);
   assert.equal(d.nestTempDampingDepth, 10);
   assert.equal(d.broodOptimalTempC, 27);
+  assert.equal(d.broodTempOwnTrips, false);
   const safe = sanitizeTickConfig({ ...d, broodTemperatureEnabled: 1, broodMoveByTemperature: false, nestTempDampingDepth: 0, broodTempQ10: NaN });
   assert.equal(safe.broodTemperatureEnabled, true);
   assert.equal(safe.broodMoveByTemperature, false);
@@ -88,12 +89,16 @@ function broodDepths(config, seed = 'nt-brood') {
 }
 
 test('full simulation: nurses carry brood deeper at night than in the afternoon, deterministically', () => {
-  const moved = broodDepths(ON);
-  assert.ok(moved.n > 100, `too few larva samples: ${moved.n}`);
-  assert.ok(moved.night > moved.afternoon + 2.5, `night ${moved.night.toFixed(1)}, afternoon ${moved.afternoon.toFixed(1)}`);
+  const trips = broodDepths({ ...ON, broodTempOwnTrips: true });
+  const carried = broodDepths(ON);
   const still = broodDepths({ ...ON, broodMoveByTemperature: false });
-  assert.ok(Math.abs(still.night - still.afternoon) < 2, `without moving: night ${still.night.toFixed(1)}, afternoon ${still.afternoon.toFixed(1)}`);
-  assert.deepEqual(broodDepths(ON), moved, 'same seed, same depths');
+  const shift = (r) => r.night - r.afternoon;
+  assert.ok(trips.n > 100, `too few larva samples: ${trips.n}`);
+  assert.ok(shift(trips) > 2.5, `with trips: night ${trips.night.toFixed(1)}, afternoon ${trips.afternoon.toFixed(1)}`);
+  assert.ok(Math.abs(shift(still)) < 2, `without moving: night ${still.night.toFixed(1)}, afternoon ${still.afternoon.toFixed(1)}`);
+  assert.ok(shift(carried) > shift(still), 'steering larvae already carried still shifts them');
+  assert.ok(shift(carried) < shift(trips), 'without own trips the shift is smaller');
+  assert.deepEqual(broodDepths(ON), carried, 'same seed, same depths');
 });
 
 test('a save loaded with brood temperature on replays the same as the run it came from', () => {
