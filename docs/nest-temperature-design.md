@@ -26,7 +26,7 @@ tick and the depth.
 - **Nurses move brood** (`broodMoveByTemperature`, on when the feature is on).
   - A resting larva counts as misplaced, like an over-crowded one, when some
     chamber row within the chore radius (`nestChoreRadius`) is closer to the
-    optimum by at least `broodTempHysteresisC` (2 °C).
+    optimum by at least `broodTempHysteresisC` (4 °C since v0.111.0; was 2 °C).
   - The nurse then searches for a strict brood tile only among rows that are
     that much better.
   - When a nurse picks up a larva for spreading, its new tile may be no more
@@ -104,6 +104,30 @@ Against one shared optimum, the stage optima are within noise:
 The stage optima are about balance-neutral. What they add is visible sorting.
 The own-trips cost (−8 window ants) and the carry-only lack of gain are
 unchanged.
+
+**v0.111.0, nurse trips on by default, margin 4 °C.** With brood temperature
+on, nurses now make their own trips (`broodTempOwnTrips` true), so brood visibly
+sorts by stage. The A/B reran the margin with trips on. Same seeds; off, carry
+and trips at 2 °C reproduced v0.109.0 exactly. The bench now records each
+stage's resting depth over the whole window and while the surface is in the
+warm half of its swing (above 27 °C). Below, "pupae above eggs" is the count
+of colonies whose pupae sat shallower than their eggs on warm afternoons.
+
+| arm (own trips, staged) | winAnts | winBirths | broodFactor | warm egg depth | warm pupa depth | pupae above eggs |
+|---|---|---|---|---|---|---|
+| hysteresis 2 °C (v0.110.0) | −8.4 ± 2.9 | −8.0 ± 2.6 | +0.11 | 6.9 | 4.7 | 48/48 |
+| **hysteresis 4 °C (default)** | −3.0 ± 2.1 | −5.4 ± 2.0 | +0.06 | 6.8 | 4.3 | 48/48 |
+| hysteresis 6 °C | −3.4 ± 2.6 | −4.8 ± 3.2 | +0.01 | 6.7 | 7.6 | 2/48 |
+
+- Against 2 °C, 4 °C gains +5.4 ± 2.9 window ants and 6 °C +5.0 ± 2.7; 4 °C
+  and 6 °C are within noise of each other (−0.4 ± 2.8).
+- 4 °C keeps the stage sorting in every colony; 6 °C loses it, because a pupa
+  rarely finds a row 6 °C closer to 30 °C within reach.
+- So 4 °C is the default: the same cost as carry only (−2.9), with half the
+  development gain of 2 °C and the sorting intact.
+- Averaged over the whole day pupae sit slightly deeper than eggs
+  (+0.2 tiles at 4 °C): they ride highest on warm afternoons and lowest at
+  night, so only the warm-afternoon split shows the sorting.
 
 No queen died in any arm. The carry-only arm is from v0.108.0. In the same
 run, the own-trips arm (`move`) reproduced the v0.107.0 numbers exactly.

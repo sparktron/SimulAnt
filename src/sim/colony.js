@@ -2029,8 +2029,9 @@ export class Colony {
       tick: this.world.clockTick ?? 0,
       move: config.broodMoveByTemperature !== false,
       // v0.108.0: false = nurses only steer larvae they carry anyway.
-      ownTrips: config.broodTempOwnTrips === true,
-      hysteresis: config.broodTempHysteresisC ?? 2,
+      // v0.111.0: on unless set false, so trips are the default.
+      ownTrips: config.broodTempOwnTrips !== false,
+      hysteresis: config.broodTempHysteresisC ?? 4,  // v0.111.0: 4 (was 2)
       radius: config.nestChoreRadius ?? 24,
       temps: new Map(),
     };
