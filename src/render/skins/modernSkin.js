@@ -2,6 +2,7 @@ import { paleColor } from '../antLook.js';
 import { TERRAIN, getDisplayTrailValue } from '../../sim/world.js';
 import { classicSkin } from './classicSkin.js';
 import { drawSprite, polygon, postProcess } from './skinAssets.js';
+import { broodKind } from '../broodStage.js';
 const fields = new WeakMap(), backgrounds = new WeakMap(), entrances = new WeakMap();
 let foodSprite;
 function glowPod(ctx,x,y) {
@@ -84,7 +85,12 @@ export const modernSkin = Object.freeze({
     if(type==='food'||type==='dirt') {ctx.fillStyle=type==='food'?'#b3e878':'#b48b62';ctx.beginPath();ctx.arc(ant.x+.5+Math.cos(options.heading)*.7,ant.y+.5+Math.sin(options.heading)*.7,.23,0,Math.PI*2);ctx.fill();}
     if(options.selected) {ctx.save();ctx.strokeStyle='#9ccd7f';ctx.lineWidth=.18;ctx.setLineDash([.4,.3]);ctx.beginPath();ctx.arc(ant.x+.5,ant.y+.5,1.4,0,Math.PI*2);ctx.stroke();ctx.restore();}
   },
-  drawLarva(ctx,x,y,r) {ctx.fillStyle='#8cd8d7';ctx.beginPath();ctx.ellipse(x+.5,y+.5,r*.6,r,Math.PI/4,0,Math.PI*2);ctx.fill();},
+  drawLarva(ctx,x,y,r,stage=2) {
+    const kind=broodKind(stage);
+    if(kind==='egg') {ctx.fillStyle='#eef3f2';ctx.beginPath();ctx.ellipse(x+.5,y+.5,r*.6,r*.85,0,0,Math.PI*2);ctx.fill();return;}
+    if(kind==='pupa') {ctx.fillStyle='#e0a458';ctx.strokeStyle='#7a4a18';ctx.lineWidth=.12;ctx.beginPath();ctx.ellipse(x+.5,y+.5,r*.65,r*1.1,Math.PI/4,0,Math.PI*2);ctx.fill();ctx.stroke();return;}
+    ctx.fillStyle='#8cd8d7';ctx.beginPath();ctx.ellipse(x+.5,y+.5,r*.6,r,Math.PI/4,0,Math.PI*2);ctx.fill();
+  },
   drawQueen(ctx,x,y,colony) {
     const color=colony.id==='red'?'#df7378':'#9ccd7f';ctx.fillStyle='#1b302c';ctx.strokeStyle=color;ctx.lineWidth=.25;
     polygon(ctx,x+.5,y+.5,2.2);ctx.fill();ctx.stroke();

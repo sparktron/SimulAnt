@@ -29,6 +29,11 @@ function createFakeCanvasContext() {
       this.arcCalls += 1;
       this.arcArgs.push({ x, y, r });
     },
+    // Eggs and pupae are ovals; count them with the round shapes.
+    ellipse(x, y, rx) {
+      this.arcCalls += 1;
+      this.arcArgs.push({ x, y, r: rx });
+    },
   };
 }
 
@@ -250,6 +255,41 @@ test('NestRenderer only draws underground ants in nest view', () => {
       mainCtx.fillRectCalls.some((call) => call.x === 4 && call.y === world.nestY + 2 && call.w === 1 && call.h === 1),
       'nest ant should be rendered in nest view',
     );
+  } finally {
+    globalThis.document = oldDocument;
+  }
+});
+
+test('NestRenderer draws eggs, larvae and pupae differently, and skins get the stage', async () => {
+  const { broodKind } = await import('../src/render/broodStage.js');
+  assert.deepEqual([1, 2, 3, 4, 5].map(broodKind), ['egg', 'larva', 'larva', 'pupa', 'pupa']);
+  assert.equal(broodKind(undefined), 'egg');
+
+  const world = createWorld();
+  const calls = [];
+  const mainCtx = createFakeCanvasContext();
+  mainCtx.ellipse = (x, y, rx, ry) => calls.push({ shape: 'ellipse', fill: mainCtx.fillStyle, rx, ry });
+  const origArc = mainCtx.arc.bind(mainCtx);
+  mainCtx.arc = (x, y, r, ...rest) => { calls.push({ shape: 'arc', fill: mainCtx.fillStyle }); origArc(x, y, r, ...rest); };
+  const offscreenCtx = createOffscreenContext(world.width, world.height);
+  const oldDocument = globalThis.document;
+  globalThis.document = { createElement: () => ({ width: world.width, height: world.height, getContext: () => offscreenCtx }) };
+  try {
+    const canvas = { clientWidth: 320, clientHeight: 200, getContext: () => mainCtx, getBoundingClientRect() { return { width: 320, height: 200 }; } };
+    const renderer = new NestRenderer(canvas, world);
+    const colony = { ants: [], nestFoodPellets: [], foodStored: 0, queen: { alive: false }, larvae: [{ stage: 1 }, { stage: 2 }, { stage: 4 }] };
+    renderer.draw(colony, {}, { showDebugStats: false });
+    const brood = calls.slice(0, 3);
+    assert.equal(brood[0].shape, 'ellipse', 'egg is an oval');
+    assert.equal(brood[1].shape, 'arc', 'larva is a round grub');
+    assert.equal(brood[2].shape, 'ellipse', 'pupa is a cocoon');
+    assert.notEqual(brood[0].fill, brood[2].fill, 'eggs and pupae have different colours');
+    assert.ok(brood[2].ry > brood[0].ry, 'pupae are larger than eggs');
+
+    const seen = [];
+    renderer.skin = { ...renderer.skin, drawLarva: (ctx, x, y, r, stage) => seen.push(stage) };
+    renderer.draw(colony, {}, { showDebugStats: false });
+    assert.deepEqual(seen, [1, 2, 4], 'skins receive each brood stage');
   } finally {
     globalThis.document = oldDocument;
   }

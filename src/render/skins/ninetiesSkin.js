@@ -2,6 +2,7 @@ import { paleColor } from '../antLook.js';
 import { TERRAIN, getDisplayTrailValue } from '../../sim/world.js';
 import { classicSkin } from './classicSkin.js';
 import { bayer, hash2, noiseField, tileTableCache } from './skinAssets.js';
+import { broodKind } from '../broodStage.js';
 
 // "90s Retro": 16-colour VGA palette, ordered (Bayer) dithering on terrain,
 // chunky 4-direction pixel sprites at close zoom. Purple stays reserved for
@@ -222,7 +223,21 @@ function drawFood(ctx, x, y) {
   ctx.fillStyle = VGA.white; ctx.fillRect(x, y, 0.25, 0.25);
 }
 
-function drawLarva(ctx, x, y, r) {
+function drawLarva(ctx, x, y, r, stage = 2) {
+  const kind = broodKind(stage);
+  if (kind === 'egg') {
+    const s = r * 1.4;
+    ctx.fillStyle = VGA.brown; ctx.fillRect(x + 0.5 - s / 2 - 0.08, y + 0.5 - s / 2 - 0.08, s + 0.16, s + 0.16);
+    ctx.fillStyle = VGA.yellow; ctx.fillRect(x + 0.5 - s / 2, y + 0.5 - s / 2, s, s);
+    return;
+  }
+  if (kind === 'pupa') {
+    const w = r * 1.4, h = r * 2.1;
+    ctx.fillStyle = VGA.black; ctx.fillRect(x + 0.5 - w / 2 - 0.1, y + 0.5 - h / 2 - 0.1, w + 0.2, h + 0.2);
+    ctx.fillStyle = VGA.brown; ctx.fillRect(x + 0.5 - w / 2, y + 0.5 - h / 2, w, h);
+    ctx.fillStyle = VGA.yellow; ctx.fillRect(x + 0.5 - w / 2, y + 0.5 - h / 2, w * 0.35, h * 0.35);
+    return;
+  }
   const w = r * 1.3, h = r * 2;
   ctx.fillStyle = VGA.dgray; ctx.fillRect(x + 0.5 - w / 2 - 0.1, y + 0.5 - h / 2 - 0.1, w + 0.2, h + 0.2);
   ctx.fillStyle = VGA.white; ctx.fillRect(x + 0.5 - w / 2, y + 0.5 - h / 2, w, h);

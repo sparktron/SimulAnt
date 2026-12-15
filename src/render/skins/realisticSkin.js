@@ -3,6 +3,7 @@ import { TERRAIN, getDisplayTrailValue } from '../../sim/world.js';
 import { SeededRng } from '../../sim/rng.js';
 import { classicSkin } from './classicSkin.js';
 import { hash2, noiseField, postProcess, tileTableCache } from './skinAssets.js';
+import { broodKind } from '../broodStage.js';
 
 // "Realistic": natural soil/grass from seeded value noise, shaded segmented
 // ants with a fixed top-left key light, seed food, granular mounds, vignette.
@@ -202,7 +203,7 @@ function queenSprite(colonyId) {
   return canvas;
 }
 
-let seedAtlas, larvaSprite;
+let seedAtlas, larvaSprite, eggSprite, pupaSprite;
 const SEED_FRAME = 32, SEED_STEPS = 8;
 function paintSeed(c) {
   const g = c.createRadialGradient(-1.8, -1.4, 0.4, 0, 0, 6);
@@ -311,10 +312,40 @@ function drawFood(ctx, x, y) {
   ctx.drawImage(seeds(), frame * SEED_FRAME, 0, SEED_FRAME, SEED_FRAME, x - 0.3, y - 0.3, 1.6, 1.6);
 }
 
-function drawLarva(ctx, x, y, r) {
+// Eggs: small translucent white ovals. Pupae: amber silk cocoons, darker at
+// one end (v0.110.0).
+function egg() {
+  if (eggSprite) return eggSprite;
+  eggSprite = document.createElement('canvas'); eggSprite.width = 32; eggSprite.height = 32;
+  const c = eggSprite.getContext('2d');
+  c.translate(16, 16);
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(1.5, 1.5, 6, 8.5, 0, 0, Math.PI * 2); c.fill();
+  const g = c.createRadialGradient(-2, -3, 0.5, 0, 0, 9);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#f3efe4'); g.addColorStop(1, '#c9c2ad');
+  c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 5.5, 8, 0, 0, Math.PI * 2); c.fill();
+  return eggSprite;
+}
+
+function pupa() {
+  if (pupaSprite) return pupaSprite;
+  pupaSprite = document.createElement('canvas'); pupaSprite.width = 32; pupaSprite.height = 32;
+  const c = pupaSprite.getContext('2d');
+  c.translate(16, 16); c.rotate(Math.PI / 5);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(2, 2, 7, 12, 0, 0, Math.PI * 2); c.fill();
+  const g = c.createLinearGradient(0, -12, 0, 12);
+  g.addColorStop(0, '#f1c27a'); g.addColorStop(0.65, '#c98a3c'); g.addColorStop(1, '#5c3510');
+  c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 6.5, 11.5, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(90,55,20,.55)'; c.lineWidth = 0.8;
+  c.beginPath(); c.moveTo(0, -10); c.lineTo(0, 10); c.stroke();
+  return pupaSprite;
+}
+
+function drawLarva(ctx, x, y, r, stage = 2) {
+  const kind = broodKind(stage);
+  const sprite = kind === 'egg' ? egg() : kind === 'pupa' ? pupa() : larva();
   const s = r * 3;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(larva(), x + 0.5 - s / 2, y + 0.5 - s / 2, s, s);
+  ctx.drawImage(sprite, x + 0.5 - s / 2, y + 0.5 - s / 2, s, s);
 }
 
 function drawEntrance(ctx, entrance, colonyId) {

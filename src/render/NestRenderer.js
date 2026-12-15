@@ -3,6 +3,7 @@ import { TERRAIN } from '../sim/world.js';
 import { Ant } from '../sim/ant.js';
 import { getSkin } from './skins/index.js';
 import { callowLevel, motionOffset, drawDigSpecks } from './antLook.js';
+import { broodKind } from './broodStage.js';
 
 /**
  * Nest Renderer -- Side-view 2D cross-section of the underground nest.
@@ -226,22 +227,12 @@ export class NestRenderer {
       const larvaY = Number.isFinite(larva.y) ? larva.y + (Math.floor(i / 5) % 5 - 2) * 0.18 : broodY - patchHalfHeight + (row * rowSpacing);
 
       // Size grows from ~0.35 (stage 1, like food pellet) to ~0.7 (stage 4, like ~4 pellets)
-      // Stage 1: 0.35, Stage 2: 0.45, Stage 3: 0.6, Stage 4: 0.7
-      const stage = larva.stage || 1;
+      const stage = Math.min(4, larva.stage || 1);
       const baseRadius = 0.35 + (stage - 1) * 0.118;  // linear growth across 4 stages
 
-      if (this.skin.drawLarva) { this.skin.drawLarva(ctx, larvaX, larvaY, baseRadius); continue; }
-      // Draw larva with color indicating stage (lighter to darker)
-      const hue = 200 - (stage - 1) * 20;  // blues and teals
-      ctx.fillStyle = `hsl(${hue}, 80%, ${85 - (stage - 1) * 8}%)`;
-      ctx.beginPath();
-      ctx.arc(larvaX + 0.5, larvaY + 0.5, baseRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Draw outline for better visibility
-      ctx.strokeStyle = `hsl(${hue}, 60%, 60%)`;
-      ctx.lineWidth = 0.15;
-      ctx.stroke();
+      // Skins get the stage so eggs, larvae and pupae look different (v0.110.0).
+      if (this.skin.drawLarva) { this.skin.drawLarva(ctx, larvaX, larvaY, baseRadius, stage); continue; }
+      drawBroodClassic(ctx, larvaX + 0.5, larvaY + 0.5, baseRadius, stage);
     }
   }
 
@@ -389,4 +380,45 @@ function drawFeedHighlight(ctx, ant, now) {
   ctx.arc((ant.x + (ant._feedPartnerX ?? ant.x)) / 2 + 0.5, (ant.y + (ant._feedPartnerY ?? ant.y)) / 2 + 0.5, 0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+// Default brood look (classic and retro skins). Eggs: small glossy white
+// ovals. Larvae: teal grubs, as before. Pupae: larger amber cocoons with a
+// dark seam, so depth sorting by stage reads at a glance.
+function drawBroodClassic(ctx, cx, cy, r, stage) {
+  const kind = broodKind(stage);
+  if (kind === 'egg') {
+    ctx.fillStyle = '#fbf7ea';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 0.7, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#b9b39d';
+    ctx.lineWidth = 0.08;
+    ctx.stroke();
+    return;
+  }
+  if (kind === 'pupa') {
+    ctx.fillStyle = '#d99a3c';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 0.7, r * 1.1, Math.PI / 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6e4410';
+    ctx.lineWidth = 0.14;
+    ctx.stroke();
+    // Seam along the cocoon's long axis.
+    const sx = Math.sin(Math.PI / 6) * r * 0.8, sy = Math.cos(Math.PI / 6) * r * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + sx, cy - sy);
+    ctx.lineTo(cx - sx, cy + sy);
+    ctx.stroke();
+    return;
+  }
+  const hue = 200 - (stage - 1) * 20;  // larvae: blues and teals
+  ctx.fillStyle = `hsl(${hue}, 80%, ${85 - (stage - 1) * 8}%)`;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `hsl(${hue}, 60%, 60%)`;
+  ctx.lineWidth = 0.15;
+  ctx.stroke();
 }
