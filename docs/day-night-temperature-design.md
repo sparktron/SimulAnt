@@ -91,4 +91,25 @@ significantly below zero).
 
 ## Results
 
-To be filled in after the A/B.
+**A/B (v0.104.0, 2026-12-14):** 24 seeds (`ab1`..`ab24`), 9,000 ticks, window
+4,501–9,000, `bench/day-night-ab.mjs`, day/night on vs off with defaults, 48
+colony pairs, paired difference ± SE:
+
+| Metric | Off (mean) | On − off |
+|---|---|---|
+| Final ants | 249.3 | −32.9 ± 3.0 |
+| Window ants | 230.6 | −30.5 ± 2.2 |
+| Window food store | 2,928 | −859 ± 65 |
+| Minimum food store | 1,249 | −1,224 ± 76 |
+| Starvation deaths | 0.1 | +0.7 ± 0.1 |
+| Predation deaths | 25.8 | −6.1 ± 1.9 |
+| Queen deaths | 0 | 0 |
+
+Closing the surface for a quarter of each day costs about 13% of the
+population and leaves the store close to empty at its lowest point (the
+minimum falls from about 1,250 to about 25). Starvation stays rare, and
+fewer foragers on the surface means fewer spider bites. The rhythm works as
+intended, but at these defaults it is a clear handicap, so
+**`dayNightEnabled` stays off by default.** Before turning it on, run a balance
+sweep, for example a narrower closed share (a lower `forageMinTempC`), a
+longer day, or more food income while the surface is open.
