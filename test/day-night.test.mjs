@@ -7,6 +7,7 @@ import { getDefaultConfig } from '../src/ui/params.js';
 import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
 import {
   dayPhase, surfaceTemperature, isForagingWeather, daylight, clockLabel,
+  yearPhase, seasonalOffsetC, seasonLabel,
 } from '../src/sim/WorldClock.js';
 
 // Day/night cycle and foraging temperature band
@@ -181,4 +182,66 @@ test('a drafted defender keeps its deadline through save and load', () => {
   const saved = JSON.parse(JSON.stringify(sim.colony.serialize()));
   const restored = Colony.fromSerialized(sim.world, new SeededRng('dn-defender-load'), saved);
   assert.equal(restored.ants.find((a) => a.id === ant.id)._defenderUntil, ant._defenderUntil);
+});
+
+// Seasons (v0.106.0): a yearly wave on the daily mean, off by default.
+const YEAR = BASE.dayLengthTicks * BASE.yearLengthDays;
+const SEASONS = { ...ON, seasonsEnabled: true };
+
+test('seasons are off by default and the sanitizer keeps their keys', () => {
+  const defaults = getDefaultConfig();
+  assert.equal(defaults.seasonsEnabled, false);
+  assert.equal(defaults.yearLengthDays, 8);
+  assert.equal(defaults.seasonAmplitudeC, 8);
+  const safe = sanitizeTickConfig({ ...defaults, seasonsEnabled: 1, yearLengthDays: 0, seasonAmplitudeC: NaN });
+  assert.equal(safe.seasonsEnabled, true);
+  assert.equal(safe.yearLengthDays, 1);
+  assert.equal(safe.seasonAmplitudeC, 8);
+  for (const t of [0, 1234, YEAR / 4, (3 * YEAR) / 4]) {
+    assert.equal(seasonalOffsetC(t, BASE), 0);
+    assert.equal(surfaceTemperature(t, BASE), 22 - 10 * Math.cos(2 * Math.PI * dayPhase(t, BASE)), 'off leaves the daily curve alone');
+  }
+});
+
+test('a year starts at the spring equinox, peaks at midsummer and bottoms at midwinter', () => {
+  assert.equal(yearPhase(0, SEASONS), 0);
+  assert.equal(seasonalOffsetC(0, SEASONS), 0);
+  assert.equal(surfaceTemperature(0, SEASONS), 12, 'day one starts like a season-less day');
+  assert.equal(surfaceTemperature(YEAR / 4, SEASONS), 20, 'midsummer midnight: 12 + 8');
+  assert.equal(surfaceTemperature((3 * YEAR) / 4, SEASONS), 4, 'midwinter midnight: 12 − 8');
+  assert.equal(surfaceTemperature(777 + YEAR * 2, SEASONS), surfaceTemperature(777, SEASONS), 'repeats each year');
+  assert.deepEqual(
+    [0, 0.25, 0.5, 0.75, 0.95].map((f) => seasonLabel(Math.round(f * YEAR), SEASONS)),
+    ['spring', 'summer', 'autumn', 'winter', 'spring'],
+  );
+});
+
+test('winter days close far more of the day than spring; midsummer noon is too hot', () => {
+  const closedShare = (dayIndex) => {
+    let closed = 0;
+    const start = dayIndex * SEASONS.dayLengthTicks;
+    for (let t = start; t < start + SEASONS.dayLengthTicks; t += 1) if (!isForagingWeather(t, SEASONS)) closed += 1;
+    return closed / SEASONS.dayLengthTicks;
+  };
+  const midwinterDay = Math.floor((3 * SEASONS.yearLengthDays) / 4);
+  assert.ok(closedShare(midwinterDay) > 0.35, `midwinter closed ${closedShare(midwinterDay)}`);
+  assert.ok(closedShare(0) < 0.2, `first day closed ${closedShare(0)}`);
+  const midsummerNoon = YEAR / 4 + SEASONS.dayLengthTicks / 2;
+  assert.ok(surfaceTemperature(midsummerNoon, SEASONS) > SEASONS.forageMaxTempC);
+  assert.equal(isForagingWeather(midsummerNoon, SEASONS), false);
+  assert.equal(isForagingWeather(midsummerNoon, ON), true, 'without seasons that noon is fine');
+  assert.equal(isForagingWeather(midsummerNoon, { ...SEASONS, dayNightEnabled: false }), true, 'seasons alone never gate');
+});
+
+test('at a midsummer noon an unladen forager stays in; without seasons it goes out', () => {
+  const midsummerNoon = YEAR / 4 + BASE.dayLengthTicks / 2;
+  const hot = forager('season-hot', 'shaft');
+  let surfaced = null;
+  run(hot, SEASONS, midsummerNoon, 300, (i) => { if (surfaced === null && hot.ant.y <= hot.entrance.y) surfaced = i; });
+  assert.equal(surfaced, null, `surfaced at tick ${surfaced} in the heat`);
+
+  const plain = forager('season-plain', 'shaft');
+  surfaced = null;
+  run(plain, ON, midsummerNoon, 300, (i) => { if (surfaced === null && plain.ant.y <= plain.entrance.y) surfaced = i; });
+  assert.notEqual(surfaced, null, `should surface without seasons (state ${plain.ant.state})`);
 });

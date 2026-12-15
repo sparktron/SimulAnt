@@ -1,5 +1,6 @@
 /*
-    World clock: time of day and surface temperature (docs/day-night-temperature-design.md).
+    World clock: time of day, season and surface temperature
+    (docs/day-night-temperature-design.md).
 
     Pure functions of the tick and the config. No state, no RNG, nothing to
     save: the clock is fully determined by SimulationCore.tick. Ants read it as
@@ -20,9 +21,43 @@ export function dayPhase(tick, config) {
   return (((t % length) + length) % length) / length;
 }
 
-/** Surface temperature in °C: coldest at midnight, warmest at noon. */
+function yearLength(config) {
+  const days = Math.floor(config?.yearLengthDays ?? 8);
+  return dayLength(config) * (days >= 1 ? days : 8);
+}
+
+/**
+ * Fraction of the year in [0, 1). 0 is the spring equinox (no seasonal
+ * offset, warming), 0.25 midsummer, 0.5 autumn, 0.75 midwinter.
+ */
+export function yearPhase(tick, config) {
+  const length = yearLength(config);
+  const t = Number.isFinite(tick) ? Math.floor(tick) : 0;
+  return (((t % length) + length) % length) / length;
+}
+
+/** Seasonal shift of the daily mean in °C; 0 when seasons are off. */
+export function seasonalOffsetC(tick, config) {
+  if (!config?.seasonsEnabled) return 0;
+  const amplitude = config.seasonAmplitudeC ?? 8;
+  return amplitude * Math.sin(TWO_PI * yearPhase(tick, config));
+}
+
+/** Season name, each centred on its temperature extreme or equinox. */
+export function seasonLabel(tick, config) {
+  const phase = yearPhase(tick, config);
+  if (phase >= 0.125 && phase < 0.375) return 'summer';
+  if (phase >= 0.375 && phase < 0.625) return 'autumn';
+  if (phase >= 0.625 && phase < 0.875) return 'winter';
+  return 'spring';
+}
+
+/**
+ * Surface temperature in °C: coldest at midnight, warmest at noon. With
+ * seasons on, the daily mean rides a slower yearly wave on top.
+ */
 export function surfaceTemperature(tick, config) {
-  const mean = config?.surfaceTempMeanC ?? 22;
+  const mean = (config?.surfaceTempMeanC ?? 22) + seasonalOffsetC(tick, config);
   const amplitude = config?.surfaceTempAmplitudeC ?? 10;
   return mean - amplitude * Math.cos(TWO_PI * dayPhase(tick, config));
 }
