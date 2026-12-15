@@ -83,10 +83,11 @@ function renderAll(name) {
 }
 
 // Golden digests recorded on v0.62.1, before the skin-property refactor.
+// Nest digests re-recorded on v0.110.0: eggs and pupae now drawn differently.
 const GOLDEN = {
-  classic: {"surface-plain":"82fda0a877220162","surface-scent":"3d4965081ba0a146","surface-jobs":"d40a05bf3cdd206a","nest":"05ea2250b9d8fe2c","minimap":"81b68983aaaa3320"},
-  retro: {"surface-plain":"0265f177be5657b1","surface-scent":"5e463d8eb698ef1e","surface-jobs":"e65de3e866aaa90b","nest":"a8295e15ecd5c782","minimap":"0959d9ff73d96f2b"},
-  modern: {"surface-plain":"4f555405d1fd4732","surface-scent":"06cedc2a189d7641","surface-jobs":"e2b0442fe52b09f9","nest":"b7a8f277f176c2b4","minimap":"04ecc0eadc7993c8"},
+  classic: {"surface-plain":"82fda0a877220162","surface-scent":"3d4965081ba0a146","surface-jobs":"d40a05bf3cdd206a","nest":"89af34aaeb8ec33c","minimap":"81b68983aaaa3320"},
+  retro: {"surface-plain":"0265f177be5657b1","surface-scent":"5e463d8eb698ef1e","surface-jobs":"e65de3e866aaa90b","nest":"447b34e3ea4b8ec2","minimap":"0959d9ff73d96f2b"},
+  modern: {"surface-plain":"4f555405d1fd4732","surface-scent":"06cedc2a189d7641","surface-jobs":"e2b0442fe52b09f9","nest":"77e845dea9a5b7b6","minimap":"04ecc0eadc7993c8"},
 };
 
 for (const name of ['classic', 'retro', 'modern']) {
