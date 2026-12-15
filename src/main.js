@@ -7,7 +7,7 @@ import { MiniMap } from './render/MiniMap.js';
 import { DEFAULT_WORK_ALLOCATION } from './sim/colony.js';
 import { SimulationCore } from './sim/SimulationCore.js';
 import { sanitizeTickConfig } from './sim/core/SimulationTypes.js';
-import { daylight, clockLabel, surfaceTemperature } from './sim/WorldClock.js';
+import { daylight, clockLabel, surfaceTemperature, seasonLabel } from './sim/WorldClock.js';
 import { ViewManager, VIEW } from './ui/ViewManager.js';
 import { InputRouter } from './input/InputRouter.js';
 import { normalizeUnhandledRejectionReason, shouldReportFatalWindowError } from './ui/runtimeErrorGate.js';
@@ -125,6 +125,11 @@ const state = {
     surfaceTempAmplitudeC: 10,
     forageMinTempC: 13,
     forageMaxTempC: 35,
+    // Seasons (v0.106.0): a yearly wave on the daily mean. Off by default;
+    // only changes ant behaviour while the day/night cycle is on.
+    seasonsEnabled: false,
+    yearLengthDays: 8,
+    seasonAmplitudeC: 8,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow
@@ -799,7 +804,11 @@ function loop(now) {
         fps,
         tick: simCore.tick,
         clock: state.config.dayNightEnabled
-          ? { time: clockLabel(simCore.tick, state.config), tempC: surfaceTemperature(simCore.tick, state.config) }
+          ? {
+            time: clockLabel(simCore.tick, state.config),
+            tempC: surfaceTemperature(simCore.tick, state.config),
+            season: state.config.seasonsEnabled ? seasonLabel(simCore.tick, state.config) : null,
+          }
           : null,
         ants: simCore.colony.ants.length,
         redAnts: simCore.rivalColony.ants.length,

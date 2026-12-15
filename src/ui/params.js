@@ -594,6 +594,24 @@ export const parameterDefinitions = {
     step: 1,
     advanced: true,
   },
+  yearLengthDays: {
+    label: 'Year Length (days)',
+    description: 'Days in one full year of seasons (only when seasons are on).',
+    group: 'Environment',
+    min: 2,
+    max: 100,
+    step: 1,
+    advanced: true,
+  },
+  seasonAmplitudeC: {
+    label: 'Seasonal Swing (°C)',
+    description: 'How far the daily mean rises by midsummer and falls by midwinter (only when seasons are on).',
+    group: 'Environment',
+    min: 0,
+    max: 20,
+    step: 1,
+    advanced: true,
+  },
   spiderIntervalTicks: {
     label: 'Spider Interval',
     description: 'Ticks without a spider on the map before a new one appears (only when natural spawning is on).',
@@ -937,6 +955,11 @@ export function getDefaultConfig() {
     surfaceTempAmplitudeC: 10,
     forageMinTempC: 13,
     forageMaxTempC: 35,
+    // Seasons (v0.106.0): a yearly wave on the daily mean. Off by default;
+    // only changes ant behaviour while the day/night cycle is on.
+    seasonsEnabled: false,
+    yearLengthDays: 8,
+    seasonAmplitudeC: 8,
     oophagyDelayTicks: 120,
     oophagyRecycleNutrition: 5,
     nestSpaceBaseCapacity: 300,

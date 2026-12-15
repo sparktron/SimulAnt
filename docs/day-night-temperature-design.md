@@ -63,8 +63,7 @@ shows the short night is the version the colony absorbs.
 
 ## What is deliberately left out of v1
 
-- **Seasons.** A slow second cosine on the mean is a one-line extension of
-  `surfaceTemperature`; leave it until v1 is measured.
+- **Seasons.** Added in v0.106.0, off by default; see "Seasons" under Results.
 - **Rest-bout length by time of day** (the review's second lever). Nurse rest
   bouts are a fixed 30 ticks in `roles.js`; scaling them changes brood care and
   needs its own A/B.
@@ -148,4 +147,53 @@ Two save/load fixes came out of turning it on: the clock is now set at the
 start of the tick (`TickScheduler`), and an ant's drafted-defender deadline
 (`_defenderUntil`) is now saved. The second was an older gap; the cycle made
 it show in the queen-drift save test.
+
+## Seasons (v0.106.0)
+
+`seasonalOffsetC` in `WorldClock.js` adds `seasonAmplitudeC · sin(2π · yearPhase)`
+to the daily mean. A year is `yearLengthDays` days (default 8, so 8,000 ticks).
+Tick 0 is the spring equinox (no offset, warming), so a new game plays out
+like a season-less one at first. Midsummer is a quarter-year in, and
+midwinter is three-quarters in. With the default ±8 °C:
+
+| Season peak | Midnight | Noon | Closed share of the day |
+|---|---|---|---|
+| Spring/autumn | 12 °C | 32 °C | ~14% (cold) |
+| Midsummer | 20 °C | 40 °C | ~33%, around noon (too hot) |
+| Midwinter | 4 °C | 24 °C | ~47%, around midnight (cold) |
+
+- `seasonsEnabled` is off by default. The toggle is More actions → Seasons.
+  It changes ant behaviour only while day/night is on, because seasons only
+  move the temperature and the gate is `isForagingWeather`.
+- The status line shows the season. Labels are centred on the extremes:
+  summer is year phase 0.125–0.375, autumn 0.375–0.625, winter 0.625–0.875.
+- Like the rest of the clock, it adds no save state and draws no RNG.
+
+### A/B (`bench/seasons-ab.mjs`)
+
+Paired comparison on seeds se1–se24, both colonies (n = 48), 16,000 ticks
+(two years). The off arm is v0.106.0 defaults (day/night on, no seasons).
+The window is the second half of the run. `winterMinFood` is the lowest
+store at any winter sample in the run.
+
+| Metric | Off | On | On − off ± SE |
+|---|---|---|---|
+| finalAnts | 242.5 | 235.0 | −7.4 ± 3.7 |
+| winAnts | 250.2 | 244.4 | −5.9 ± 2.4 |
+| winFood | 2,483 | 2,329 | −154 ± 64 |
+| minFood | 302 | 52 | −250 ± 56 |
+| winterMinFood | 835 | 89 | −747 ± 82 |
+| starvation deaths | 0.6 | 0.6 | −0.1 ± 0.3 |
+| predation deaths | 60.8 | 53.5 | −7.3 ± 4.6 |
+
+Queen deaths were 0 in both arms. Winter stores hit zero at some point in
+35 of 48 colonies with seasons on, against 5 of 48 without.
+
+**Reading.** Seasons cost a little: about 7 ants (3%) and 6% of average
+food. The real effect is the winter squeeze. Most colonies run their store
+to empty in winter, but starvation does not rise, because hunger rations
+cover the gap. That is the intended feel. The size of the squeeze is the
+balance risk, so seasons stay off by default. If they are turned on, first
+try `seasonAmplitudeC` 6 or a longer year, because the summer heat cut and
+the winter cold cut both scale with the amplitude.
 

@@ -213,6 +213,7 @@ export function createControls(state, actions) {
     spiderBtn: () => actions.dropSpiderAtCursor?.(),
     autoDigBtn: () => actions.toggleAutoDig?.(),
     dayNightBtn: () => { state.config.dayNightEnabled = !state.config.dayNightEnabled; },
+    seasonsBtn: () => { state.config.seasonsEnabled = !state.config.seasonsEnabled; },
     forceChamberBtn: () => actions.forceChamber?.(),
     addFoodBtn: () => actions.addFoodToStore?.(),
     starveAntBtn: () => actions.starveSelectedAnt?.(),
@@ -306,6 +307,8 @@ export function createControls(state, actions) {
     if (autoDig) syncToggleButton(autoDig, 'Auto-dig', Boolean(actions.getAutoDig?.()));
     const dayNight = document.getElementById('dayNightBtn');
     if (dayNight) syncToggleButton(dayNight, 'Day/night', Boolean(state.config.dayNightEnabled));
+    const seasons = document.getElementById('seasonsBtn');
+    if (seasons) syncToggleButton(seasons, 'Seasons', Boolean(state.config.seasonsEnabled));
   }
 
   sync();

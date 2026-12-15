@@ -327,7 +327,7 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   from a founding queen, which decides how much players would see it.
 - [ ] **P3: Foraging temperature band.** v1 in v0.104.0: a daily sinusoidal
   surface temperature, and unladen foragers stay in outside 15–35 °C (see item
-  14 for the A/B and sweep). Still open: seasons. Rain would stop foraging if weather is added later. This
+  14 for the A/B and sweep). Seasons added in v0.106.0, off by default (±8 °C over an 8-day year; A/B: −7 ± 4 ants, winter stores empty in most colonies but no extra starvation). Rain would stop foraging if weather is added later. This
   cuts food income, so it needs a balance sweep.
 - [ ] **P4: Move brood between chambers by temperature.** Depends on P3 plus a
   depth-dependent nest temperature. Nurses already carry and spread brood, so
