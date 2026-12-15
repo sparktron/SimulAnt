@@ -9,7 +9,7 @@
 const TWO_PI = Math.PI * 2;
 
 function dayLength(config) {
-  const length = Math.floor(config?.dayLengthTicks ?? 3000);
+  const length = Math.floor(config?.dayLengthTicks ?? 1000);
   return length >= 1 ? length : 3000;
 }
 
@@ -34,7 +34,7 @@ export function surfaceTemperature(tick, config) {
 export function isForagingWeather(tick, config) {
   if (!config?.dayNightEnabled) return true;
   const temp = surfaceTemperature(tick, config);
-  return temp >= (config.forageMinTempC ?? 15) && temp <= (config.forageMaxTempC ?? 35);
+  return temp >= (config.forageMinTempC ?? 13) && temp <= (config.forageMaxTempC ?? 35);
 }
 
 /** Light level in [0, 1] for rendering: 1 at noon, 0 at midnight. */

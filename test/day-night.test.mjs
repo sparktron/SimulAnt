@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SimulationCore } from '../src/sim/SimulationCore.js';
+import { Colony } from '../src/sim/colony.js';
+import { SeededRng } from '../src/sim/rng.js';
 import { getDefaultConfig } from '../src/ui/params.js';
 import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
 import {
@@ -11,16 +13,20 @@ import {
 // (docs/day-night-temperature-design.md).
 
 const BASE = sanitizeTickConfig(getDefaultConfig());
+const OFF = { ...BASE, dayNightEnabled: false };
 const ON = { ...BASE, dayNightEnabled: true, healthRegenRate: 0, healthDrainRate: 0 };
 const MIDNIGHT = 0;
 const NOON = BASE.dayLengthTicks / 2;
 
-test('day/night is off by default and the sanitizer keeps its keys', () => {
-  assert.equal(getDefaultConfig().dayNightEnabled, false);
+test('day/night is on by default (v0.105.0) and the sanitizer keeps its keys', () => {
+  const defaults = getDefaultConfig();
+  assert.equal(defaults.dayNightEnabled, true);
+  assert.equal(defaults.dayLengthTicks, 1000);
+  assert.equal(defaults.forageMinTempC, 13);
   const safe = sanitizeTickConfig({ ...getDefaultConfig(), dayLengthTicks: -5, surfaceTempMeanC: -8, forageMinTempC: NaN });
   assert.equal(safe.dayLengthTicks, 1);
   assert.equal(safe.surfaceTempMeanC, -8, 'negative temperatures are valid');
-  assert.equal(safe.forageMinTempC, 15);
+  assert.equal(safe.forageMinTempC, 13);
 });
 
 test('the clock is coldest at midnight, warmest at noon and repeats each day', () => {
@@ -35,14 +41,14 @@ test('the clock is coldest at midnight, warmest at noon and repeats each day', (
   assert.equal(clockLabel(NOON, BASE), '12:00');
 });
 
-test('the default band closes about a quarter of each day, around midnight', () => {
-  assert.equal(isForagingWeather(MIDNIGHT, BASE), true, 'off means always open');
+test('the default band closes about a seventh of each day, around midnight', () => {
+  assert.equal(isForagingWeather(MIDNIGHT, OFF), true, 'off means always open');
   assert.equal(isForagingWeather(MIDNIGHT, ON), false);
   assert.equal(isForagingWeather(NOON, ON), true);
   let closed = 0;
   for (let t = 0; t < ON.dayLengthTicks; t += 1) if (!isForagingWeather(t, ON)) closed += 1;
   const share = closed / ON.dayLengthTicks;
-  assert.ok(share > 0.22 && share < 0.28, `closed share ${share}`);
+  assert.ok(share > 0.12 && share < 0.17, `closed share ${share}`);
 });
 
 // One forager on the colony's real map, either just inside the shaft or a few
@@ -130,11 +136,24 @@ test('a food carrier at night still finishes its trip home', () => {
   assert.ok(!states.has('RETURN_NEST_COLD'), `carrier was treated as unladen: ${[...states].join(', ')}`);
 });
 
+test('a save loaded mid-day replays the same as the run it came from', () => {
+  // Regression (v0.105.0): the clock was set in the micro phase only, so the
+  // rival colony (macro phase) read 0 on the first tick after a load.
+  const config = getDefaultConfig();
+  const a = new SimulationCore('dn-save');
+  for (let t = 0; t < 356; t += 1) a.update(config);
+  const b = new SimulationCore('other-seed');
+  b.loadFromSerialized(JSON.parse(JSON.stringify(a.serialize({}))));
+  for (let t = 0; t < 50; t += 1) { a.update(config); b.update(config); }
+  assert.equal(JSON.stringify(b.serialize({})), JSON.stringify(a.serialize({})));
+});
+
 test('full simulation: fewer workers are out around midnight than around noon, deterministically', () => {
   // A short day keeps the test fast. Sum surface workers over the last two days,
   // sampling every 10 ticks, split into a noon window (phase 0.35–0.65) and a
   // night window (phase ≥ 0.9 or < 0.1, inside the closed band).
-  const config = { ...getDefaultConfig(), dayNightEnabled: true, dayLengthTicks: 600 };
+  // The wider v0.104.0 band (15 °C) makes the night window fully closed.
+  const config = { ...getDefaultConfig(), dayNightEnabled: true, dayLengthTicks: 600, forageMinTempC: 15 };
   const counts = (seed) => {
     const sim = new SimulationCore(seed);
     const out = { noon: 0, night: 0 };
@@ -151,4 +170,15 @@ test('full simulation: fewer workers are out around midnight than around noon, d
   const a = counts('dn-full');
   assert.ok(a.night < a.noon / 2, `noon ${a.noon}, night ${a.night}`);
   assert.deepEqual(counts('dn-full'), a, 'same seed, same counts');
+});
+
+test('a drafted defender keeps its deadline through save and load', () => {
+  // Regression (v0.105.0): _defenderUntil was not saved, so a restored run
+  // drafted different defenders. Day/night made it show in queen-drift's test.
+  const sim = new SimulationCore('dn-defender-save');
+  const ant = sim.colony.ants.find((a) => a.role === 'worker');
+  ant._defenderUntil = ant.stepCounter + 77;
+  const saved = JSON.parse(JSON.stringify(sim.colony.serialize()));
+  const restored = Colony.fromSerialized(sim.world, new SeededRng('dn-defender-load'), saved);
+  assert.equal(restored.ants.find((a) => a.id === ant.id)._defenderUntil, ant._defenderUntil);
 });

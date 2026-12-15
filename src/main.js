@@ -117,12 +117,13 @@ const state = {
     spiderQuorum: 5,
     spiderPieces: 30,
     // Day/night cycle and foraging temperature band
-    // (docs/day-night-temperature-design.md). Off: no clock effect on ants.
-    dayNightEnabled: false,
-    dayLengthTicks: 3000,
+    // (docs/day-night-temperature-design.md). On by default since v0.105.0
+    // after the balance sweep; off: no clock effect on ants, no night tint.
+    dayNightEnabled: true,
+    dayLengthTicks: 1000,
     surfaceTempMeanC: 22,
     surfaceTempAmplitudeC: 10,
-    forageMinTempC: 15,
+    forageMinTempC: 13,
     forageMaxTempC: 35,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the

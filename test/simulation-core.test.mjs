@@ -691,7 +691,8 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // directions and begin on carved chamber-edge tiles.
   // Re-captured for v0.57.11: widening excavation is fully counted and dirt
   // cargo preserves the exact removed-soil volume.
-  const config = sanitizeTickConfig(getDefaultConfig());
+  // Baseline captured before day/night; pinned off so it stays a guard on ant phases.
+  const config = sanitizeTickConfig({ ...getDefaultConfig(), dayNightEnabled: false });
   const sim = new SimulationCore('ant-phase-baseline');
 
   for (let i = 0; i < 360; i += 1) sim.update(config);

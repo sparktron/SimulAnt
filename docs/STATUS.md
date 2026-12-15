@@ -1,13 +1,14 @@
 # Current Status
 
-**Updated:** 2026-12-14 · **Branch:** `master` · **Release:** `v0.104.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
+**Updated:** 2026-12-14 · **Branch:** `master` · **Release:** `v0.105.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
 
-## Day/night cycle and foraging temperature band — v0.104.0, off by default (see docs/day-night-temperature-design.md)
+## Day/night cycle and foraging temperature band — v0.104.0, on by default since v0.105.0 (see docs/day-night-temperature-design.md)
 
-- `src/sim/WorldClock.js` is a pure function of the tick: day phase, surface temperature (22 ± 10 °C, coldest at midnight), daylight, and a clock label. It adds no save state and draws no RNG.
-- With `dayNightEnabled` on, unladen foragers rest in the nest, or walk home in the `RETURN_NEST_COLD` state, while the surface is outside 15–35 °C (about 25% of each day). Ants carrying food, holding prey or fighting spiders carry on.
+- `src/sim/WorldClock.js` is a pure function of the tick: day phase, surface temperature (22 ± 10 °C, coldest at midnight, 1,000-tick day), daylight, and a clock label. It adds no save state and draws no RNG.
+- With `dayNightEnabled` on, unladen foragers rest in the nest, or walk home in the `RETURN_NEST_COLD` state, while the surface is outside 13–35 °C (about 14% of each day). Ants carrying food, holding prey or fighting spiders carry on.
 - The surface view darkens at night, and the status line under the map shows the time and temperature. The toggle is More actions → Day/night; the tuning params are under Environment.
-- A/B (24 seeds × 9,000 ticks): −33 ± 3 final ants, and the minimum food store falls by 1,224 ± 76 to near empty. Starvation stays rare. It stays off by default until a balance sweep.
+- v0.104.0 defaults (3,000-tick day, 15 °C) cost −33 ± 3 ants. The v0.105.0 sweep found short nights are what matter: a 1,000-tick day with a 13 °C minimum gives +31 ± 4 final ants and +755 ± 86 food on fresh seeds at 16,000 ticks, so it is now on by default.
+- v0.105.0 also fixes two save/load gaps: the clock is set at the start of each tick, and `_defenderUntil` is saved.
 
 ## Spider, a large predator — v0.101.0, on by default since v0.102.0; eating alarm and soldiers v0.103.0 (see docs/large-prey-design.md); beetles and caterpillars wander
 
