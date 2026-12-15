@@ -7,7 +7,8 @@
 // node bench/brood-temp-ab.mjs <repoRoot> <seed> <ticks> <off|dev|move|carry> [configOverridesJson] [variantLabel]
 // One JSON line per colony. Window = second half of the run. broodFactor is the
 // mean development factor the resting brood would get at its depth (computed in
-// every arm, so off shows what the brood would feel without any help).
+// every arm, so off shows what the brood would feel without any help), using
+// each stage's own optimum (eggs, larvae, pupae; v0.109.0).
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const [rootArg, seed = 'ab1', ticksArg = '16000', arm = 'off', overridesArg = '{}', variant = arm] = process.argv.slice(2);
@@ -15,7 +16,7 @@ const ROOT = pathToFileURL(resolve(rootArg)).href;
 const { SimulationCore } = await import(ROOT + '/src/sim/SimulationCore.js');
 const { sanitizeTickConfig } = await import(ROOT + '/src/sim/core/SimulationTypes.js');
 const { getDefaultConfig } = await import(ROOT + '/src/ui/params.js');
-const { nestTemperature, broodDevelopmentFactor } = await import(ROOT + '/src/sim/WorldClock.js');
+const { nestTemperature, broodDevelopmentFactor, broodStageOptimum } = await import(ROOT + '/src/sim/WorldClock.js');
 const config = sanitizeTickConfig({
   ...getDefaultConfig(), broodTemperatureEnabled: arm !== 'off', broodMoveByTemperature: arm === 'move' || arm === 'carry', broodTempOwnTrips: arm === 'move', ...JSON.parse(overridesArg),
 });
@@ -35,7 +36,7 @@ for (let t = 1; t <= TICKS; t += 1) {
     for (const larva of c.larvae) {
       if (larva.carriedBy != null || !Number.isFinite(larva.y)) continue;
       const depth = larva.y - sim.world.nestY;
-      a.factor += broodDevelopmentFactor(nestTemperature(t, depth, config), config);
+      a.factor += broodDevelopmentFactor(nestTemperature(t, depth, config), config, broodStageOptimum(larva.stage, config));
       a.depth += depth;
       a.fn += 1;
     }

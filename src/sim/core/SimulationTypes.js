@@ -163,6 +163,8 @@ export function sanitizeTickConfig(config = {}) {
     broodMoveByTemperature: config.broodMoveByTemperature !== false,
     nestTempDampingDepth: clampFiniteRangeNumber(config.nestTempDampingDepth, 10, 0.1, 1000),
     broodOptimalTempC: clampFiniteRangeNumber(config.broodOptimalTempC, 27, -50, 80),
+    broodEggOptimalTempC: clampFiniteRangeNumber(config.broodEggOptimalTempC, 25, -50, 80),
+    broodPupaOptimalTempC: clampFiniteRangeNumber(config.broodPupaOptimalTempC, 30, -50, 80),
     broodMaxTempC: clampFiniteRangeNumber(config.broodMaxTempC, 38, -50, 90),
     broodTempQ10: clampFiniteRangeNumber(config.broodTempQ10, 2, 1, 5),
     broodTempHysteresisC: clampFiniteRangeNumber(config.broodTempHysteresisC, 2, 0, 20),

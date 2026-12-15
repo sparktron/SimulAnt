@@ -1,4 +1,4 @@
-# Nest temperature by depth and brood moved by temperature (P4, v0.107.0; carry-only v0.108.0)
+# Nest temperature by depth and brood moved by temperature (P4, v0.107.0; carry-only v0.108.0; eggs and pupae v0.109.0)
 
 Off by default (`broodTemperatureEnabled: false`; More actions → Brood temp).
 It needs day/night on (`dayNightEnabled`), which is the default. It adds no save
@@ -48,6 +48,30 @@ Measured on seed b1 at default settings: resting brood sits about 18 tiles deep
 at night and about 6 tiles deep in the afternoon. With moving off it stays at
 6.5 tiles all day.
 
+## Eggs, larvae and pupae (v0.109.0)
+
+There are no separate egg or pupa objects. `colony.larvae` holds all brood, in
+stages 1–4, plus a stage-5 hatchling that is waiting for room. From v0.107.0
+on, temperature therefore already sped up or slowed every stage, and nurses
+already moved every stage, all toward the single optimum of 27 °C. v0.109.0
+gives each stage its own optimum (`broodStageOptimum` in WorldClock.js):
+
+| stage | name | optimum | config |
+|---|---|---|---|
+| 1 | egg | 25 °C | `broodEggOptimalTempC` |
+| 2–3 | larva | 27 °C | `broodOptimalTempC` |
+| 4 (and 5) | pupa | 30 °C | `broodPupaOptimalTempC` |
+
+The stage's optimum drives both its growth rate and the nurses' choice of row.
+Warm-loving pupae go up into the warm shallow rows on afternoons, while eggs
+stay lower. The optima are assumptions: in real colonies, pupae are kept in
+the warmest chambers.
+
+Measured on seed nt-brood, ticks 2,000–4,000, own trips on: on afternoons pupae
+rest 4.7 tiles deep and eggs 8.6. At night both go deep (15.0 and 13.7),
+because every optimum is above the 22 °C mean. With carry-only the sorting is
+too weak to show.
+
 ## A/B (`bench/brood-temp-ab.mjs`)
 
 Seeds bt1–24, 16,000 ticks, both colonies (n = 48), defaults otherwise
@@ -64,6 +88,22 @@ depth; the off arm's value is 1.02.
 | move, hysteresis 6 °C | −6.4 ± 2.5 | −2.7 ± 3.2 | −160 ± 82 | −5.0 ± 2.8 | +0.00 | +2.1 | −1.4 ± 5.1 |
 
 | carry only, hysteresis 2 °C (v0.108.0 default) | −2.6 ± 2.8 | −3.2 ± 3.5 | −1 ± 70 | −2.4 ± 2.4 | −0.01 | +1.9 | +0.7 ± 5.5 |
+
+**v0.109.0, stage optima (25/27/30 °C).** Same seeds. The off arm reproduced
+exactly. broodFactor uses each stage's own optimum (off: 1.005).
+
+| arm | winAnts | finalAnts | winFood | winBirths | broodFactor | broodDepth | pred |
+|---|---|---|---|---|---|---|---|
+| carry only, staged (default when on) | −2.9 ± 2.1 | −6.2 ± 2.8 | −116 ± 49 | −2.9 ± 1.6 | +0.01 | +2.3 | −0.4 ± 5.1 |
+| own trips, staged | −8.4 ± 2.9 | −1.1 ± 3.5 | −77 ± 69 | −8.0 ± 2.6 | +0.11 | +4.7 | −7.5 ± 5.7 |
+
+Against one shared optimum, the stage optima are within noise:
+- Carry only, staged minus carry only, uniform: winAnts −0.3 ± 2.7, finalAnts −2.9 ± 3.9.
+- Own trips, staged minus own trips, uniform: winAnts +2.3 ± 3.4, finalAnts +9.5 ± 4.8, winFood +147 ± 79.
+
+The stage optima are about balance-neutral. What they add is visible sorting.
+The own-trips cost (−8 window ants) and the carry-only lack of gain are
+unchanged.
 
 No queen died in any arm. The carry-only arm is from v0.108.0. In the same
 run, the own-trips arm (`move`) reproduced the v0.107.0 numbers exactly.
@@ -89,7 +129,6 @@ run, the own-trips arm (`move`) reproduced the v0.107.0 numbers exactly.
 
 ## Not done / next levers
 
-- Pupae and eggs are not moved; only larvae are.
 - The nurse's gain test uses chamber rows within the chore radius. Real nurses
   would sample temperature along their path.
 - Moving only the larvae a nurse already carries was tried in v0.108.0. It
