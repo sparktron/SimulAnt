@@ -130,6 +130,15 @@ const state = {
     seasonsEnabled: false,
     yearLengthDays: 8,
     seasonAmplitudeC: 8,
+    // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
+    // docs/nest-temperature-design.md). Off by default; needs day/night on.
+    broodTemperatureEnabled: false,
+    broodMoveByTemperature: true,
+    nestTempDampingDepth: 10,
+    broodOptimalTempC: 27,
+    broodMaxTempC: 38,
+    broodTempQ10: 2,
+    broodTempHysteresisC: 2,
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow

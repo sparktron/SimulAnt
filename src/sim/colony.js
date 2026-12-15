@@ -23,6 +23,7 @@ import { TERRAIN } from './world.js';
 import { NestExitField } from './behavior/NestExitField.js';
 import { surfacePelletIndexFor } from './SurfacePelletIndex.js';
 import { AntTileBuckets } from './AntTileBuckets.js';
+import { nestTemperature, broodDevelopmentFactor } from './WorldClock.js';
 
 const BASE_TICK_SECONDS = 1 / 30;
 
@@ -276,6 +277,7 @@ export class Colony {
    */
   update(config) {
     this._updateCounter += 1;
+    this.#setBroodClimate(config);
     if (this.corpses.length > 0) this.corpses = this.corpses.filter(corpse => corpse.expiresAt > this._updateCounter);
     // Scale food store target with colony size: ~5 nutrition per ant as a
     // rolling buffer. Foragers work until the store reaches 90% of this,
@@ -836,7 +838,12 @@ export class Colony {
       } else if (larva.strayTicks) {
         larva.strayTicks = 0;
       }
-      const requestedProgress = Math.min(stageSeconds - larva.progress, dt * (1 - this.larvaeCrowding * 0.4));
+      // Brood temperature (P4): warmer brood develops faster, up to the
+      // optimum. Total nutrition per larva is unchanged (it is per progress).
+      const climateFactor = this._broodClimate && Number.isFinite(larva.y)
+        ? broodDevelopmentFactor(this.broodTempAt(larva.y), this._broodClimate.config)
+        : 1;
+      const requestedProgress = Math.min(stageSeconds - larva.progress, dt * (1 - this.larvaeCrowding * 0.4) * climateFactor);
       const requested = Math.max(0, requestedProgress * nutritionPerSecond);
       const eaten = Math.min(requested, larva.nutrition ?? 0);
       if (eaten > 0) {
@@ -2004,7 +2011,89 @@ export class Colony {
     if (this.#storageStack(larva.x, larva.y) > 0 || this.#isQueenTile(larva.x, larva.y)) return true;
     const mouth = exitField.distanceAt(larva.x, larva.y);
     if (mouth >= 0 && mouth < BROOD_MIN_MOUTH_DISTANCE) return true;
-    return this.#aroundSum(larva.x, larva.y, i => counts.get(i) ?? 0) >= BROOD_CLUSTER_LIMIT;
+    if (this.#aroundSum(larva.x, larva.y, i => counts.get(i) ?? 0) >= BROOD_CLUSTER_LIMIT) return true;
+    return this.isBroodTooHotOrCold(larva);
+  }
+
+  // ---- Brood temperature (P4, v0.107.0; docs/nest-temperature-design.md) ----
+  // A per-tick snapshot of the nest climate, or null when the feature is off.
+  // Temperature depends only on depth and the world clock, so it is cached
+  // per row for the tick.
+  #setBroodClimate(config) {
+    if (!config?.broodTemperatureEnabled || !config.dayNightEnabled) {
+      this._broodClimate = null;
+      return;
+    }
+    this._broodClimate = {
+      config,
+      tick: this.world.clockTick ?? 0,
+      move: config.broodMoveByTemperature !== false,
+      hysteresis: config.broodTempHysteresisC ?? 2,
+      radius: config.nestChoreRadius ?? 24,
+      optimum: config.broodOptimalTempC ?? 27,
+      temps: new Map(),
+    };
+  }
+
+  /** Nest temperature at row y this tick (needs the climate snapshot). */
+  broodTempAt(y) {
+    const climate = this._broodClimate;
+    let temp = climate.temps.get(y);
+    if (temp === undefined) {
+      temp = nestTemperature(climate.tick, y - this.world.nestY, climate.config);
+      climate.temps.set(y, temp);
+    }
+    return temp;
+  }
+
+  /** °C between row y and the brood optimum; 0 when the feature is off. */
+  broodTempGap(y) {
+    if (!this._broodClimate) return 0;
+    return Math.abs(this.broodTempAt(y) - this._broodClimate.optimum);
+  }
+
+  // Rows holding chamber tiles, rebuilt when the terrain changes.
+  #chamberRows() {
+    const version = this.world.terrainVersion;
+    if (this._chamberRowsVersion === version && this._chamberRows) return this._chamberRows;
+    const rows = [];
+    const { width, height } = this.world;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if (this.world.terrain[this.world.index(x, y)] === TERRAIN.CHAMBER) { rows.push(y); break; }
+      }
+    }
+    this._chamberRows = rows;
+    this._chamberRowsVersion = version;
+    return rows;
+  }
+
+  /**
+   * True when nurses should carry this larva for warmth or cool: a chamber
+   * row within the chore radius is closer to the brood optimum by at least
+   * the hysteresis. False when the feature or the moving is off.
+   */
+  isBroodTooHotOrCold(larva) {
+    const climate = this._broodClimate;
+    if (!climate?.move || !Number.isFinite(larva.y)) return false;
+    const limit = this.broodTempGap(larva.y) - climate.hysteresis;
+    if (limit < 0) return false;
+    for (const row of this.#chamberRows()) {
+      if (Math.abs(row - larva.y) <= climate.radius && this.broodTempGap(row) <= limit) return true;
+    }
+    return false;
+  }
+
+  /**
+   * The worst temperature gap a destination for this larva may have:
+   * a move for warmth must gain the hysteresis; any other move (crowding)
+   * may not lose more than it. Infinity when the feature is off.
+   */
+  broodMoveGapLimit(larva) {
+    const climate = this._broodClimate;
+    if (!climate?.move || !Number.isFinite(larva.y)) return Infinity;
+    const gap = this.broodTempGap(larva.y);
+    return this.isBroodTooHotOrCold(larva) ? gap - climate.hysteresis : gap + climate.hysteresis;
   }
 
   // Strict spots have at most one larva around them, so a placed larva is
@@ -2024,11 +2113,12 @@ export class Colony {
    * off the food when no well-spaced one is left. The brood chore stays
    * strict so a moved larva is never itself misplaced.
    */
-  findBroodTile(nearX, nearY, ant = null, relaxed = false) {
+  findBroodTile(nearX, nearY, ant = null, relaxed = false, maxTempGap = Infinity) {
     const counts = this.#larvaTileCounts();
     const exitField = this.getNestExitField();
     const from = ant && this.world.isUndergroundTile(ant.x, ant.y) ? ant : null;
-    const strict = this.findChamberTile(nearX, nearY, (x, y) => this.#isBroodSpot(x, y, counts, exitField, ant, true), null, from);
+    const warmEnough = Number.isFinite(maxTempGap) ? (y) => this.broodTempGap(y) <= maxTempGap : () => true;
+    const strict = this.findChamberTile(nearX, nearY, (x, y) => warmEnough(y) && this.#isBroodSpot(x, y, counts, exitField, ant, true), null, from);
     if (strict || !relaxed) return strict;
     return this.findChamberTile(nearX, nearY, (x, y) => this.#isBroodSpot(x, y, counts, exitField, ant, false), null, from);
   }
@@ -2073,11 +2163,12 @@ export class Colony {
     return this.larvae.find(larva => larva.carriedBy === ant.id) ?? null;
   }
 
-  pickUpLarva(ant, larva, destination) {
+  pickUpLarva(ant, larva, destination, maxTempGap = Infinity) {
     larva.carriedBy = ant.id;
     larva.x = ant.x;
     larva.y = ant.y;
     ant.carrying = { type: 'larva', targetX: destination.x, targetY: destination.y, ticks: 0 };
+    if (Number.isFinite(maxTempGap)) ant.carrying.maxTempGap = maxTempGap;
     ant.carryingType = 'larva';
     ant.nestTask = null;
     this.#claimChoreTile(ant, destination.x, destination.y);

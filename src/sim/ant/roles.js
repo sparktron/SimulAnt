@@ -321,9 +321,11 @@ function runBroodChore(ant, world, colony, rng, config) {
     ant.state = 'NURSE_FETCH_BROOD';
     return movementAction(steering.moveTowardNest(ant, world, colony, { x: larva.x, y: larva.y }, rng));
   }
-  const destination = colony.findBroodTile(larva.x, larva.y, ant);
+  // Brood temperature (P4): a move for warmth must reach a better row.
+  const maxTempGap = colony.broodMoveGapLimit(larva);
+  const destination = colony.findBroodTile(larva.x, larva.y, ant, false, maxTempGap);
   if (!destination) return restFromChores(ant, colony);
-  colony.pickUpLarva(ant, larva, destination);
+  colony.pickUpLarva(ant, larva, destination, maxTempGap);
   ant.state = 'NURSE_CARRY_BROOD';
   return STAY_ACTION;
 }
@@ -344,7 +346,7 @@ function carryLarva(ant, world, colony, rng) {
     return STAY_ACTION;
   }
   if (!colony.isBroodTileFree(cargo.targetX, cargo.targetY, ant)) {
-    const destination = colony.findBroodTile(ant.x, ant.y, ant)
+    const destination = colony.findBroodTile(ant.x, ant.y, ant, false, cargo.maxTempGap ?? Infinity)
       ?? colony.findBroodTile(ant.x, ant.y, ant, true);
     if (!destination) {
       if (here) {
