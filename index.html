@@ -29,12 +29,19 @@
 
       <div class="frame">
         <aside class="left-palette">
-          <button id="viewToggleBtn" data-kbd="Q" class="palette-btn">VIEW: SURFACE</button>
-          <button id="colonyStatusBtn" class="palette-btn">COLONY STATUS</button>
-          <button id="startPauseBtn" data-kbd="Space" class="palette-btn">PAUSE</button>
-          <button id="stepBtn" data-kbd="N" class="palette-btn">STEP</button>
+          <div class="section-title">Simulation <span>Space · N</span></div>
+          <div class="button-column playback-row">
+            <button id="startPauseBtn" class="palette-btn" title="Pause or resume (Space)">PAUSE</button>
+            <button id="stepBtn" class="palette-btn" title="Advance one tick while paused (N)">STEP</button>
+          </div>
+          <label class="palette-slider">Speed <span id="speedLabel">1.0x</span>
+            <input id="speedSlider" type="range" min="0.5" max="10" step="0.5" value="1" />
+          </label>
 
-          <div class="section-title">Terrain tools <span>1–7</span></div>
+          <div class="section-title">View <span>Q · Home</span></div>
+          <button id="viewToggleBtn" class="palette-btn view-switch" data-view="SURFACE" aria-label="Switch between surface and nest view" title="Switch view (Q)"><span data-view="SURFACE">SURFACE</span><span data-view="NEST">NEST</span></button>
+
+          <div class="section-title">Paint <span id="paintHint">surface · 1–5</span></div>
           <div class="tool-grid">
             <label><input type="radio" name="tool" value="food" checked />FOOD</label>
             <label><input type="radio" name="tool" value="wall" />WALL</label>
@@ -44,33 +51,43 @@
             <label><input type="radio" name="tool" value="dig" />DIG</label>
             <label><input type="radio" name="tool" value="fill" />FILL</label>
           </div>
-
-          <label>Brush <span id="brushLabel">3</span>
+          <label class="palette-slider">Brush <span id="brushLabel">3</span>
             <input id="brushSlider" type="range" min="1" max="24" step="1" value="3" />
           </label>
-          <div class="section-title">Session</div>
+
+          <div class="section-title">Add to map <span id="dropHint">at cursor</span></div>
           <div class="button-column">
-            <button id="resetBtn" data-kbd="R" class="palette-btn">RESET</button>
-            <button id="saveBtn" class="palette-btn">SAVE</button>
-            <button id="loadBtn" class="palette-btn">LOAD</button>
-            <button id="clearBtn" class="palette-btn">CLEAR</button>
-            <button id="helpBtn" data-kbd="H" class="palette-btn">HELP</button>
-            <button id="downloadLogBtn" data-kbd="Y" class="palette-btn" title="Download rolling colony stats as JSONL (Y key)">LOG ↓</button>
+            <button type="button" class="palette-btn" id="foodClusterBtn" title="Spawn a food cluster at the last map position (F)">FOOD</button>
+            <button type="button" class="palette-btn" id="largePreyBtn" title="Drop a beetle at the last map position">BEETLE</button>
+            <button type="button" class="palette-btn" id="caterpillarBtn" title="Drop a caterpillar at the last map position">CATERPILLAR</button>
+            <button type="button" class="palette-btn" id="spiderBtn" title="Drop a spider at the last map position">SPIDER</button>
+          </div>
+
+          <div class="section-title">World</div>
+          <div class="button-column toggle-column">
+            <button type="button" class="palette-btn toggle" id="dayNightBtn" title="Day/night cycle: foragers stay in when the surface is too cold or hot">DAY/NIGHT</button>
+            <button type="button" class="palette-btn toggle" id="seasonsBtn" title="Seasons: the daily temperature rises toward midsummer and falls toward midwinter (needs Day/night)">SEASONS</button>
+            <button type="button" class="palette-btn toggle" id="broodTempBtn" title="Brood temperature: the nest is warmer or cooler by depth, each brood stage grows faster near its optimum (eggs 25, larvae 27, pupae 30 °C), and nurses carry it toward the best chamber (needs Day/night)">BROOD TEMP</button>
+            <button type="button" class="palette-btn toggle" id="pheromoneBtn" title="Pheromone simulation: ants lay and follow trails (P)">PHEROMONES</button>
+            <button type="button" class="palette-btn toggle" id="autoDigBtn" title="Auto-dig: diggers extend the nest on their own (G)">AUTO-DIG</button>
+            <button type="button" class="palette-btn" id="forceChamberBtn" title="Carve a chamber at the dig front (C)">CARVE ROOM</button>
+          </div>
+
+          <div class="section-title">Session <span>R</span></div>
+          <label class="seed-field">Seed <input id="seedInput" type="text" value="simant-default" spellcheck="false" title="RESET builds a new world from this seed" /></label>
+          <div class="button-column">
+            <button id="resetBtn" class="palette-btn" title="New world from the seed (R)">RESET</button>
+            <button id="clearBtn" class="palette-btn" title="Clear painted terrain and food">CLEAR</button>
+            <button id="saveBtn" class="palette-btn" title="Save to this browser">SAVE</button>
+            <button id="loadBtn" class="palette-btn" title="Load the browser save">LOAD</button>
+            <button id="helpBtn" class="palette-btn" title="Controls and how the colony works (H)">HELP</button>
+            <button id="downloadLogBtn" class="palette-btn" title="Download rolling colony stats as JSONL (Y; Shift+Y for CSV)">LOG ↓</button>
           </div>
           <details class="secondary-actions">
-            <summary>More actions</summary>
-            <button type="button" class="palette-btn" id="foodClusterBtn" title="Spawn near the last map position (F)">Food cluster</button>
-            <button type="button" class="palette-btn" id="largePreyBtn" title="Drop a beetle at the last map position">Drop beetle</button>
-            <button type="button" class="palette-btn" id="caterpillarBtn" title="Drop a caterpillar at the last map position">Drop caterpillar</button>
-            <button type="button" class="palette-btn" id="spiderBtn" title="Drop a spider at the last map position">Drop spider</button>
-            <button type="button" class="palette-btn" id="autoDigBtn" title="Toggle auto-dig (G)">Auto-dig</button>
-            <button type="button" class="palette-btn" id="dayNightBtn" title="Toggle the day/night cycle: foragers stay in when the surface is too cold or hot">Day/night</button>
-            <button type="button" class="palette-btn" id="seasonsBtn" title="Toggle seasons: the daily temperature rises toward midsummer and falls toward midwinter (needs Day/night)">Seasons</button>
-            <button type="button" class="palette-btn" id="broodTempBtn" title="Toggle brood temperature: the nest is warmer or cooler by depth, each brood stage grows faster near its optimum (eggs 25, larvae 27, pupae 30 °C), and nurses carry it toward the best chamber (needs Day/night)">Brood temp</button>
-            <button type="button" class="palette-btn" id="forceChamberBtn" title="Carve a chamber at the dig front (C)">Carve chamber</button>
+            <summary>Cheats &amp; debug</summary>
             <button type="button" class="palette-btn" id="addFoodBtn" title="Cheat: add 50 nutrition to the store (O)">Add nest food</button>
             <button type="button" class="palette-btn" id="starveAntBtn" title="Cheat: reduce selected ant's hunger (K)">Starve selected</button>
-            <button type="button" class="palette-btn" id="debugOverlayBtn" title="Toggle debug overlay (F3)">Debug overlay</button>
+            <button type="button" class="palette-btn toggle" id="debugOverlayBtn" title="Toggle debug overlay (F3)">Debug overlay</button>
           </details>
         </aside>
 
@@ -93,12 +110,11 @@
             <div class="legend-item"><div class="legend-color" style="background: #d3d3d3;"></div><span>Leaving nest</span></div>
           </div>
           <div class="canvas-tools" role="group" aria-label="Map overlays">
-            <button id="scentBtn" data-kbd="V" class="palette-btn">SCENT</button>
-            <button id="jobsBtn" data-kbd="J" class="palette-btn">JOBS</button>
-            <button id="pheromoneBtn" data-kbd="P" class="palette-btn">PHERO: ON</button>
-            <button type="button" class="palette-btn" id="foodTrailBtn" title="Food trail overlay (T)">Food trail</button>
-            <button type="button" class="palette-btn" id="homeTrailBtn" title="Home trail overlay (L)">Home trail</button>
-            <button type="button" class="palette-btn" id="dangerTrailBtn" title="Danger overlay (D)">Danger</button>
+            <button type="button" id="scentBtn" class="palette-btn toggle" title="Both trail layers (V)">SCENT</button>
+            <button type="button" id="foodTrailBtn" class="palette-btn toggle" title="Trail to food (T)">FOOD TRAIL</button>
+            <button type="button" id="homeTrailBtn" class="palette-btn toggle" title="Trail home (L)">HOME TRAIL</button>
+            <button type="button" id="dangerTrailBtn" class="palette-btn toggle" title="Danger scent (D)">DANGER</button>
+            <button type="button" id="jobsBtn" class="palette-btn toggle" title="Colour ants by job (J)">JOBS</button>
           </div>
           <canvas id="simCanvas" width="960" height="640"></canvas>
         </main>
@@ -153,6 +169,7 @@
                 </dl>
               </section>
             </div>
+            <button id="colonyStatusBtn" class="palette-btn" title="Set work and caste allocation for both colonies">COLONY ALLOCATION…</button>
             <details class="hud-section">
               <summary>Black colony detail</summary>
               <div class="stat-lines">
@@ -179,11 +196,7 @@
           </div>
             </section>
             <details class="hud-section simulation-settings">
-              <summary>Simulation</summary>
-          <label>Seed <input id="seedInput" type="text" value="simant-default" /></label>
-          <label>Speed <span id="speedLabel">1.0x</span>
-            <input id="speedSlider" type="range" min="0.5" max="10" step="0.5" value="1" />
-          </label>
+              <summary>Population</summary>
           <label>Ant cap <span id="antCapLabel">2000</span>
             <input id="antCapSlider" type="range" min="100" max="5000" step="100" value="2000" />
           </label>
@@ -213,12 +226,13 @@
 
     <dialog id="helpPanel" aria-labelledby="helpTitle">
       <h2 id="helpTitle" tabindex="-1" autofocus>How to Play</h2>
+      <p>The left palette runs top to bottom: <strong>Simulation</strong> (play, step, speed), <strong>View</strong>, <strong>Paint</strong> (tools for the current view), <strong>Add to map</strong>, <strong>World</strong> switches (a filled dot means on) and <strong>Session</strong>. The chips above the map show or hide overlays. RESET and CLEAR ask for a second click; the <kbd>R</kbd> key resets at once.</p>
       <ul>
         <li><kbd>Q</kbd>: Toggle SURFACE / NEST view</li>
         <li><kbd>Home</kbd>: Center the nest view on the black queen</li>
         <li><kbd>Space</kbd>: Pause/Resume</li>
         <li><kbd>N</kbd>: Step one tick</li>
-        <li><kbd>R</kbd>: Reset simulation</li>
+        <li><kbd>R</kbd>: Reset simulation (uses the Seed field)</li>
         <li><kbd>F</kbd>: Spawn food cluster near cursor (surface)</li>
         <li><kbd>G</kbd>: Toggle auto-dig</li>
         <li><kbd>C</kbd>: Force small chamber at active dig front</li>
@@ -242,7 +256,7 @@
         <li>Foragers that see it walk over and grab on, up to 6 at a time. Two or more can drag it; more holders move it faster.</li>
         <li>At the entrance it is cut up: a beetle gives 15 pieces, a caterpillar 8 and is dragged faster. Each holder carries one piece in, the rest drop as food nearby.</li>
         <li>If nobody finds it, or the haul stops getting closer to home for 600 ticks, it breaks into food where it lies.</li>
-        <li><strong>Drop beetle</strong> and <strong>Drop caterpillar</strong> (More actions, surface view): put one at the last map position, replacing any prey already out. It is hauled even if automatic spawning is off.</li>
+        <li><strong>Drop beetle</strong> and <strong>Drop caterpillar</strong> (Add to map, surface view): put one at the last map position, replacing any prey already out. It is hauled even if automatic spawning is off.</li>
         <li>Tune it in PARAMS &rarr; Food Economy (advanced): Large Prey Interval, Large Prey Pieces, Caterpillar Pieces, Haul Min Holders, Haul Max Holders, Haul Idle Limit. Automatic spawning is the <code>largePreyEnabled</code> setting in <code>src/main.js</code>; it has no switch in the panel.</li>
       </ul>
       <h3>Spiders (large predators)</h3>
@@ -251,10 +265,10 @@
         <li>An eating spider throws danger scent and sounds an alarm. Soldiers within 24 tiles run to it and attack with no crowd needed (a soldier bite does double damage), and workers near it without a crowd back away from the scent.</li>
         <li>A lone ant, or a few, cannot beat it: foragers only attack when at least 5 nestmates are near the spider, and once it is hurt 2 are enough. Each ant in contact does a little damage, so about a dozen ants fell it while losing a few.</li>
         <li>A dead spider becomes large prey: 30 pieces, and at least 3 ants are needed to drag it home.</li>
-        <li><strong>Day/night</strong> (More actions): turns on a daily clock. The surface darkens at night and the status line under the map shows the time and surface temperature. Unladen foragers stay in the nest, or walk home, while the surface is outside the foraging band (13–35 °C by default; about a seventh of each day, around midnight). On by default; the day length and temperatures are under Environment in the parameter editor.</li>
-        <li><strong>Seasons</strong> (More actions): adds a year on top of the daily cycle, 8 days long by default. The day's mean temperature rises 8 °C by midsummer and falls 8 °C by midwinter, so winter nights keep foragers in longer and summer afternoons can be too hot. A game starts at the spring equinox. The status line shows the season. Off by default, and it only affects ants while Day/night is on.</li>
-        <li><strong>Brood temp</strong> (More actions): the nest gets a temperature by depth. Shallow chambers follow the surface swing, and deep ones stay near the daily mean, about a third of the swing every 10 tiles, and later in the day. Each brood stage develops faster when warmer, up to its own optimum (eggs 25 °C, larvae 27 °C, pupae 30 °C), and slows above it. Nurses make trips to move brood (eggs, larvae or pupae) to a chamber within reach that is at least 4 °C closer to that stage's optimum when one is free: up toward the surface on warm afternoons, down at night, so pupae end up shallower than eggs on warm afternoons. Those trips cost nurse time. On by default; needs Day/night. The status line shows the nest temperature at the brood's average depth, e.g. "brood 26° @6" (26 °C, 6 tiles deep). The settings are under Environment.</li>
-        <li><strong>Drop spider</strong> (More actions, surface view): puts a live spider at the last map position, replacing any spider already out. One also turns up by itself roughly every 4000 ticks, while none is out: automatic spawning is the <code>spiderEnabled</code> setting in <code>src/main.js</code> (on by default; no switch in the panel).</li>
+        <li><strong>Day/night</strong> (World): turns on a daily clock. The surface darkens at night and the status line under the map shows the time and surface temperature. Unladen foragers stay in the nest, or walk home, while the surface is outside the foraging band (13–35 °C by default; about a seventh of each day, around midnight). On by default; the day length and temperatures are under Environment in the parameter editor.</li>
+        <li><strong>Seasons</strong> (World): adds a year on top of the daily cycle, 8 days long by default. The day's mean temperature rises 8 °C by midsummer and falls 8 °C by midwinter, so winter nights keep foragers in longer and summer afternoons can be too hot. A game starts at the spring equinox. The status line shows the season. Off by default, and it only affects ants while Day/night is on.</li>
+        <li><strong>Brood temp</strong> (World): the nest gets a temperature by depth. Shallow chambers follow the surface swing, and deep ones stay near the daily mean, about a third of the swing every 10 tiles, and later in the day. Each brood stage develops faster when warmer, up to its own optimum (eggs 25 °C, larvae 27 °C, pupae 30 °C), and slows above it. Nurses make trips to move brood (eggs, larvae or pupae) to a chamber within reach that is at least 4 °C closer to that stage's optimum when one is free: up toward the surface on warm afternoons, down at night, so pupae end up shallower than eggs on warm afternoons. Those trips cost nurse time. On by default; needs Day/night. The status line shows the nest temperature at the brood's average depth, e.g. "brood 26° @6" (26 °C, 6 tiles deep). The settings are under Environment.</li>
+        <li><strong>Drop spider</strong> (Add to map, surface view): puts a live spider at the last map position, replacing any spider already out. One also turns up by itself roughly every 4000 ticks, while none is out: automatic spawning is the <code>spiderEnabled</code> setting in <code>src/main.js</code> (on by default; no switch in the panel).</li>
         <li>Tune it in PARAMS &rarr; Food Economy (advanced): Spider Interval, Spider Health, Spider Sight, Spider Chase Speed, Fight Quorum, Spider Pieces, Spider Eating Time, Spider Alarm Radius.</li>
       </ul>
       <button id="closeHelpBtn">Close</button>

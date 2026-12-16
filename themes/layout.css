@@ -304,3 +304,284 @@
   color: #fff;
   z-index: 1;
 }
+
+/* ---- GUI flow (v0.112.0): one left-palette structure for every theme ------
+   Sections read top to bottom: Simulation → View → Paint → Add to map →
+   World → Session. Colours come from currentColor so each theme keeps its look. */
+
+/* Classic hides section titles in switcher.css; the palette needs them. */
+:root[data-theme='classic'] .left-palette .section-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-shrink: 0;
+  margin-top: 6px;
+  padding-bottom: 1px;
+  border-bottom: 1px solid #8a8a8a;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:root[data-theme='classic'] .left-palette .section-title span {
+  font-size: 9px;
+  font-weight: 400;
+  color: #444;
+}
+
+.left-palette .section-title span {
+  white-space: nowrap;
+  text-transform: none;
+}
+
+/* Two even columns everywhere (Classic stacked one per row, Realistic used three). */
+.left-palette .button-column {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.left-palette .button-column .palette-btn {
+  min-width: 0;
+  overflow-wrap: normal;
+  white-space: normal;
+  text-align: center;
+  justify-content: center;
+}
+
+/* World switches read as a list: one per row, label left, state dot first. */
+.left-palette .toggle-column {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.left-palette .toggle-column .palette-btn,
+.secondary-actions .palette-btn.toggle {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+:root[data-theme='classic'] .left-palette .button-column .palette-btn {
+  font-size: clamp(9px, 0.8vw, 11px);
+  padding-inline: 2px;
+}
+
+/* Keyboard hints live in section titles and tooltips, not badges that cover labels. */
+.left-palette .palette-btn[data-kbd]::after {
+  content: none;
+}
+
+/* Play / Step: the first thing in the palette, the play button a little wider. */
+.left-palette .playback-row {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+#startPauseBtn.is-paused {
+  font-weight: 700;
+}
+
+/* Sliders: label and value on one line, the track full width below. */
+.left-palette > .palette-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+
+.left-palette > .palette-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+/* View: a segmented switch that shows which view is live. */
+.left-palette .view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  text-align: center;
+}
+
+.view-switch > span {
+  display: grid;
+  place-items: center;
+  padding: 4px 2px;
+  border-radius: inherit;
+  opacity: 0.5;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.view-switch[data-view='SURFACE'] > [data-view='SURFACE'],
+.view-switch[data-view='NEST'] > [data-view='NEST'] {
+  opacity: 1;
+  font-weight: 700;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* Paint: only the tools for the live view are shown (the hint says which keys). */
+.left-palette .tool-grid label.tool-disabled {
+  display: none;
+}
+
+/* On/off buttons keep a fixed label; a dot shows the state. */
+.palette-btn.toggle::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  vertical-align: 0;
+  opacity: 0.5;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.palette-btn.toggle.active::before {
+  background: currentColor;
+  opacity: 1;
+}
+
+/* Seasons and Brood temp only act while Day/night is on. */
+.palette-btn.needs-other {
+  opacity: 0.55;
+}
+
+/* Seed sits with RESET, which reads it. */
+.left-palette > .seed-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.left-palette > .seed-field input {
+  grid-column: auto;
+  min-width: 0;
+  width: 100%;
+}
+
+/* RESET / CLEAR ask for a second click. */
+.palette-btn.confirming,
+.palette-btn.confirming:hover {
+  background: #b3261e;
+  border-color: #7d1a15;
+  color: #fff;
+  animation: confirm-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes confirm-pulse {
+  to { filter: brightness(1.18); }
+}
+
+#colonyStatusBtn {
+  margin-top: 8px;
+  width: 100%;
+  text-align: center;
+  justify-content: center;
+}
+
+/* Overlay chips: one row, same style for every layer. */
+.canvas-tools {
+  gap: 5px;
+}
+
+.canvas-tools .palette-btn {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Smoothness: panels resize and sections open with a short ease
+   (90s Retro switches transitions off on purpose). */
+:root:not([data-theme='realistic']) .frame {
+  transition: grid-template-columns 0.22s ease;
+}
+
+:root[data-theme='realistic'] .right-panel {
+  transition: width 0.22s ease;
+}
+
+.palette-btn {
+  transition-property: background-color, border-color, color, box-shadow, filter;
+  transition-duration: 0.15s;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+
+  .secondary-actions::details-content,
+  .hud-section::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 0.2s ease, content-visibility 0.2s allow-discrete;
+  }
+
+  .secondary-actions[open]::details-content,
+  .hud-section[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame, .right-panel, .palette-btn, .view-switch > span, .palette-btn.toggle::before {
+    transition: none !important;
+  }
+
+  .palette-btn.confirming {
+    animation: none;
+  }
+}
+
+/* Classic header: one line, version beside the title. */
+:root[data-theme='classic'] .menu-bar {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Two-column buttons: tighter tracking so words like CATERPILLAR fit. */
+.left-palette .button-column .palette-btn {
+  letter-spacing: 0.02em;
+  padding-inline: 3px;
+}
+
+/* The cheats drawer label matches the section titles instead of body text. */
+.left-palette .secondary-actions > summary {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+/* Narrow palettes (small windows): the hint drops under its title and
+   two-column grids stack, so no label is cut or broken mid-word. */
+.left-palette {
+  container: palette / inline-size;
+  overflow-x: hidden;
+}
+
+.left-palette .section-title {
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+
+@container palette (max-width: 150px) {
+  .left-palette .button-column:not(.playback-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .left-palette .playback-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .left-palette .playback-row .palette-btn {
+    padding-inline: 6px;
+  }
+}
+
+.left-palette .playback-row .palette-btn {
+  white-space: nowrap;
+  padding-inline: 4px;
+}
