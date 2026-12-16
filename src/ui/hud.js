@@ -155,7 +155,7 @@ function setText(id, value) {
 function setBar(id, valuePercent, valueText) {
   const el = document.getElementById(id);
   if (el) {
-    el.style.height = `${valuePercent}%`;
+    el.style.width = `${valuePercent}%`;
     if (typeof el.setAttribute === 'function') {
       el.setAttribute('aria-valuenow', String(Math.round(valuePercent)));
       if (valueText) el.setAttribute('aria-valuetext', valueText);

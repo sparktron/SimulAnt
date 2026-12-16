@@ -53,6 +53,7 @@ test('ParameterEditor rejects malformed numeric input without writing NaN config
     createElement(tagName) {
       return new FakeElement(tagName);
     },
+    addEventListener() {},
   };
 
   try {
@@ -101,6 +102,7 @@ test('ParameterEditor clamps valid numeric input and notifies config changes', (
     createElement(tagName) {
       return new FakeElement(tagName);
     },
+    addEventListener() {},
   };
 
   try {
@@ -149,6 +151,7 @@ test('ParameterEditor renders initial expanded parameter groups on first paint',
     createElement(tagName) {
       return new FakeElement(tagName);
     },
+    addEventListener() {},
   };
 
   try {
@@ -178,6 +181,7 @@ test('ParameterEditor renders every basic parameter group, including Food Econom
   globalThis.document = {
     querySelector() { return container; },
     createElement(tagName) { return new FakeElement(tagName); },
+    addEventListener() {},
   };
 
   try {
@@ -205,6 +209,7 @@ test('ParameterEditor keeps preset Load and Delete actions available after selec
   globalThis.document = {
     querySelector() { return container; },
     createElement(tagName) { return new FakeElement(tagName); },
+    addEventListener() {},
   };
 
   try {

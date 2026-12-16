@@ -1,5 +1,6 @@
 import { parameterDefinitions, getParametersByGroup, getDefaultConfig } from './params.js';
 import { PresetManager } from './PresetManager.js';
+import { confirmOnSecondClick } from './controls.js';
 
 /**
  * Parameter editor UI component.
@@ -28,12 +29,12 @@ export class ParameterEditor {
     this.container.innerHTML = '';
     this.container.className = 'parameter-editor';
 
-    // Preset controls
+    // Same reading order as the left palette: presets, then the parameters
+    // (search, advanced switch, groups), each under a section title.
+    this.container.appendChild(sectionTitle('Presets', 'saved in this browser'));
     this.renderPresetControls();
 
-    // Advanced toggle
-    this.renderAdvancedToggle();
-
+    this.container.appendChild(sectionTitle('Parameters', 'drag or type a value'));
     const filter = document.createElement('input');
     filter.type = 'search';
     filter.className = 'param-filter';
@@ -42,7 +43,10 @@ export class ParameterEditor {
     filter.value = this.filterQuery;
     this.container.appendChild(filter);
 
+    this.renderAdvancedToggle();
+
     this.groupsContainer = document.createElement('div');
+    this.groupsContainer.className = 'parameter-groups';
     this.container.appendChild(this.groupsContainer);
     filter.addEventListener('input', () => {
       this.filterQuery = filter.value;
@@ -67,7 +71,8 @@ export class ParameterEditor {
     presetDiv.className = 'preset-controls';
 
     const label = document.createElement('label');
-    label.textContent = 'Presets';
+    label.textContent = 'Preset';
+    label.className = 'visually-hidden';
     label.htmlFor = 'presetSelect';
 
     const select = document.createElement('select');
@@ -114,9 +119,10 @@ export class ParameterEditor {
 
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
-    resetBtn.textContent = 'Reset to Defaults';
+    resetBtn.textContent = 'Reset all to defaults';
     resetBtn.className = 'reset-btn';
-    resetBtn.addEventListener('click', () => this.resetToDefaults());
+    resetBtn.title = 'Click twice to put every parameter back to its default';
+    confirmOnSecondClick(resetBtn, () => this.resetToDefaults());
 
     presetDiv.appendChild(label);
     presetDiv.appendChild(select);
@@ -143,7 +149,7 @@ export class ParameterEditor {
 
     const label = document.createElement('label');
     label.htmlFor = 'advancedToggle';
-    label.textContent = 'Advanced Parameters';
+    label.textContent = 'Show advanced parameters';
 
     toggleDiv.appendChild(checkbox);
     toggleDiv.appendChild(label);
@@ -199,7 +205,8 @@ export class ParameterEditor {
 
       const arrow = document.createElement('span');
       arrow.className = 'expand-arrow';
-      arrow.textContent = isOpen ? '▼' : '▶';
+      arrow.textContent = '▸';
+      arrow.setAttribute('aria-hidden', 'true');
 
       const title = document.createElement('span');
       title.className = 'group-title';
@@ -342,18 +349,18 @@ export class ParameterEditor {
   }
 
   resetToDefaults() {
-    if (confirm('Reset all parameters to defaults?')) {
-      Object.keys(this.defaults).forEach(key => {
-        if (key in this.state.config) {
-          this.state.config[key] = this.defaults[key];
-        }
-      });
-      if (this.onConfigChange) {
-        this.onConfigChange();
+    // The Reset button asks for a second click (like RESET in the palette),
+    // so no blocking confirm() dialog here.
+    Object.keys(this.defaults).forEach(key => {
+      if (key in this.state.config) {
+        this.state.config[key] = this.defaults[key];
       }
-      // Re-render to update all sliders and inputs
-      this.render();
+    });
+    if (this.onConfigChange) {
+      this.onConfigChange();
     }
+    // Re-render to update all sliders and inputs
+    this.render();
   }
 
   initializeExpandedGroups() {
@@ -364,4 +371,16 @@ export class ParameterEditor {
       this.expandedGroups.add('Decision-Making');
     }
   }
+}
+
+function sectionTitle(text, hint) {
+  const title = document.createElement('div');
+  title.className = 'section-title';
+  title.textContent = text;
+  if (hint) {
+    const span = document.createElement('span');
+    span.textContent = hint;
+    title.appendChild(span);
+  }
+  return title;
 }
