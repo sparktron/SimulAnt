@@ -1,19 +1,18 @@
 # Current Status
 
-**Updated:** 2026-12-16 · **Branch:** `master` · **Release:** `v0.115.0` · **Commit:** `161ba64` (v0.115.0)
+**Updated:** 2026-12-16 · **Branch:** `master` · **Release:** `v0.116.0` · **Commit:** see `git log` (v0.116.0); switch `161ba64` (v0.115.0)
 
 ## Active work and next steps — 2026-12-16
 
-- **Nothing half-done.** v0.115.0 adds `broodSeasonalTemp` (default true, no
-  behaviour change): false keeps brood development off the seasonal nest
-  offset. `node --test test/*.mjs` → 665 pass, 0 fail at `161ba64`.
-- **Seasons A/B with the switch** (docs/day-night-temperature-design.md,
-  "Amplitude sweep and `broodSeasonalTemp`"): seasons on at ±6 °C with
-  `broodSeasonalTemp` false cost −2.2 ± 2.7 window ants and gave +10.9 ± 4.1
-  final ants, under the −3 bar. Winter stores still empty in 26/48 colonies,
+- **Nothing half-done.** v0.115.0 adds `broodSeasonalTemp`; v0.116.0 turns
+  seasons on by default with `seasonAmplitudeC` 6 and `broodSeasonalTemp`
+  false. `node --test test/*.mjs` → 665 pass, 0 fail.
+- **Why it passed** (docs/day-night-temperature-design.md, "Amplitude sweep and
+  `broodSeasonalTemp`"): −2.2 ± 2.7 window ants and +10.9 ± 4.1 final ants
+  against seasons off (bar −3). Winter stores still empty in 26/48 colonies;
   starvation does not rise. A null control (±0.01 °C) sits at +0.5 ± 3.5.
-- **Decision waiting on the user:** turn seasons on by default with
-  `seasonAmplitudeC` 6 and `broodSeasonalTemp` false.
+- **Tests pin seasons off** in `test/day-night.test.mjs` and
+  `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons.
 - **Open question:** cost is not monotone in amplitude (±2 costs −15, ±6 costs
   −2 with the switch off). Untested guess: summer-noon heat closures cut
   predation.
@@ -28,7 +27,7 @@
 - With `dayNightEnabled` on, unladen foragers rest in the nest, or walk home in the `RETURN_NEST_COLD` state, while the surface is outside 13–35 °C (about 14% of each day). Ants carrying food, holding prey or fighting spiders carry on.
 - The surface view darkens at night, and the status line under the map shows the time and temperature. The toggle is More actions → Day/night; the tuning params are under Environment.
 - v0.104.0 defaults (3,000-tick day, 15 °C) cost −33 ± 3 ants. The v0.105.0 sweep found short nights are what matter: a 1,000-tick day with a 13 °C minimum gives +31 ± 4 final ants and +755 ± 86 food on fresh seeds at 16,000 ticks, so it is now on by default.
-- v0.106.0 adds seasons, off by default (More actions → Seasons). The daily mean rides ±8 °C over an 8-day year, starting at the spring equinox, and the status line shows the season. A/B on 24 seeds: −7 ± 4 ants, and winter stores run empty in most colonies, with no rise in starvation.
+- v0.106.0 adds seasons, off by default (More actions → Seasons). The daily mean rides ±8 °C over an 8-day year, starting at the spring equinox, and the status line shows the season. A/B on 24 seeds: −7 ± 4 ants, and winter stores run empty in most colonies, with no rise in starvation. **On by default since v0.116.0** at ±6 °C with `broodSeasonalTemp` false.
 - v0.107.0 adds nest temperature by depth (P4), on by default since v0.112.0 (More actions → Brood temp; docs/nest-temperature-design.md). Brood develops faster near 27 °C, and nurses carry larvae deeper at night and shallower by day. A/B on 24 seeds: development alone is neutral, but moving brood costs −11 ± 3 ants, because nurse time goes to hauling. v0.108.0: by default nurses only steer larvae they move anyway (`broodTempOwnTrips` false). That is neutral against off (−3 ± 4 ants) but gives no faster development either. v0.109.0: eggs, larvae and pupae have their own optima (25/27/30 °C), so with nurse trips on, pupae sit shallower than eggs on warm afternoons. A/B: within noise of one shared optimum. v0.110.0: the nest view draws eggs as small white ovals, larvae as the usual grubs and pupae as amber cocoons, in every skin, so the depth sorting by stage is visible. v0.111.0: with Brood temp on, nurses make their own trips by default and the move margin is 4 °C (was 2). A/B: −3.0 ± 2.1 ants against off (2 °C cost −8.4), and pupae still sit above eggs on warm afternoons in 48/48 colonies; 6 °C loses the sorting. v0.112.0: brood temperature is on by default (rerun against off: −3.0 ± 2.1 ants, identical to v0.111.0), and the status line under the map shows the nest temperature at brood depth ("brood 26° @6"); the footer keeps that line on one line in narrow windows, shrinking the pan/zoom hint instead. Seasons rerun with brood temp on: −18.2 ± 2.8 ants (was −5.9 without), so seasons stay off (docs/day-night-temperature-design.md).
 - v0.105.0 also fixes two save/load gaps: the clock is set at the start of each tick, and `_defenderUntil` is saved.
 

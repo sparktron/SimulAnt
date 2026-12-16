@@ -1,5 +1,6 @@
 // Seasons A/B (v0.106.0): same harness as day-night-ab, arm toggles seasonsEnabled
-// on top of the default day/night cycle.
+// on top of the default day/night cycle. Since v0.116.0 `on` uses the default
+// seasons (±6 °C, broodSeasonalTemp false); `off` turns them off.
 // node bench/seasons-ab.mjs <repoRoot> <seed> <ticks> <on|off|nestflat> [configOverridesJson] [variantLabel]  (see docs/day-night-temperature-design.md)
 // Arm `nestflat` (diagnostic): seasons on at the surface, but brood reads nest
 // temperature without the seasonal term (bench-only patch of broodTempAt).
