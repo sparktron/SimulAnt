@@ -703,7 +703,7 @@ viewManager.onChange((mode) => {
     viewManager.setView(VIEW.SURFACE);
     return;
   }
-  mustById('viewToggleBtn').textContent = mode === VIEW.SURFACE ? 'VIEW: SURFACE' : 'VIEW: NEST';
+  mustById('viewToggleBtn').dataset.view = mode;
   mustById('modeIndicator').textContent = mode;
   controls.sync();
 });

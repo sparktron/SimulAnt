@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isShortcutEvent, syncControlState, toggleScent, upgradeScentOverlay } from '../src/ui/controls.js';
+import { confirmOnSecondClick, isShortcutEvent, syncControlState, toggleScent, upgradeScentOverlay } from '../src/ui/controls.js';
 
 class FakeClassList {
   constructor() {
     this.values = new Set();
   }
+
+  add(name) { this.values.add(name); }
+
+  remove(name) { this.values.delete(name); }
 
   toggle(name, force) {
     if (force) this.values.add(name);
@@ -74,14 +78,20 @@ test('syncControlState restores sliders, toggles, selected tool, and view availa
       config: { antCap: 1400, enablePheromones: false },
     }, 'NEST');
 
-    assert.equal(elements.get('startPauseBtn').textContent, 'START');
+    assert.equal(elements.get('startPauseBtn').textContent, '▶ PLAY');
+    assert.equal(elements.get('startPauseBtn').classList.contains('is-paused'), true);
     assert.equal(elements.get('speedLabel').textContent, '2.5x');
     assert.equal(elements.get('brushLabel').textContent, '7');
     assert.equal(elements.get('antCapLabel').textContent, '1400');
-    assert.equal(elements.get('scentBtn').textContent, 'SCENT: OFF');
+    assert.equal(elements.get('scentBtn').textContent, 'SCENT');
+    assert.equal(elements.get('scentBtn').classList.contains('active'), false);
+    assert.equal(elements.get('scentBtn').attributes.get('aria-pressed'), 'false');
     assert.equal(elements.get('scentBtn').disabled, true);
-    assert.equal(elements.get('jobsBtn').textContent, 'JOBS: ON');
-    assert.equal(elements.get('pheromoneBtn').textContent, 'PHERO: OFF');
+    assert.equal(elements.get('jobsBtn').textContent, 'JOBS');
+    assert.equal(elements.get('jobsBtn').classList.contains('active'), true);
+    assert.equal(elements.get('jobsBtn').attributes.get('aria-pressed'), 'true');
+    assert.equal(elements.get('pheromoneBtn').textContent, 'PHEROMONES');
+    assert.equal(elements.get('pheromoneBtn').classList.contains('active'), false);
     assert.equal(elements.get('jobLegend').classList.contains('active'), true);
     assert.equal(radios.find((radio) => radio.value === 'dig').checked, true);
     assert.equal(radios.find((radio) => radio.value === 'food').disabled, true);
@@ -132,4 +142,42 @@ test('older saves with showScent load as both trail layers', () => {
     upgradeScentOverlay({ showScent: false, showToFood: true }),
     { showToFood: true },
   );
+});
+
+test('RESET-style buttons run their action only on a second click', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const oldDocument = globalThis.document;
+  const documentListeners = [];
+  globalThis.document = { addEventListener: (type, fn) => documentListeners.push(fn) };
+  try {
+    const button = fakeElement();
+    button.textContent = 'RESET';
+    const listeners = [];
+    button.addEventListener = (type, fn) => listeners.push(fn);
+    let runs = 0;
+    confirmOnSecondClick(button, () => { runs += 1; }, { windowMs: 1000 });
+    const click = () => listeners.forEach((fn) => fn({ target: button, stopPropagation() {} }));
+
+    click();
+    assert.equal(runs, 0);
+    assert.equal(button.textContent, 'SURE?');
+    assert.equal(button.classList.contains('confirming'), true);
+    click();
+    assert.equal(runs, 1);
+    assert.equal(button.textContent, 'RESET');
+    assert.equal(button.classList.contains('confirming'), false);
+
+    click();
+    t.mock.timers.tick(1001);
+    assert.equal(button.textContent, 'RESET');
+    click();
+    assert.equal(runs, 1, 'a click after the window only arms it again');
+
+    documentListeners.forEach((fn) => fn({ target: {} }));
+    assert.equal(button.textContent, 'RESET', 'a click elsewhere disarms it');
+    click();
+    assert.equal(runs, 1);
+  } finally {
+    globalThis.document = oldDocument;
+  }
 });

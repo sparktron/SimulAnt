@@ -639,7 +639,6 @@ input[type='range']::-moz-range-thumb { width:14px; height:14px; border:0; borde
 .button-column .palette-btn:active, .button-column .palette-btn.active { padding:1px 2px 0 4px; }
 .button-column .palette-btn::after { display:none; }
 #clearBtn { color:#aa0000; }
-#pheromoneBtn { grid-column:1/-1; }
 
 /* Playfield: sunken black well above a status bar of sunken wells */
 .playfield { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:4px; padding:4px; border:0; background:var(--face); }

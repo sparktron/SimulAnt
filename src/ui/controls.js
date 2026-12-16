@@ -70,6 +70,9 @@ export function syncToolPalette(state, view) {
     state.selectedTool = firstValid.value;
     firstValid.checked = true;
   }
+
+  const hint = document.getElementById('paintHint');
+  if (hint) hint.textContent = view === 'NEST' ? 'nest · 6–7' : 'surface · 1–5';
 }
 
 /**
@@ -83,6 +86,43 @@ export function syncToolPalette(state, view) {
 export function syncSurfaceOnlyControls(view) {
   const scentBtn = document.getElementById('scentBtn');
   if (scentBtn) scentBtn.disabled = view !== 'SURFACE';
+  const dropHint = document.getElementById('dropHint');
+  if (dropHint) dropHint.textContent = view === 'SURFACE' ? 'at cursor' : 'surface view';
+  const viewBtn = document.getElementById('viewToggleBtn');
+  if (viewBtn) viewBtn.dataset.view = view;
+}
+
+/**
+ * Two-step confirm for a destructive button: the first click arms it (its label
+ * asks to confirm) and a second click within `windowMs` runs `action`. A click
+ * elsewhere, or the timeout, disarms it. Keyboard shortcuts bypass this.
+ */
+export function confirmOnSecondClick(button, action, { windowMs = 2500, prompt = 'SURE?' } = {}) {
+  let timer = null;
+  let label = button.textContent;
+  const disarm = () => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    timer = null;
+    button.textContent = label;
+    button.classList.remove('confirming');
+  };
+  button.addEventListener('click', (event) => {
+    if (timer !== null) {
+      disarm();
+      action();
+      return;
+    }
+    label = button.textContent;
+    button.textContent = prompt;
+    button.classList.add('confirming');
+    timer = setTimeout(disarm, windowMs);
+    event.stopPropagation();
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target !== button && !button.contains?.(event.target)) disarm();
+  });
+  return disarm;
 }
 
 /**
@@ -132,7 +172,7 @@ export function createControls(state, actions) {
     sync();
   });
   stepBtn.addEventListener('click', () => actions.stepOnce());
-  resetBtn.addEventListener('click', () => actions.reset(seedInput.value));
+  confirmOnSecondClick(resetBtn, () => actions.reset(seedInput.value));
   viewToggleBtn.addEventListener('click', () => actions.toggleView());
 
   for (const slider of [speedSlider, brushSlider, antCapSlider]) {
@@ -163,7 +203,7 @@ export function createControls(state, actions) {
 
   saveBtn.addEventListener('click', () => actions.save());
   loadBtn.addEventListener('click', () => actions.load());
-  clearBtn.addEventListener('click', () => actions.clearWorld());
+  confirmOnSecondClick(clearBtn, () => actions.clearWorld());
   scentBtn.addEventListener('click', () => {
     if (actions.toggleScentOverlay) {
       actions.toggleScentOverlay();
@@ -305,13 +345,19 @@ export function createControls(state, actions) {
     const view = actions.getView ? actions.getView() : 'SURFACE';
     syncControlState(state, view);
     const autoDig = document.getElementById('autoDigBtn');
-    if (autoDig) syncToggleButton(autoDig, 'Auto-dig', Boolean(actions.getAutoDig?.()));
+    if (autoDig) syncToggleButton(autoDig, 'AUTO-DIG', Boolean(actions.getAutoDig?.()));
     const dayNight = document.getElementById('dayNightBtn');
-    if (dayNight) syncToggleButton(dayNight, 'Day/night', Boolean(state.config.dayNightEnabled));
+    if (dayNight) syncToggleButton(dayNight, 'DAY/NIGHT', Boolean(state.config.dayNightEnabled));
     const seasons = document.getElementById('seasonsBtn');
-    if (seasons) syncToggleButton(seasons, 'Seasons', Boolean(state.config.seasonsEnabled));
+    if (seasons) {
+      syncToggleButton(seasons, 'SEASONS', Boolean(state.config.seasonsEnabled));
+      seasons.classList.toggle('needs-other', !state.config.dayNightEnabled);
+    }
     const broodTemp = document.getElementById('broodTempBtn');
-    if (broodTemp) syncToggleButton(broodTemp, 'Brood temp', Boolean(state.config.broodTemperatureEnabled));
+    if (broodTemp) {
+      syncToggleButton(broodTemp, 'BROOD TEMP', Boolean(state.config.broodTemperatureEnabled));
+      broodTemp.classList.toggle('needs-other', !state.config.dayNightEnabled);
+    }
   }
 
   sync();
@@ -319,8 +365,8 @@ export function createControls(state, actions) {
 }
 
 function syncPauseButton(button, paused) {
-  button.textContent = paused ? 'START' : 'PAUSE';
-  button.setAttribute('aria-pressed', String(paused));
+  button.textContent = paused ? '▶ PLAY' : '❚❚ PAUSE';
+  button.classList.toggle('is-paused', paused);
 }
 
 // SCENT is a shortcut for the food and home trail layers, not a third layer:
@@ -359,15 +405,15 @@ export function syncControlState(state, view) {
 
   syncToggleButton(byId('scentBtn'), 'SCENT', isScentOn(state.overlays));
   syncToggleButton(byId('jobsBtn'), 'JOBS', Boolean(state.overlays.showAntJobs));
-  syncToggleButton(byId('pheromoneBtn'), 'PHERO', state.config.enablePheromones !== false);
+  syncToggleButton(byId('pheromoneBtn'), 'PHEROMONES', state.config.enablePheromones !== false);
   byId('jobLegend').classList.toggle('active', Boolean(state.overlays.showAntJobs));
 
   syncToolPalette(state, view);
   syncSurfaceOnlyControls(view);
   for (const [id, label, field] of [
-    ['foodTrailBtn', 'Food trail', 'showToFood'],
-    ['homeTrailBtn', 'Home trail', 'showToHome'],
-    ['dangerTrailBtn', 'Danger', 'showDanger'],
+    ['foodTrailBtn', 'FOOD TRAIL', 'showToFood'],
+    ['homeTrailBtn', 'HOME TRAIL', 'showToHome'],
+    ['dangerTrailBtn', 'DANGER', 'showDanger'],
   ]) {
     const button = document.getElementById(id);
     if (!button) continue;
@@ -395,8 +441,10 @@ function syncRange(inputId, labelId, value, format) {
   byId(labelId).textContent = format(input.value);
 }
 
+// The label stays put; on/off shows as the `active` style and an indicator
+// (layout.css `.toggle`), and aria-pressed tells assistive tech.
 function syncToggleButton(button, label, active) {
-  button.textContent = `${label}: ${active ? 'ON' : 'OFF'}`;
+  button.textContent = label;
   button.classList.toggle('active', active);
   button.setAttribute('aria-pressed', String(active));
 }

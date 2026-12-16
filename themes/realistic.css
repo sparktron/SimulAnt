@@ -650,7 +650,7 @@ input[type='range']::-moz-range-thumb { width:12px; height:12px; border:0; borde
 .button-column .palette-btn { min-height:30px; padding:0 4px; border-radius:7px; text-align:center; font-size:12px; }
 .button-column .palette-btn::after { display:none; }
 #clearBtn { color:var(--rust); }
-#scentBtn, #jobsBtn, #pheromoneBtn { border-radius:15px; }
+.canvas-tools .palette-btn { border-radius:15px; }
 
 /* Canvas overlays sit above the scrims */
 #modeIndicator { display:block!important; position:absolute; left:calc(var(--left-w) + var(--gutter) * 2 + 2px); top:80px; z-index:2; color:rgba(242,238,228,.7); font:600 11px var(--cond-font); letter-spacing:.32em; pointer-events:none; }
