@@ -13,7 +13,8 @@ import {
 // Day/night cycle and foraging temperature band
 // (docs/day-night-temperature-design.md).
 
-const BASE = sanitizeTickConfig(getDefaultConfig());
+// Seasons are on by default since v0.116.0; these tests pin them off unless they test them.
+const BASE = sanitizeTickConfig({ ...getDefaultConfig(), seasonsEnabled: false });
 const OFF = { ...BASE, dayNightEnabled: false };
 const ON = { ...BASE, dayNightEnabled: true, healthRegenRate: 0, healthDrainRate: 0 };
 const MIDNIGHT = 0;
@@ -154,7 +155,7 @@ test('full simulation: fewer workers are out around midnight than around noon, d
   // sampling every 10 ticks, split into a noon window (phase 0.35–0.65) and a
   // night window (phase ≥ 0.9 or < 0.1, inside the closed band).
   // The wider v0.104.0 band (15 °C) makes the night window fully closed.
-  const config = { ...getDefaultConfig(), dayNightEnabled: true, dayLengthTicks: 600, forageMinTempC: 15 };
+  const config = { ...getDefaultConfig(), seasonsEnabled: false, dayNightEnabled: true, dayLengthTicks: 600, forageMinTempC: 15 };
   const counts = (seed) => {
     const sim = new SimulationCore(seed);
     const out = { noon: 0, night: 0 };
@@ -184,19 +185,19 @@ test('a drafted defender keeps its deadline through save and load', () => {
   assert.equal(restored.ants.find((a) => a.id === ant.id)._defenderUntil, ant._defenderUntil);
 });
 
-// Seasons (v0.106.0): a yearly wave on the daily mean, off by default.
+// Seasons (v0.106.0): a yearly wave on the daily mean, on by default since v0.116.0.
 const YEAR = BASE.dayLengthTicks * BASE.yearLengthDays;
-const SEASONS = { ...ON, seasonsEnabled: true };
+const SEASONS = { ...ON, seasonsEnabled: true, seasonAmplitudeC: 8 };  // ±8 keeps the round numbers below
 
-test('seasons are off by default and the sanitizer keeps their keys', () => {
+test('seasons are on by default at ±6 °C and the sanitizer keeps their keys', () => {
   const defaults = getDefaultConfig();
-  assert.equal(defaults.seasonsEnabled, false);
+  assert.equal(defaults.seasonsEnabled, true, 'v0.116.0: on by default');
   assert.equal(defaults.yearLengthDays, 8);
-  assert.equal(defaults.seasonAmplitudeC, 8);
+  assert.equal(defaults.seasonAmplitudeC, 6, 'v0.116.0: 6 (was 8)');
   const safe = sanitizeTickConfig({ ...defaults, seasonsEnabled: 1, yearLengthDays: 0, seasonAmplitudeC: NaN });
   assert.equal(safe.seasonsEnabled, true);
   assert.equal(safe.yearLengthDays, 1);
-  assert.equal(safe.seasonAmplitudeC, 8);
+  assert.equal(safe.seasonAmplitudeC, 6);
   for (const t of [0, 1234, YEAR / 4, (3 * YEAR) / 4]) {
     assert.equal(seasonalOffsetC(t, BASE), 0);
     assert.equal(surfaceTemperature(t, BASE), 22 - 10 * Math.cos(2 * Math.PI * dayPhase(t, BASE)), 'off leaves the daily curve alone');

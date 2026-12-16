@@ -39,7 +39,7 @@ export function yearPhase(tick, config) {
 /** Seasonal shift of the daily mean in °C; 0 when seasons are off. */
 export function seasonalOffsetC(tick, config) {
   if (!config?.seasonsEnabled) return 0;
-  const amplitude = config.seasonAmplitudeC ?? 8;
+  const amplitude = config.seasonAmplitudeC ?? 6;
   return amplitude * Math.sin(TWO_PI * yearPhase(tick, config));
 }
 
@@ -105,20 +105,20 @@ export function nestTemperature(tick, depth, config, includeSeasonal = true) {
   if (includeSeasonal && config?.seasonsEnabled) {
     const days = Math.max(1, Math.floor(config.yearLengthDays ?? 8));
     const yearLag = d / (dayDamping * Math.sqrt(days));
-    seasonal = (config.seasonAmplitudeC ?? 8) * Math.exp(-yearLag) * Math.sin(TWO_PI * yearPhase(tick, config) - yearLag);
+    seasonal = (config.seasonAmplitudeC ?? 6) * Math.exp(-yearLag) * Math.sin(TWO_PI * yearPhase(tick, config) - yearLag);
   }
   return mean + seasonal + daily;
 }
 
 /**
- * Nest temperature that brood reads (v0.115.0). With `broodSeasonalTemp`
- * false the yearly wave is left out, as if the colony buffers its brood
+ * Nest temperature that brood reads (v0.115.0). Unless `broodSeasonalTemp`
+ * is true (off by default since v0.116.0) the yearly wave is left out, as if the colony buffers its brood
  * against the seasons; the daily wave still applies. Most of the cost of
  * seasons came from brood reading the seasonal offset
  * (docs/day-night-temperature-design.md, "nestflat" diagnostic).
  */
 export function broodNestTemperature(tick, depth, config) {
-  return nestTemperature(tick, depth, config, config?.broodSeasonalTemp !== false);
+  return nestTemperature(tick, depth, config, config?.broodSeasonalTemp === true);
 }
 
 /**

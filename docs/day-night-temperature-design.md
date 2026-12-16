@@ -63,7 +63,7 @@ shows the short night is the version the colony absorbs.
 
 ## What is deliberately left out of v1
 
-- **Seasons.** Added in v0.106.0, off by default; see "Seasons" under Results.
+- **Seasons.** Added in v0.106.0; on by default since v0.116.0 (±6 °C, brood buffered); see "Seasons" under Results.
 - **Rest-bout length by time of day** (the review's second lever). Nurse rest
   bouts are a fixed 30 ticks in `roles.js`; scaling them changes brood care and
   needs its own A/B.
@@ -161,7 +161,7 @@ midwinter is three-quarters in. With the default ±8 °C:
 | Midsummer | 20 °C | 40 °C | ~33%, around noon (too hot) |
 | Midwinter | 4 °C | 24 °C | ~47%, around midnight (cold) |
 
-- `seasonsEnabled` is off by default. The toggle is More actions → Seasons.
+- `seasonsEnabled` was off by default until v0.116.0 (now on, ±6 °C; see below). The toggle is More actions → Seasons.
   It changes ant behaviour only while day/night is on, because seasons only
   move the temperature and the gate is `isForagingWeather`.
 - The status line shows the season. Labels are centred on the extremes:
@@ -280,5 +280,7 @@ starvation deaths stayed under 1 per colony everywhere.
   way (brood sees little swing at ±2). Untested guess: a larger swing closes
   foraging at summer noon (heat), and the extra rest cuts losses (predation
   −6.7 at ±6 against −1.6 at ±2), while ±2 only lengthens winter closures.
-- **Candidate default:** `seasonsEnabled` on, `seasonAmplitudeC` 6,
-  `broodSeasonalTemp` false. Not adopted yet: waiting on the user's decision.
+- **Decision (2026-12-16, v0.116.0): seasons on by default** with
+  `seasonAmplitudeC` 6 and `broodSeasonalTemp` false. Set `seasonsEnabled`
+  false (or the Seasons toggle) for the old season-less game, and
+  `broodSeasonalTemp` true to let brood feel the seasonal nest offset again.

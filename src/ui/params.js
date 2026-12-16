@@ -1018,11 +1018,11 @@ export function getDefaultConfig() {
     surfaceTempAmplitudeC: 10,
     forageMinTempC: 13,
     forageMaxTempC: 35,
-    // Seasons (v0.106.0): a yearly wave on the daily mean. Off by default;
+    // Seasons (v0.106.0): a yearly wave on the daily mean. On by default since v0.116.0;
     // only changes ant behaviour while the day/night cycle is on.
-    seasonsEnabled: false,
+    seasonsEnabled: true,  // v0.116.0: on by default (±6 °C, brood buffered)
     yearLengthDays: 8,
-    seasonAmplitudeC: 8,
+    seasonAmplitudeC: 6,  // v0.116.0: 6 (was 8)
     // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
     // docs/nest-temperature-design.md). Off by default; needs day/night on.
     broodTemperatureEnabled: true,
@@ -1035,7 +1035,7 @@ export function getDefaultConfig() {
     broodTempQ10: 2,
     broodTempHysteresisC: 4,
     broodTempOwnTrips: true,
-    broodSeasonalTemp: true,  // v0.115.0: false = brood ignores the seasonal nest offset
+    broodSeasonalTemp: false,  // v0.115.0 switch; v0.116.0: off, brood ignores the seasonal nest offset
     oophagyDelayTicks: 120,
     oophagyRecycleNutrition: 5,
     nestSpaceBaseCapacity: 300,

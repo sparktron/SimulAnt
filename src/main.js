@@ -126,11 +126,11 @@ const state = {
     surfaceTempAmplitudeC: 10,
     forageMinTempC: 13,
     forageMaxTempC: 35,
-    // Seasons (v0.106.0): a yearly wave on the daily mean. Off by default;
+    // Seasons (v0.106.0): a yearly wave on the daily mean. On by default since v0.116.0;
     // only changes ant behaviour while the day/night cycle is on.
-    seasonsEnabled: false,
+    seasonsEnabled: true,  // v0.116.0: on by default (±6 °C, brood buffered)
     yearLengthDays: 8,
-    seasonAmplitudeC: 8,
+    seasonAmplitudeC: 6,  // v0.116.0: 6 (was 8)
     // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
     // docs/nest-temperature-design.md). Off by default; needs day/night on.
     broodTemperatureEnabled: true,  // v0.112.0: on by default (costs ~3 ants since v0.111.0)
@@ -143,7 +143,7 @@ const state = {
     broodTempQ10: 2,
     broodTempHysteresisC: 4,  // v0.111.0: cheapest margin that still sorts pupae above eggs
     broodTempOwnTrips: true,  // v0.111.0: on, so brood visibly sorts by stage depth
-    broodSeasonalTemp: true,  // v0.115.0: false = brood ignores the seasonal nest offset
+    broodSeasonalTemp: false,  // v0.115.0 switch; v0.116.0: off, brood ignores the seasonal nest offset
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow

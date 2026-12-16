@@ -10,7 +10,8 @@ import {
 // P4: nest temperature by depth, brood development by temperature, and
 // nurses carrying brood toward the optimum (docs/nest-temperature-design.md).
 
-const BASE = sanitizeTickConfig(getDefaultConfig());
+// Seasons are on by default since v0.116.0; pinned off here unless a test turns them on.
+const BASE = sanitizeTickConfig({ ...getDefaultConfig(), seasonsEnabled: false });
 const ON = { ...BASE, broodTemperatureEnabled: true };
 const DAY = BASE.dayLengthTicks;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -163,11 +164,11 @@ test('a save loaded with brood temperature on replays the same as the run it cam
 
 test('broodSeasonalTemp false keeps brood off the seasonal nest offset (v0.115.0)', () => {
   const d = getDefaultConfig();
-  assert.equal(d.broodSeasonalTemp, true, 'on by default: brood reads the seasonal offset');
-  assert.equal(sanitizeTickConfig({ ...d, broodSeasonalTemp: undefined }).broodSeasonalTemp, true);
-  assert.equal(sanitizeTickConfig({ ...d, broodSeasonalTemp: false }).broodSeasonalTemp, false);
+  assert.equal(d.broodSeasonalTemp, false, 'v0.116.0: off by default, brood ignores the seasonal offset');
+  assert.equal(sanitizeTickConfig({ ...d, broodSeasonalTemp: undefined }).broodSeasonalTemp, false);
+  assert.equal(sanitizeTickConfig({ ...d, broodSeasonalTemp: true }).broodSeasonalTemp, true);
 
-  const seasons = { ...ON, seasonsEnabled: true };
+  const seasons = { ...ON, seasonsEnabled: true, broodSeasonalTemp: true };
   const buffered = { ...seasons, broodSeasonalTemp: false };
   const noSeasons = { ...ON, seasonsEnabled: false };
   const midsummer = 2 * DAY + 250;  // year phase 0.25 + afternoon, 8-day year
@@ -178,7 +179,7 @@ test('broodSeasonalTemp false keeps brood off the seasonal nest offset (v0.115.0
       assert.equal(broodNestTemperature(t, depth, { ...noSeasons, broodSeasonalTemp: false }), nestTemperature(t, depth, noSeasons));
     }
   }
-  assert.ok(nestTemperature(midsummer, 3, seasons) - broodNestTemperature(midsummer, 3, buffered) > 5,
+  assert.ok(nestTemperature(midsummer, 3, seasons) - broodNestTemperature(midsummer, 3, buffered) > 4,
     'midsummer brood is several degrees cooler with the switch off');
 
   // In a running colony the per-row brood reading follows the switch.
