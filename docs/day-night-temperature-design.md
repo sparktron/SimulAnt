@@ -196,3 +196,26 @@ balance risk, so seasons stay off by default. If they are turned on, first
 try `seasonAmplitudeC` 6 or a longer year, because the summer heat cut and
 the winter cold cut both scale with the amplitude.
 
+**v0.112.0 rerun, brood temperature on.** Same seeds and harness, with
+`broodTemperatureEnabled` on in both arms (the v0.112.0 defaults). Seasons on
+minus off, n = 48:
+
+| Metric | Off | On | On − off ± SE |
+|---|---|---|---|
+| finalAnts | 234.2 | 214.7 | −19.5 ± 4.5 |
+| winAnts | 248.3 | 230.1 | −18.2 ± 2.8 |
+| winFood | 2,556 | 2,201 | −355 ± 58 |
+| minFood | 286 | 83 | −203 ± 60 |
+| winterMinFood | 750 | 71 | −679 ± 74 |
+| starvation deaths | 0.6 | 0.6 | +0.0 ± 0.2 |
+| predation deaths | 57.8 | 48.6 | −9.2 ± 4.8 |
+
+No queen died. Winter stores hit zero in 32 of 48 colonies with seasons on,
+against 5 of 48 without. With brood temperature on, seasons cost three times
+as much as without it (−18 against −6 window ants). A likely cause: the
+seasonal offset also shifts nest temperature, so brood sits further from its
+optimum in winter and nurses make more trips. **Decision: seasons stay off by
+default** (the bar was about −3 ants). Before trying again, measure a smaller
+`seasonAmplitudeC` with brood temperature on, or keep brood development off the
+seasonal offset.
+
