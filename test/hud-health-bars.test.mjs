@@ -11,7 +11,7 @@ function installFakeDocument() {
         const attributes = new Map();
         elements.set(id, {
           textContent: '',
-          style: { height: '' },
+          style: { width: '' },
           getAttribute(name) {
             return attributes.get(name) ?? null;
           },
@@ -60,10 +60,10 @@ test('HUD health bars show selected-ant and both colony averages', () => {
     antHealthStats: { min: 20, avg: 55, max: 90 },
   });
 
-  assert.equal(elements.get('healthYellow').style.height, '42%');
+  assert.equal(elements.get('healthYellow').style.width, '42%');
   assert.equal(elements.get('healthFocusLabel').textContent, 'SEL');
-  assert.equal(elements.get('healthBlack').style.height, '55%');
-  assert.equal(elements.get('healthRed').style.height, '72%');
+  assert.equal(elements.get('healthBlack').style.width, '55%');
+  assert.equal(elements.get('healthRed').style.width, '72%');
   assert.equal(elements.get('healthYellow').getAttribute('aria-valuetext'), '42.0% health');
   assert.equal(elements.get('healthBlack').getAttribute('aria-valuetext'), '55.0% average health');
   assert.equal(elements.get('healthRed').getAttribute('aria-valuetext'), '72.0% average health');
@@ -107,10 +107,10 @@ test('selected-ant health meter stays empty when no ant is selected', () => {
     antHealthStats: { min: 10, avg: 35, max: 70 },
   });
 
-  assert.equal(elements.get('healthYellow').style.height, '0%');
+  assert.equal(elements.get('healthYellow').style.width, '0%');
   assert.equal(elements.get('healthFocusLabel').textContent, 'SEL');
-  assert.equal(elements.get('healthBlack').style.height, '35%');
-  assert.equal(elements.get('healthRed').style.height, '64%');
+  assert.equal(elements.get('healthBlack').style.width, '35%');
+  assert.equal(elements.get('healthRed').style.width, '64%');
   assert.equal(elements.get('healthYellow').getAttribute('aria-valuetext'), 'No ant selected');
   assert.equal(elements.get('hudBreeders').textContent, '0');
   assert.equal(elements.get('hudNurses').textContent, '1');
@@ -151,9 +151,9 @@ test('HUD health stats tolerate partial/malformed aggregate payloads', () => {
     });
   });
 
-  assert.equal(elements.get('healthYellow').style.height, '0%');
-  assert.equal(elements.get('healthBlack').style.height, '25%');
-  assert.equal(elements.get('healthRed').style.height, '0%');
+  assert.equal(elements.get('healthYellow').style.width, '0%');
+  assert.equal(elements.get('healthBlack').style.width, '25%');
+  assert.equal(elements.get('healthRed').style.width, '0%');
 });
 
 

@@ -189,7 +189,6 @@ input[type='range'] { width: 100%; }
   font-size: 12px;
 }
 .stat-lines p { margin: 2px 0; }
-#hudAnts { font-size: 16px; font-weight: bold; }
 
 #helpPanel {
   border: 2px outset #ccc;
@@ -651,13 +650,11 @@ input[type='range']::-moz-range-thumb { width:10px; height:10px; border:0; backg
 .stat-lines p > span { float:right; color:var(--dim); font-weight:400; }
 .stat-lines p.headline-stat { grid-column:auto; border:1px solid var(--line); border-radius:6px; background:var(--surface-2); padding:12px; margin-bottom:8px; font-size:8px; letter-spacing:.6px; }
 .stat-lines p.headline-stat > span:first-of-type { display:block; float:none; font:500 26px var(--heading-font); color:var(--text); letter-spacing:-.5px; margin-top:5px; }
-#hudAntLocation { display:block; float:none; margin-top:4px; font:8px var(--mono-font)!important; white-space:nowrap; }
 .stat-lines p:has(#hudTick) { order:-2; padding-top:0; }
 .stat-lines .headline-stat { order:-1; }
 .stat-lines p:has(.distribution-bar) { padding-bottom:12px; }
 .distribution-bar { display:block; height:2px; position:absolute; bottom:4px; left:0; max-width:100%; background:var(--accent); opacity:.6; }
 #hudDig { color:var(--amber); }
-#hudHealthStats,#hudDeathsByCause { font-size:8px; }
 #helpPanel,#statusPanel { background:var(--surface); color:var(--text); border:1px solid var(--line-strong); border-radius:12px; padding:28px; box-shadow:0 20px 100px #0008; font:13px var(--ui-font); max-height:85dvh; overflow:auto; }
 #helpPanel { width:min(560px,95vw); }
 #statusPanel { width:min(800px,95vw); }

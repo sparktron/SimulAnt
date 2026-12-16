@@ -189,7 +189,6 @@ input[type='range'] { width: 100%; }
   font-size: 12px;
 }
 .stat-lines p { margin: 2px 0; }
-#hudAnts { font-size: 16px; font-weight: bold; }
 
 #helpPanel {
   border: 2px outset #ccc;
@@ -663,10 +662,6 @@ input[type='range']::-moz-range-thumb { width:14px; height:14px; border:0; borde
 .stat-lines p > span { margin-left:auto; text-align:right; }
 .stat-lines p.headline-stat { font-weight:bold; }
 .stat-lines p.headline-stat > span:first-of-type { font:bold 12px var(--mono-font); }
-#hudAnts { font-size:12px; }
-#hudAntLocation { flex-basis:100%; font-size:10px!important; font-weight:normal; color:#555; opacity:1!important; }
-#hudRedAnts { color:#aa0000; }
-#hudFood { color:#00aa00; }
 #hudDig { color:#aa5500; }
 
 /* Dialogs as windows */
