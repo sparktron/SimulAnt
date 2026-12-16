@@ -23,7 +23,7 @@ import { TERRAIN } from './world.js';
 import { NestExitField } from './behavior/NestExitField.js';
 import { surfacePelletIndexFor } from './SurfacePelletIndex.js';
 import { AntTileBuckets } from './AntTileBuckets.js';
-import { nestTemperature, broodDevelopmentFactor, broodStageOptimum } from './WorldClock.js';
+import { broodNestTemperature, broodDevelopmentFactor, broodStageOptimum } from './WorldClock.js';
 
 const BASE_TICK_SECONDS = 1 / 30;
 
@@ -2042,7 +2042,7 @@ export class Colony {
     const climate = this._broodClimate;
     let temp = climate.temps.get(y);
     if (temp === undefined) {
-      temp = nestTemperature(climate.tick, y - this.world.nestY, climate.config);
+      temp = broodNestTemperature(climate.tick, y - this.world.nestY, climate.config);
       climate.temps.set(y, temp);
     }
     return temp;

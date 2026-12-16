@@ -143,6 +143,7 @@ const state = {
     broodTempQ10: 2,
     broodTempHysteresisC: 4,  // v0.111.0: cheapest margin that still sorts pupae above eggs
     broodTempOwnTrips: true,  // v0.111.0: on, so brood visibly sorts by stage depth
+    broodSeasonalTemp: true,  // v0.115.0: false = brood ignores the seasonal nest offset
     // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
     // stage-1 larvae to reclaim their nutrients when nurses can't keep the
     // brood chamber fed, rather than losing that investment to a slow

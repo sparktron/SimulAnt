@@ -4,7 +4,7 @@ import { SimulationCore } from '../src/sim/SimulationCore.js';
 import { getDefaultConfig } from '../src/ui/params.js';
 import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
 import {
-  dayPhase, surfaceTemperature, nestTemperature, broodDevelopmentFactor, broodStageOptimum,
+  dayPhase, surfaceTemperature, nestTemperature, broodNestTemperature, broodDevelopmentFactor, broodStageOptimum,
 } from '../src/sim/WorldClock.js';
 
 // P4: nest temperature by depth, brood development by temperature, and
@@ -159,4 +159,43 @@ test('a save loaded with brood temperature on replays the same as the run it cam
   b.loadFromSerialized(JSON.parse(JSON.stringify(a.serialize({}))));
   for (let t = 0; t < 200; t += 1) { a.update(ON); b.update(ON); }
   assert.equal(JSON.stringify(b.serialize({})), JSON.stringify(a.serialize({})));
+});
+
+test('broodSeasonalTemp false keeps brood off the seasonal nest offset (v0.115.0)', () => {
+  const d = getDefaultConfig();
+  assert.equal(d.broodSeasonalTemp, true, 'on by default: brood reads the seasonal offset');
+  assert.equal(sanitizeTickConfig({ ...d, broodSeasonalTemp: undefined }).broodSeasonalTemp, true);
+  assert.equal(sanitizeTickConfig({ ...d, broodSeasonalTemp: false }).broodSeasonalTemp, false);
+
+  const seasons = { ...ON, seasonsEnabled: true };
+  const buffered = { ...seasons, broodSeasonalTemp: false };
+  const noSeasons = { ...ON, seasonsEnabled: false };
+  const midsummer = 2 * DAY + 250;  // year phase 0.25 + afternoon, 8-day year
+  for (const depth of [0, 3, 10, 25]) {
+    for (const t of [0, 777, midsummer, 6 * DAY]) {
+      assert.equal(broodNestTemperature(t, depth, seasons), nestTemperature(t, depth, seasons));
+      assert.equal(broodNestTemperature(t, depth, buffered), nestTemperature(t, depth, noSeasons));
+      assert.equal(broodNestTemperature(t, depth, { ...noSeasons, broodSeasonalTemp: false }), nestTemperature(t, depth, noSeasons));
+    }
+  }
+  assert.ok(nestTemperature(midsummer, 3, seasons) - broodNestTemperature(midsummer, 3, buffered) > 5,
+    'midsummer brood is several degrees cooler with the switch off');
+
+  // In a running colony the per-row brood reading follows the switch.
+  const run = (config) => {
+    const sim = new SimulationCore('nt-seasonal');
+    for (let t = 0; t < 300; t += 1) sim.update(config);
+    const rows = [sim.world.nestY + 2, sim.world.nestY + 12];
+    return { sim, temps: rows.map((y) => [y, sim.colony.broodTempAt(y)]) };
+  };
+  const fast = { yearLengthDays: 1 };  // midsummer at tick 250
+  const on = run({ ...seasons, ...fast });
+  const off = run({ ...buffered, ...fast });
+  for (const [y, temp] of off.temps) {
+    assert.equal(temp, nestTemperature(off.sim.world.clockTick, y - off.sim.world.nestY, { ...noSeasons, ...fast }));
+  }
+  for (const [y, temp] of on.temps) {
+    assert.equal(temp, nestTemperature(on.sim.world.clockTick, y - on.sim.world.nestY, { ...seasons, ...fast }));
+  }
+  assert.ok(on.temps[0][1] > off.temps[0][1], 'the seasonal arm is warmer near midsummer');
 });
