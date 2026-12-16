@@ -17,7 +17,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 
 test('brood temperature is off by default and the sanitizer keeps its keys', () => {
   const d = getDefaultConfig();
-  assert.equal(d.broodTemperatureEnabled, false);
+  assert.equal(d.broodTemperatureEnabled, true, 'v0.112.0: on by default');
   assert.equal(d.broodMoveByTemperature, true);
   assert.equal(d.nestTempDampingDepth, 10);
   assert.equal(d.broodOptimalTempC, 27);

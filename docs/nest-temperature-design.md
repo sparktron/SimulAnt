@@ -129,6 +129,14 @@ of colonies whose pupae sat shallower than their eggs on warm afternoons.
   (+0.2 tiles at 4 °C): they ride highest on warm afternoons and lowest at
   night, so only the warm-afternoon split shows the sorting.
 
+**v0.112.0, brood temperature on by default.** `broodTemperatureEnabled` is
+now true in the defaults (it still needs Day/night, also on by default). The
+confirming rerun of off against the new defaults, same seeds, reproduced the
+v0.111.0 rows exactly: winAnts −3.0 ± 2.1, finalAnts −2.2 ± 3.3, winBirths
+−5.4 ± 2.0, winFood −87 ± 65, broodFactor +0.06, no queen deaths, pupae above
+eggs on warm afternoons in 48/48 colonies. The status line under the map now
+shows the nest temperature at the brood's mean resting depth ("brood 26° @6").
+
 No queen died in any arm. The carry-only arm is from v0.108.0. In the same
 run, the own-trips arm (`move`) reproduced the v0.107.0 numbers exactly.
 

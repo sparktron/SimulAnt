@@ -8,6 +8,7 @@ import { DEFAULT_WORK_ALLOCATION } from './sim/colony.js';
 import { SimulationCore } from './sim/SimulationCore.js';
 import { sanitizeTickConfig } from './sim/core/SimulationTypes.js';
 import { daylight, clockLabel, surfaceTemperature, seasonLabel } from './sim/WorldClock.js';
+import { broodClimateReading } from './ui/broodClimate.js';
 import { ViewManager, VIEW } from './ui/ViewManager.js';
 import { InputRouter } from './input/InputRouter.js';
 import { normalizeUnhandledRejectionReason, shouldReportFatalWindowError } from './ui/runtimeErrorGate.js';
@@ -132,7 +133,7 @@ const state = {
     seasonAmplitudeC: 8,
     // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
     // docs/nest-temperature-design.md). Off by default; needs day/night on.
-    broodTemperatureEnabled: false,
+    broodTemperatureEnabled: true,  // v0.112.0: on by default (costs ~3 ants since v0.111.0)
     broodMoveByTemperature: true,
     nestTempDampingDepth: 10,
     broodOptimalTempC: 27,
@@ -820,6 +821,7 @@ function loop(now) {
             time: clockLabel(simCore.tick, state.config),
             tempC: surfaceTemperature(simCore.tick, state.config),
             season: state.config.seasonsEnabled ? seasonLabel(simCore.tick, state.config) : null,
+            brood: broodClimateReading(simCore.colony, simCore.world.nestY, simCore.tick, state.config),
           }
           : null,
         ants: simCore.colony.ants.length,

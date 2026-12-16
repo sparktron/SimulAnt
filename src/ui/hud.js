@@ -1,3 +1,5 @@
+import { formatClockStatus } from './broodClimate.js';
+
 export function updateHud(stats) {
   setText('modeIndicator', stats.viewMode);
   setText('hudTick', String(stats.tick));
@@ -8,8 +10,7 @@ export function updateHud(stats) {
   setText('hudAntsChip', `${stats.ants + asNonNegativeInt(stats.redAnts)} / ${Number.isFinite(stats.antCap) ? stats.antCap * 2 : '—'}`);
   setText('hudFoodChip', formatNumber(stats.foodStored));
   setText('hudQueenChip', `${Math.round(stats.queenHealth)}%`);
-  const seasonText = stats.clock?.season ? ` · ${stats.clock.season}` : '';
-  const clockText = stats.clock ? `${seasonText} · ${stats.clock.time} · ${Math.round(stats.clock.tempC)}°C` : '';
+  const clockText = formatClockStatus(stats.clock);
   setText('hudCanvasStatus', `${stats.viewMode} · ${stats.paused ? 'PAUSED' : 'LIVE'} · ${Number(stats.speed ?? 1).toFixed(1)}×${clockText}`);
   setText('hudCursor', stats.cursor ? `X ${stats.cursor.x} / Y ${stats.cursor.y}` : '');
   for (const [id, count] of Object.entries({ hudWorkers: stats.workers, hudSoldiers: stats.soldiers, hudBreeders: stats.breeders, hudNurses: stats.nurses, hudForagers: stats.foragers, hudDiggers: stats.diggers })) {

@@ -1025,7 +1025,7 @@ export function getDefaultConfig() {
     seasonAmplitudeC: 8,
     // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
     // docs/nest-temperature-design.md). Off by default; needs day/night on.
-    broodTemperatureEnabled: false,
+    broodTemperatureEnabled: true,
     broodMoveByTemperature: true,
     nestTempDampingDepth: 10,
     broodOptimalTempC: 27,
