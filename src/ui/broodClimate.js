@@ -1,4 +1,4 @@
-import { nestTemperature } from '../sim/WorldClock.js';
+import { broodNestTemperature } from '../sim/WorldClock.js';
 
 /**
  * Nest temperature at the colony's brood depth, for the status line (v0.113.0).
@@ -17,7 +17,7 @@ export function broodClimateReading(colony, nestY, tick, config) {
   }
   if (n === 0) return null;
   const depth = sum / n;
-  return { depth, tempC: nestTemperature(tick, depth, config) };
+  return { depth, tempC: broodNestTemperature(tick, depth, config) };
 }
 
 /** Status-line clock text: " · season · time · surface °C · brood °C @depth" (kept short so it fits narrow windows). */

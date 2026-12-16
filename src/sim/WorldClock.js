@@ -91,9 +91,10 @@ export function clockLabel(tick, config) {
  * depth like heat soaking into soil: amplitude × e^(−d/D), lagged d/D
  * radians. D is `nestTempDampingDepth` for the day; a slower wave reaches
  * deeper, by √(period), so the year uses D·√yearLengthDays. Depth 0 matches
- * surfaceTemperature; deep tunnels settle at the mean.
+ * surfaceTemperature; deep tunnels settle at the mean. `includeSeasonal`
+ * false leaves the yearly wave out (see broodNestTemperature).
  */
-export function nestTemperature(tick, depth, config) {
+export function nestTemperature(tick, depth, config, includeSeasonal = true) {
   const d = Math.max(0, Number.isFinite(depth) ? depth : 0);
   const mean = config?.surfaceTempMeanC ?? 22;
   const dayDamping = Math.max(0.1, config?.nestTempDampingDepth ?? 10);
@@ -101,12 +102,23 @@ export function nestTemperature(tick, depth, config) {
   const dayLag = d / dayDamping;
   const daily = -amplitude * Math.exp(-dayLag) * Math.cos(TWO_PI * dayPhase(tick, config) - dayLag);
   let seasonal = 0;
-  if (config?.seasonsEnabled) {
+  if (includeSeasonal && config?.seasonsEnabled) {
     const days = Math.max(1, Math.floor(config.yearLengthDays ?? 8));
     const yearLag = d / (dayDamping * Math.sqrt(days));
     seasonal = (config.seasonAmplitudeC ?? 8) * Math.exp(-yearLag) * Math.sin(TWO_PI * yearPhase(tick, config) - yearLag);
   }
   return mean + seasonal + daily;
+}
+
+/**
+ * Nest temperature that brood reads (v0.115.0). With `broodSeasonalTemp`
+ * false the yearly wave is left out, as if the colony buffers its brood
+ * against the seasons; the daily wave still applies. Most of the cost of
+ * seasons came from brood reading the seasonal offset
+ * (docs/day-night-temperature-design.md, "nestflat" diagnostic).
+ */
+export function broodNestTemperature(tick, depth, config) {
+  return nestTemperature(tick, depth, config, config?.broodSeasonalTemp !== false);
 }
 
 /**

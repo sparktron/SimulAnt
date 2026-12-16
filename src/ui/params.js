@@ -1035,6 +1035,7 @@ export function getDefaultConfig() {
     broodTempQ10: 2,
     broodTempHysteresisC: 4,
     broodTempOwnTrips: true,
+    broodSeasonalTemp: true,  // v0.115.0: false = brood ignores the seasonal nest offset
     oophagyDelayTicks: 120,
     oophagyRecycleNutrition: 5,
     nestSpaceBaseCapacity: 300,
