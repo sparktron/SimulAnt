@@ -284,3 +284,10 @@ starvation deaths stayed under 1 per colony everywhere.
   `seasonAmplitudeC` 6 and `broodSeasonalTemp` false. Set `seasonsEnabled`
   false (or the Seasons toggle) for the old season-less game, and
   `broodSeasonalTemp` true to let brood feel the seasonal nest offset again.
+- **Rerun at v0.116.0 (2026-12-16):** `bench/seasons-ab.mjs` `on` (new
+  defaults) vs `off`, se1–se24 × 2 colonies, 16,000 ticks. Every one of the 48
+  colony results is byte-identical to the earlier `buf6` and `off` runs, so the
+  shipped defaults are exactly the tested arm: winAnts −2.2 ± 2.7, finalAnts
+  +10.9 ± 4.1, winFood −96 ± 72, winterMinFood −571 ± 81, starvation +0.1 ± 0.2,
+  predation −6.7 ± 4.8; winter stores hit 0 in 26/48 (5/48 with seasons off);
+  no queen died.
