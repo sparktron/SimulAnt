@@ -238,8 +238,47 @@ Winter stores hit zero in 31 of 48 colonies with nestflat (32 with on, 5 off),
 and no queen died. About three quarters of the window-ant cost (−18 → −5)
 comes from brood reading the seasonal nest temperature. The winter food
 squeeze comes from the surface foraging cut and stays the same either way.
-Nestflat is close to the −3 bar but not under it. **Next:** a config switch
-that keeps brood development off the seasonal offset (as nestflat does),
-combined with `seasonAmplitudeC` 6 or less. The amplitude 2/4/6 arms of this
-sweep did not run: xargs strips the quotes from the JSON overrides, so run
-them from a loop instead.
+Nestflat is close to the −3 bar but not under it.
+
+### Amplitude sweep and `broodSeasonalTemp` (v0.115.0, 2026-12-16)
+
+`broodSeasonalTemp` (default `true`, so behaviour is unchanged) set to `false`
+makes brood read the nest temperature without the yearly wave
+(`broodNestTemperature` in `WorldClock.js`); the daily wave still applies.
+The status-line brood reading uses the same function. At ±8 °C it reproduces
+the nestflat arm exactly (seeds se1–se3 byte-identical). Same harness, seeds
+se1–se24 × 2 colonies, 16,000 ticks; each arm minus off (n = 48). "Null" is
+seasons on with `seasonAmplitudeC` 0.01: it only perturbs the run, so it
+checks that the off baseline is not a lucky draw.
+
+| Arm | winAnts | finalAnts | winFood | winterMinFood | Winter store hit 0 |
+|---|---|---|---|---|---|
+| Null (±0.01 °C) | +0.5 ± 3.5 | +0.3 ± 5.1 | +10 ± 74 | −38 ± 91 | 7/48 |
+| ±8, brood seasonal | −18.2 ± 2.8 | −19.5 ± 4.5 | −355 ± 58 | −679 ± 74 | 32/48 |
+| ±6, brood seasonal | −13.5 ± 3.0 | −6.5 ± 4.3 | −368 ± 69 | −593 ± 82 | 29/48 |
+| ±4, brood seasonal | −12.4 ± 2.9 | −1.3 ± 4.6 | −263 ± 65 | −439 ± 83 | 17/48 |
+| ±2, brood seasonal | −12.2 ± 3.2 | +1.2 ± 4.9 | −238 ± 57 | −39 ± 97 | 4/48 |
+| ±8, `broodSeasonalTemp` false | −4.6 ± 3.5 | +0.1 ± 5.1 | −210 ± 73 | −651 ± 78 | 31/48 |
+| **±6, `broodSeasonalTemp` false** | **−2.2 ± 2.7** | **+10.9 ± 4.1** | −96 ± 72 | −571 ± 81 | 26/48 |
+| ±4, `broodSeasonalTemp` false | −5.6 ± 2.8 | +6.0 ± 4.6 | −180 ± 86 | −508 ± 100 | 19/48 |
+| ±2, `broodSeasonalTemp` false | −15.0 ± 3.8 | −1.8 ± 5.0 | −167 ± 86 | −27 ± 108 | 3/48 |
+
+Off: 248.3 window ants, winter store hit 0 in 5/48. No queen died in any arm;
+starvation deaths stayed under 1 per colony everywhere.
+
+**Reading.**
+- The null arm sits on zero, so the costs are real, not a high baseline.
+- With brood on the seasonal offset, shrinking the amplitude barely helps
+  (−18 → −12 window ants from ±8 to ±2). The brood cost is not proportional
+  to the size of the swing.
+- With `broodSeasonalTemp` false, ±6 is the only arm under the −3 bar
+  (−2.2 ± 2.7) and has the best final count (+10.9 ± 4.1). Its winter squeeze
+  is still strong (26/48 colonies reach an empty store), but hunger rations
+  cover it: starvation does not rise.
+- The cost is **not monotone in amplitude**: with the switch off, ±2 costs
+  more (−15) than ±4 (−5.6) or ±6 (−2.2), and ±2 costs about the same either
+  way (brood sees little swing at ±2). Untested guess: a larger swing closes
+  foraging at summer noon (heat), and the extra rest cuts losses (predation
+  −6.7 at ±6 against −1.6 at ±2), while ±2 only lengthens winter closures.
+- **Candidate default:** `seasonsEnabled` on, `seasonAmplitudeC` 6,
+  `broodSeasonalTemp` false. Not adopted yet: waiting on the user's decision.

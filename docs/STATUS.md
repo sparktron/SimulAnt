@@ -1,25 +1,26 @@
 # Current Status
 
-**Updated:** 2026-12-15 · **Branch:** `master` · **Release:** `v0.113.0` · **Commit:** `e59790d` (v0.113.0); brood-temp default `5b14ad2` (v0.112.0)
+**Updated:** 2026-12-16 · **Branch:** `master` · **Release:** `v0.115.0` · **Commit:** `161ba64` (v0.115.0)
 
-## Active work and next steps — 2026-12-15
+## Active work and next steps — 2026-12-16
 
-- **Nothing half-done.** v0.112.0 (brood temperature on by default, brood
-  reading in the status line) and v0.113.0 (control palette regroup, separate
-  session) are committed and pushed. `node --test test/*.mjs` → 664 pass, 0 fail
-  at `e59790d`.
-- **Seasons stay off.** With brood temperature on, seasons cost −18.2 ± 2.8
-  window ants (24 seeds × 2 colonies; was −5.9 without brood temp), and winter
-  stores empty in 32/48 colonies. Bar for turning them on: about −3 ants.
-- **Next:** sweep `seasonAmplitudeC` (e.g. 2, 4, 6 against the current 8) with
-  brood temperature on, or keep brood development on the daily nest temperature
-  without the seasonal offset, then rerun the seasons A/B
-  (`bench/seasons-ab.mjs`; see docs/day-night-temperature-design.md). Test the
-  untested guess that the seasonal offset hurts through nest temperature first.
-- **Watch out:** the status-line brood reading only appears once the colony
-  has uncarried brood; the 90s theme footer depends on
-  `.canvas-footer > #hudCanvasStatus { flex:0 1 auto }` in themes/nineties.css.
-  Spider natural spawning is still not A/B-tested.
+- **Nothing half-done.** v0.115.0 adds `broodSeasonalTemp` (default true, no
+  behaviour change): false keeps brood development off the seasonal nest
+  offset. `node --test test/*.mjs` → 665 pass, 0 fail at `161ba64`.
+- **Seasons A/B with the switch** (docs/day-night-temperature-design.md,
+  "Amplitude sweep and `broodSeasonalTemp`"): seasons on at ±6 °C with
+  `broodSeasonalTemp` false cost −2.2 ± 2.7 window ants and gave +10.9 ± 4.1
+  final ants, under the −3 bar. Winter stores still empty in 26/48 colonies,
+  starvation does not rise. A null control (±0.01 °C) sits at +0.5 ± 3.5.
+- **Decision waiting on the user:** turn seasons on by default with
+  `seasonAmplitudeC` 6 and `broodSeasonalTemp` false.
+- **Open question:** cost is not monotone in amplitude (±2 costs −15, ±6 costs
+  −2 with the switch off). Untested guess: summer-noon heat closures cut
+  predation.
+- **Watch out:** the shell's default `node` is v12 and cannot run the benches
+  or tests; use `~/.nvm/versions/node/v24.16.0/bin/node`. Don't pass JSON
+  overrides through `xargs` (it strips the quotes). Spider natural spawning is
+  still not A/B-tested.
 
 ## Day/night cycle and foraging temperature band — v0.104.0, on by default since v0.105.0 (see docs/day-night-temperature-design.md)
 
