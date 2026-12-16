@@ -1,6 +1,8 @@
 // Seasons A/B (v0.106.0): same harness as day-night-ab, arm toggles seasonsEnabled
 // on top of the default day/night cycle.
-// node bench/seasons-ab.mjs <repoRoot> <seed> <ticks> <on|off> [configOverridesJson] [variantLabel]  (see docs/day-night-temperature-design.md)
+// node bench/seasons-ab.mjs <repoRoot> <seed> <ticks> <on|off|nestflat> [configOverridesJson] [variantLabel]  (see docs/day-night-temperature-design.md)
+// Arm `nestflat` (diagnostic): seasons on at the surface, but brood reads nest
+// temperature without the seasonal term (bench-only patch of broodTempAt).
 // One JSON line per colony. Window = second half of the run. winterMinFood is the
 // lowest store seen in winter anywhere in the run (both arms use the same calendar).
 import { resolve } from 'node:path';
@@ -10,11 +12,24 @@ const ROOT = pathToFileURL(resolve(rootArg)).href;
 const { SimulationCore } = await import(ROOT + '/src/sim/SimulationCore.js');
 const { sanitizeTickConfig } = await import(ROOT + '/src/sim/core/SimulationTypes.js');
 const { getDefaultConfig } = await import(ROOT + '/src/ui/params.js');
-const { seasonLabel } = await import(ROOT + '/src/sim/WorldClock.js');
-const config = sanitizeTickConfig({ ...getDefaultConfig(), seasonsEnabled: arm === 'on', ...JSON.parse(overridesArg) });
+const { seasonLabel, nestTemperature } = await import(ROOT + '/src/sim/WorldClock.js');
+const config = sanitizeTickConfig({ ...getDefaultConfig(), seasonsEnabled: arm !== 'off', ...JSON.parse(overridesArg) });
 const calendar = { ...config, seasonsEnabled: true };
 const sim = new SimulationCore(seed);
 sim.stats.record = () => {};
+if (arm === 'nestflat') {
+  for (const c of [sim.colony, sim.rivalColony]) {
+    c.broodTempAt = function broodTempAtNoSeason(y) {
+      const climate = this._broodClimate;
+      let temp = climate.temps.get(y);
+      if (temp === undefined) {
+        temp = nestTemperature(climate.tick, y - this.world.nestY, { ...climate.config, seasonsEnabled: false });
+        climate.temps.set(y, temp);
+      }
+      return temp;
+    };
+  }
+}
 const TICKS = Number(ticksArg);
 const colonies = [['black', sim.colony], ['red', sim.rivalColony]];
 const acc = colonies.map(() => ({ ants: 0, food: 0, minFood: Infinity, winterMinFood: Infinity, n: 0, queenDead: false }));

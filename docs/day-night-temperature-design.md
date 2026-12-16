@@ -219,3 +219,27 @@ default** (the bar was about −3 ants). Before trying again, measure a smaller
 `seasonAmplitudeC` with brood temperature on, or keep brood development off the
 seasonal offset.
 
+
+**Diagnostic, 2026-12-15: the seasonal offset hurts through nest temperature.**
+Same seeds and harness. A third arm, `nestflat` (`bench/seasons-ab.mjs`, a
+bench-only patch of `Colony.broodTempAt`), keeps seasons on at the surface
+but drops the seasonal term from the nest temperature that brood reads. Minus
+off, n = 48:
+
+| Metric | On (±8 °C) | Nestflat |
+|---|---|---|
+| finalAnts | −19.5 ± 4.5 | +0.1 ± 5.1 |
+| winAnts | −18.2 ± 2.8 | −4.6 ± 3.5 |
+| winFood | −355 ± 58 | −210 ± 73 |
+| winterMinFood | −679 ± 74 | −651 ± 78 |
+| predation deaths | −9.2 ± 4.8 | −3.9 ± 4.8 |
+
+Winter stores hit zero in 31 of 48 colonies with nestflat (32 with on, 5 off),
+and no queen died. About three quarters of the window-ant cost (−18 → −5)
+comes from brood reading the seasonal nest temperature. The winter food
+squeeze comes from the surface foraging cut and stays the same either way.
+Nestflat is close to the −3 bar but not under it. **Next:** a config switch
+that keeps brood development off the seasonal offset (as nestflat does),
+combined with `seasonAmplitudeC` 6 or less. The amplitude 2/4/6 arms of this
+sweep did not run: xargs strips the quotes from the JSON overrides, so run
+them from a loop instead.
