@@ -1,6 +1,25 @@
 # Current Status
 
-**Updated:** 2026-12-15 · **Branch:** `master` · **Release:** `v0.112.0` · **Commit:** the `v0.101.0` commit (`git log --grep v0.101.0`)
+**Updated:** 2026-12-15 · **Branch:** `master` · **Release:** `v0.113.0` · **Commit:** `e59790d` (v0.113.0); brood-temp default `5b14ad2` (v0.112.0)
+
+## Active work and next steps — 2026-12-15
+
+- **Nothing half-done.** v0.112.0 (brood temperature on by default, brood
+  reading in the status line) and v0.113.0 (control palette regroup, separate
+  session) are committed and pushed. `node --test test/*.mjs` → 664 pass, 0 fail
+  at `e59790d`.
+- **Seasons stay off.** With brood temperature on, seasons cost −18.2 ± 2.8
+  window ants (24 seeds × 2 colonies; was −5.9 without brood temp), and winter
+  stores empty in 32/48 colonies. Bar for turning them on: about −3 ants.
+- **Next:** sweep `seasonAmplitudeC` (e.g. 2, 4, 6 against the current 8) with
+  brood temperature on, or keep brood development on the daily nest temperature
+  without the seasonal offset, then rerun the seasons A/B
+  (`bench/seasons-ab.mjs`; see docs/day-night-temperature-design.md). Test the
+  untested guess that the seasonal offset hurts through nest temperature first.
+- **Watch out:** the status-line brood reading only appears once the colony
+  has uncarried brood; the 90s theme footer depends on
+  `.canvas-footer > #hudCanvasStatus { flex:0 1 auto }` in themes/nineties.css.
+  Spider natural spawning is still not A/B-tested.
 
 ## Day/night cycle and foraging temperature band — v0.104.0, on by default since v0.105.0 (see docs/day-night-temperature-design.md)
 
