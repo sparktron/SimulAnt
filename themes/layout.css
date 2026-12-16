@@ -278,6 +278,21 @@
   white-space: nowrap;
 }
 
+/* v0.112.0: the status line (clock, season, brood temperature) stays on one
+   line in narrow windows; the pan/zoom hint gives way first, with an ellipsis.
+   Nineties and realistic already truncate every footer span. */
+:root:not([data-theme='nineties']):not([data-theme='realistic']) .canvas-footer #hudCanvasStatus,
+:root:not([data-theme='nineties']):not([data-theme='realistic']) .canvas-footer #hudCursor {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+:root:not([data-theme='nineties']):not([data-theme='realistic']) .canvas-footer .canvas-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 :root[data-theme='classic'] .menu-bar {
   text-align: left;
   padding-inline-start: 8px;

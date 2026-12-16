@@ -329,8 +329,8 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   surface temperature, and unladen foragers stay in outside 15–35 °C (see item
   14 for the A/B and sweep). Seasons added in v0.106.0, off by default (±8 °C over an 8-day year; A/B: −7 ± 4 ants, winter stores empty in most colonies but no extra starvation). Rain would stop foraging if weather is added later. This
   cuts food income, so it needs a balance sweep.
-- [ ] **P4: Move brood between chambers by temperature.** v1 in v0.107.0, off
-  by default (More actions → Brood temp; docs/nest-temperature-design.md): nest
+- [ ] **P4: Move brood between chambers by temperature.** v1 in v0.107.0, on
+  by default since v0.112.0 (More actions → Brood temp; docs/nest-temperature-design.md): nest
   temperature damps and lags the surface swing with depth, brood develops by
   Q10 toward a 27 °C optimum, and nurses carry larvae to rows at least 2 °C
   closer to it. A/B on 24 seeds: development alone is neutral; moving costs
@@ -340,7 +340,7 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   v0.109.0: per-stage optima (eggs 25, larvae 27, pupae 30 °C) sort brood by
   depth; A/B within noise of one shared optimum. v0.111.0: own trips on by
   default at a 4 °C margin: −3 ± 2 ants, pupae above eggs on warm afternoons
-  in 48/48 colonies.
+  in 48/48 colonies. v0.112.0: brood temperature on by default.
   Humidity (drier pupae)
   is out of scope.
 - [ ] **P5: Trophallaxis as the only food distribution channel.** Now:

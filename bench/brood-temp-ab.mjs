@@ -1,11 +1,12 @@
 // Brood temperature A/B (P4, v0.107.0): same harness as day-night-ab. Arms:
-//   off  — broodTemperatureEnabled false (the current game)
+//   off  — broodTemperatureEnabled false (the game before v0.112.0)
 //   dev  — brood develops by nest temperature, nurses ignore it
 //   move — brood develops by temperature and nurses make trips to carry it
 //          toward the optimum (broodTempOwnTrips, the v0.107.0 behaviour)
 //   carry — nurses only steer larvae they move anyway (v0.108.0 default)
 //   on   — brood temperature on with the shipped defaults (what the Brood temp
-//          button gives; v0.111.0 = trips on, so the same as move)
+//          button gives; v0.111.0 = trips on at a 4 °C margin; v0.112.0 = the
+//          default game)
 // node bench/brood-temp-ab.mjs <repoRoot> <seed> <ticks> <off|dev|move|carry> [configOverridesJson] [variantLabel]
 // One JSON line per colony. Window = second half of the run. broodFactor is the
 // mean development factor the resting brood would get at its depth (computed in
