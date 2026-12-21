@@ -320,11 +320,12 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   laying ceiling sets population (E3 result below), and on v0.97.1
   the food store brakes laying too (egg-rate re-run), so A/B this with the store
   in view.
-- [ ] **P2: Minim workers in the first generation.** A new colony's first
-  workers are smaller, do every worker task, and later generations grow to full
-  size. Contained and visible. Define what "smaller" changes (sprite only, or
-  carry, health and upkeep too). First check how often a run actually starts
-  from a founding queen, which decides how much players would see it.
+- [ ] **P2: Minim workers in the first generation.** Design in
+  `docs/minim-workers-design.md`; nothing built. No run starts from a founding
+  queen: both colonies always start with 40 ants, and a queen alone raises no
+  brood. Proposal: treat the starting workers as the minims, drawn at 0.75 size,
+  with the next 40 hatchlings growing to full size. Looks only in v1; effects on
+  upkeep, carrying and health would need an A/B.
 - [ ] **P3: Foraging temperature band.** v1 in v0.104.0: a daily sinusoidal
   surface temperature, and unladen foragers stay in outside 15–35 °C (see item
   14 for the A/B and sweep). Seasons added in v0.106.0, off by default (±8 °C over an 8-day year; A/B: −7 ± 4 ants, winter stores empty in most colonies but no extra starvation). Rain would stop foraging if weather is added later. This
