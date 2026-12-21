@@ -5,7 +5,8 @@ import { sanitizeTickConfig } from '../src/sim/core/SimulationTypes.js';
 import { getDefaultConfig } from '../src/ui/params.js';
 
 const cfg = (overrides = {}) => sanitizeTickConfig({ ...getDefaultConfig(), ...overrides });
-const ON = cfg({ queenLarvalFeedback: true });
+const ON = cfg();
+const OFF = cfg({ queenLarvalFeedback: false });
 
 // One tick with every ant held far from the queen except those placed by `place`.
 function setup(seed = 'larval') {
@@ -25,20 +26,20 @@ function eggProgressStep(config, cue) {
   return colony.queen.eggProgress;
 }
 
-test('larval feedback is off by default and then ignores the cue', () => {
-  assert.equal(cfg().queenLarvalFeedback, false);
-  assert.equal(eggProgressStep(cfg(), 1), eggProgressStep(cfg(), 0));
+test('larval feedback is on by default; switched off, the queen ignores the cue', () => {
+  assert.equal(ON.queenLarvalFeedback, true);
+  assert.equal(eggProgressStep(OFF, 1), eggProgressStep(OFF, 0));
 });
 
 test('laying speed runs from the floor with no cue to 1 + boost at full cue', () => {
-  const base = eggProgressStep(cfg(), 0);
+  const base = eggProgressStep(OFF, 0);
   assert.ok(base > 0);
-  const swing = cfg({ queenLarvalFeedback: true, queenLarvalFloor: 0.6, queenLarvalBoost: 0.2 });
+  const raise = cfg({ queenLarvalFloor: 1, queenLarvalBoost: 0.33 });
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
-  near(eggProgressStep(ON, 0), base);
-  near(eggProgressStep(ON, 1), base * 1.33);
-  near(eggProgressStep(swing, 0), base * 0.6);
-  near(eggProgressStep(swing, 1), base * 1.2);
+  near(eggProgressStep(raise, 0), base);
+  near(eggProgressStep(raise, 1), base * 1.33);
+  near(eggProgressStep(ON, 0), base * 0.6);
+  near(eggProgressStep(ON, 1), base * 1.2);
 });
 
 test('only feeding a last-stage larva gives a nurse the cue', () => {
@@ -47,7 +48,7 @@ test('only feeding a last-stage larva gives a nurse the cue', () => {
     colony.takeLarvalCue(nurse, { stage }, ON);
     assert.equal(nurse._larvalCueTicks, 0, `stage ${stage}`);
   }
-  colony.takeLarvalCue(nurse, { stage: 3 }, cfg());
+  colony.takeLarvalCue(nurse, { stage: 3 }, OFF);
   assert.equal(nurse._larvalCueTicks, 0, 'feedback off');
   colony.takeLarvalCue(nurse, { stage: 3 }, ON);
   assert.ok(nurse._larvalCueTicks > 0);

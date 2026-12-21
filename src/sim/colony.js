@@ -788,8 +788,8 @@ export class Colony {
    */
   #larvalLayingFactor(config) {
     if (!config.queenLarvalFeedback) return 1;
-    const floor = config.queenLarvalFloor ?? 1;
-    const top = 1 + (config.queenLarvalBoost ?? 0.33);
+    const floor = config.queenLarvalFloor ?? 0.6;
+    const top = 1 + (config.queenLarvalBoost ?? 0.2);
     return floor + (top - floor) * Math.max(0, Math.min(1, this.queen.larvalCue ?? 0));
   }
 

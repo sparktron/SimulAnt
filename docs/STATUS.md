@@ -1,25 +1,28 @@
 # Current Status
 
-**Updated:** 2026-12-16 · **Branch:** `master` · **Release:** `v0.116.0` · **Commit:** see `git log` (v0.116.0); switch `161ba64` (v0.115.0)
+**Updated:** 2026-12-21 · **Branch:** `master` · **Release:** `v0.118.0` · **Commit:** see `git log`
 
-## Active work and next steps — 2026-12-16
+## Active work and next steps — 2026-12-21
 
-- **Nothing half-done.** v0.115.0 adds `broodSeasonalTemp`; v0.116.0 turns
-  seasons on by default with `seasonAmplitudeC` 6 and `broodSeasonalTemp`
-  false. `node --test test/*.mjs` → 665 pass, 0 fail.
-- **Why it passed** (docs/day-night-temperature-design.md, "Amplitude sweep and
-  `broodSeasonalTemp`"): −2.2 ± 2.7 window ants and +10.9 ± 4.1 final ants
-  against seasons off (bar −3). Winter stores still empty in 26/48 colonies;
-  starvation does not rise. A null control (±0.01 °C) sits at +0.5 ± 3.5.
+- **P1 done: larval feedback is on by default** (v0.118.0, `queenLarvalFeedback`,
+  docs/larval-feedback-design.md). Nurses fresh from feeding late larvae
+  stimulate the queen on contact; laying runs from 0.6× with no cue to 1.2× at
+  full cue. A/B on 24 seeds: +4.4 ± 3.0 window ants, store +4 ± 4%, and winter
+  stores still empty in 26/48 colonies, the same as without it. The stronger
+  `raise` arm (+30 ants) failed on empty stores. `node --test test/*.mjs` → 670
+  pass, 0 fail.
+- **Next: P2, minim workers** (docs/minim-workers-design.md). Design only; v1
+  (looks only) is waiting for a go-ahead.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
-  `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons.
-- **Open question:** cost is not monotone in amplitude (±2 costs −15, ±6 costs
-  −2 with the switch off). Untested guess: summer-noon heat closures cut
-  predation.
+  `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
+  second also pins larval feedback off.
+- **Open questions:** seasons cost is not monotone in amplitude (±2 costs −15,
+  ±6 costs −2 with `broodSeasonalTemp` off; untested guess: summer-noon heat
+  closures cut predation). Predation deaths rise by 6.9 ± 3.1 per colony with
+  larval feedback, unexplained.
 - **Watch out:** the shell's default `node` is v12 and cannot run the benches
   or tests; use `~/.nvm/versions/node/v24.16.0/bin/node`. Don't pass JSON
-  overrides through `xargs` (it strips the quotes). Spider natural spawning is
-  still not A/B-tested.
+  overrides through `xargs` (it strips the quotes).
 
 ## Day/night cycle and foraging temperature band — v0.104.0, on by default since v0.105.0 (see docs/day-night-temperature-design.md)
 
@@ -45,9 +48,9 @@
   ant per 20 ticks. Measured: 3–5 ants lose, 6 win narrowly, 12 win losing 2.
 - A dead spider becomes large prey of kind `spider` (30 pieces,
   `spiderPieces`; 14 ticks per tile per holder; needs 3 holders).
-- Off by default (`spiderEnabled` in `src/main.js`, no panel switch): **Drop
-  spider** (More actions, surface view) puts a live one on the map. Not yet
-  A/B-tested for colony impact; do that before turning natural spawning on.
+- On by default since v0.102.0 (`spiderEnabled` in `src/main.js`, no panel
+  switch), after a 24-seed A/B showed no harm. **Drop spider** (More actions,
+  surface view) puts a live one on the map.
 - Save format gained `predators`; saves without it load with no spider.
 
 ## Large prey with group transport — v0.98.0, on by default in v0.99.0, caterpillar in v0.100.0

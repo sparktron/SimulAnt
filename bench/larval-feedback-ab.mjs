@@ -1,6 +1,8 @@
 // Larval feedback A/B (P1, v0.117.0; see docs/larval-feedback-design.md).
 // node bench/larval-feedback-ab.mjs <repoRoot> <seed> <ticks> [configOverridesJson] [variantLabel]
 // One JSON line per colony. Window = second half of the run.
+// Since v0.118.0 the defaults are the `swing` arm; pass {"queenLarvalFeedback":false} for `off`
+// and set queenLarvalFloor 1 / queenLarvalBoost 0.33 for `raise`.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const [rootArg, seed = 'lf1', ticksArg = '16000', overridesArg = '{}', variant = 'off'] = process.argv.slice(2);
