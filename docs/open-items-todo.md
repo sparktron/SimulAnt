@@ -313,13 +313,12 @@ text search and spot reads. Listed in priority order (player-visible or
 behavioral value against cost and balance risk). None is approved or measured
 yet. Each needs a test, and anything that moves population needs an A/B.
 
-- [ ] **P1: Larval feedback on the queen's egg rate.** Now: `eggProgress`
-  scales with queen health and fedness only (`src/sim/colony.js`). Add a larval
-  signal that reaches the queen through nurses, not a global brood count, and
-  raises laying when larvae near maturity. Small change on existing state. The
-  laying ceiling sets population (E3 result below), and on v0.97.1
-  the food store brakes laying too (egg-rate re-run), so A/B this with the store
-  in view.
+- [x] **P1: Larval feedback on the queen's egg rate.** Done in v0.117.0, on by
+  default since v0.118.0 (docs/larval-feedback-design.md). Nurses that just fed
+  a late larva stimulate the queen on contact; laying runs from 0.6× to 1.2×.
+  A/B on 24 seeds: +4.4 ± 3.0 window ants, store +4 ± 4%; winter stores empty
+  as often as before (26/48 colonies). A version that only sped laying up gave +30 ants but emptied more
+  stores, and did no better than a plain faster queen.
 - [ ] **P2: Minim workers in the first generation.** Design in
   `docs/minim-workers-design.md`; nothing built. No run starts from a founding
   queen: both colonies always start with 40 ants, and a queen alone raises no
@@ -328,7 +327,9 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   upkeep, carrying and health would need an A/B.
 - [ ] **P3: Foraging temperature band.** v1 in v0.104.0: a daily sinusoidal
   surface temperature, and unladen foragers stay in outside 15–35 °C (see item
-  14 for the A/B and sweep). Seasons added in v0.106.0, off by default (±8 °C over an 8-day year; A/B: −7 ± 4 ants, winter stores empty in most colonies but no extra starvation). Rain would stop foraging if weather is added later. This
+  14 for the A/B and sweep). Seasons added in v0.106.0,
+  on by default since v0.116.0 at ±6 °C over an 8-day year with brood kept off
+  the seasonal nest offset (A/B: −2.2 ± 2.7 window ants, no extra starvation). Rain would stop foraging if weather is added later. This
   cuts food income, so it needs a balance sweep.
 - [ ] **P4: Move brood between chambers by temperature.** v1 in v0.107.0, on
   by default since v0.112.0 (More actions → Brood temp; docs/nest-temperature-design.md): nest

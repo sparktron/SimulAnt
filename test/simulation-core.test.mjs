@@ -745,7 +745,9 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // v0.102.0: spiders on by default. No spider spawns inside this 360-tick
   // window; the hash changes only because the saved predators.spawnClock now
   // counts up (24-seed x 16000-tick A/B showed no harm).
-  assert.equal(replayHash, 4090300210);
+  // v0.118.0: larval feedback on by default changes the queen's laying speed.
+  // With queenLarvalFeedback false the hash is still 4090300210.
+  assert.equal(replayHash, 319630137);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

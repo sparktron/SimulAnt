@@ -470,7 +470,7 @@ export const parameterDefinitions = {
   },
   queenLarvalBoost: {
     label: 'Larval Cue Laying Boost',
-    description: 'Extra laying speed when the queen is fully stimulated by nurses fresh from feeding late larvae (0.33 = 33% faster). Only acts with queenLarvalFeedback on.',
+    description: 'Extra laying speed when the queen is fully stimulated by nurses fresh from feeding late larvae (0.2 = 20% faster). Only acts with queenLarvalFeedback on.',
     group: 'Queen',
     min: 0,
     max: 2,
@@ -1030,9 +1030,9 @@ export function getDefaultConfig() {
     queenLayingStoreRatio: 1,
     // Larval feedback on laying (P1, docs/larval-feedback-design.md): nurses fresh
     // from feeding late larvae stimulate the queen on contact.
-    queenLarvalFeedback: false,
-    queenLarvalBoost: 0.33,   // extra laying speed at full cue
-    queenLarvalFloor: 1,      // laying speed with no cue
+    queenLarvalFeedback: true, // v0.118.0: on (A/B arm `swing`)
+    queenLarvalBoost: 0.2,    // extra laying speed at full cue
+    queenLarvalFloor: 0.6,    // laying speed with no cue
     queenLarvalCueTicks: 200, // how long her response lasts
     queenLarvalCueDose: 0.1,  // cue added per nurse contact (full = 1)
     foragerRestStoreRatio: 2,

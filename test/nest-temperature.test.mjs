@@ -11,7 +11,9 @@ import {
 // nurses carrying brood toward the optimum (docs/nest-temperature-design.md).
 
 // Seasons are on by default since v0.116.0; pinned off here unless a test turns them on.
-const BASE = sanitizeTickConfig({ ...getDefaultConfig(), seasonsEnabled: false });
+// Larval feedback (on since v0.118.0) is pinned off too: it shifts egg timing, and the
+// carried-vs-still comparison below depends on the seed either way.
+const BASE = sanitizeTickConfig({ ...getDefaultConfig(), seasonsEnabled: false, queenLarvalFeedback: false });
 const ON = { ...BASE, broodTemperatureEnabled: true };
 const DAY = BASE.dayLengthTicks;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
