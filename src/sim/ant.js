@@ -249,6 +249,8 @@ export class Ant {
     this._recoveringInNest = false;
     // Set while an older worker has reverted to nursing for starving brood.
     this._broodReversion = false;
+    // Ticks left of the cue from the last late larva fed (Colony#relayLarvalCue).
+    this._larvalCueTicks = 0;
     this.fieldMeal = null;
     this.pursuit = null;
   }

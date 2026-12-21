@@ -90,6 +90,13 @@ const state = {
     // Laying runs at full speed while the food store is at least this multiple
     // of foodStoreTarget, and slows linearly to zero as the store empties.
     queenLayingStoreRatio: 1,
+    // Larval feedback on laying (P1, docs/larval-feedback-design.md): nurses fresh
+    // from feeding late larvae stimulate the queen on contact.
+    queenLarvalFeedback: false,
+    queenLarvalBoost: 0.33,   // extra laying speed at full cue
+    queenLarvalFloor: 1,      // laying speed with no cue
+    queenLarvalCueTicks: 200, // how long her response lasts
+    queenLarvalCueDose: 0.1,  // cue added per nurse contact (full = 1)
     // Unladen foragers rest in the nest while the store is at least this
     // multiple of foodStoreTarget; each tick one may leave to scout anyway.
     foragerRestStoreRatio: 2,

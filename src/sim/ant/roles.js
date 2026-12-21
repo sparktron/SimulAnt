@@ -149,6 +149,7 @@ export function runNurseBehavior(ant, world, colony, rng, config, context) {
       return movementAction(steering.moveTowardNest(ant, world, colony, target, rng));
     }
     larva.nutrition = (larva.nutrition ?? 0) + ant.carrying.pelletNutrition;
+    colony.takeLarvalCue(ant, larva, config);
     ant.carrying = null;
     ant.carryingType = 'none';
     ant.state = 'NURSE_FEED_BROOD';
