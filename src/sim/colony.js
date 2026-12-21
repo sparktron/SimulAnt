@@ -47,6 +47,12 @@ const QUEEN_SENESCENCE_START_FRACTION = 0.8;
 const NEST_TASK_TTL = 40;
 // A larva with this many larvae on its 8 neighbours is part of a pile.
 const BROOD_CLUSTER_LIMIT = 3;
+// Larval cue (P1, docs/larval-feedback-design.md): the last feeding stage before
+// pupation gives it off, a nurse holds it this many ticks after feeding such a
+// larva, and passes it on within this distance of the queen (as feedQueen).
+const LARVAL_CUE_STAGE = 3;
+const LARVAL_CUE_CARRY_TICKS = 200;
+const LARVAL_CUE_CONTACT_DISTANCE = 1.5;
 // Brood and spread food stay this many tunnel steps clear of an entrance mouth.
 const BROOD_MIN_MOUTH_DISTANCE = 5;
 const FOOD_MIN_MOUTH_DISTANCE = 4;
@@ -142,6 +148,8 @@ export class Colony {
       broodGestationProgress: 0,
       foodCourierAntId: null,
       foodCourierAntId2: null,
+      // 0–1: how strongly nurses fresh from late larvae have stimulated her.
+      larvalCue: 0,
       // Ticks lived by the current queen (v0.79.0); reset when an heir takes over.
       age: 0,
     };
@@ -323,6 +331,7 @@ export class Colony {
     }
 
     this.#runTrophallaxis(config);
+    this.#relayLarvalCue(config);
 
     this.removeDeadAnts();
     this.#syncCarriedLarvae();
@@ -728,7 +737,7 @@ export class Colony {
     if (canLay) {
       const fedFraction = this.queen.hunger / this.queen.hungerMax;
       this.queen.eggProgress += healthFraction * Math.min(1, fedFraction / 0.65)
-        * nestCrowdingBrake * this.#queenProvisioningFactor(config);
+        * nestCrowdingBrake * this.#queenProvisioningFactor(config) * this.#larvalLayingFactor(config);
       if (this.queen.eggProgress >= config.queenEggTicks) {
         this.queen.eggProgress = 0;
         // Keep physical pellet markers stable: they drive _nestFoodTiles and
@@ -771,6 +780,41 @@ export class Colony {
     if (!(fullRatio > 0)) return 1;
     const target = Math.max(1, this.foodStoreTarget);
     return Math.max(0, Math.min(1, this.foodStored / (target * fullRatio)));
+  }
+
+  /**
+   * Larval feedback (P1): laying speed runs from `queenLarvalFloor` with no cue
+   * to 1 + `queenLarvalBoost` at full cue. 1 when the feedback is off.
+   */
+  #larvalLayingFactor(config) {
+    if (!config.queenLarvalFeedback) return 1;
+    const floor = config.queenLarvalFloor ?? 1;
+    const top = 1 + (config.queenLarvalBoost ?? 0.33);
+    return floor + (top - floor) * Math.max(0, Math.min(1, this.queen.larvalCue ?? 0));
+  }
+
+  /** Called by a nurse that has just fed `larva`: a late larva marks her with the cue. */
+  takeLarvalCue(ant, larva, config) {
+    if (config.queenLarvalFeedback && larva.stage === LARVAL_CUE_STAGE) {
+      ant._larvalCueTicks = LARVAL_CUE_CARRY_TICKS;
+    }
+  }
+
+  // Nurses still carrying the cue pass it to the queen on contact, once per
+  // larva fed. Her response fades over about queenLarvalCueTicks. Nothing here
+  // counts brood: with no nurse visiting, the queen senses nothing.
+  #relayLarvalCue(config) {
+    if (!config.queenLarvalFeedback) return;
+    const queen = this.queen;
+    queen.larvalCue = (queen.larvalCue ?? 0) * (1 - 1 / Math.max(1, config.queenLarvalCueTicks ?? 200));
+    for (const ant of this.ants) {
+      if (!(ant._larvalCueTicks > 0)) continue;
+      ant._larvalCueTicks -= 1;
+      if (!ant.alive || !queen.alive
+          || Math.hypot(ant.x - queen.x, ant.y - queen.y) > LARVAL_CUE_CONTACT_DISTANCE) continue;
+      queen.larvalCue = Math.min(1, queen.larvalCue + (config.queenLarvalCueDose ?? 0.1));
+      ant._larvalCueTicks = 0;
+    }
   }
 
   /*
@@ -1075,6 +1119,7 @@ export class Colony {
     this.queen.hunger = this.queen.hungerMax * (breeder ? 1 : (config?.queenSuccessionHeirHungerFraction ?? 0.8));
     this.queen.eggProgress = breeder ? (config?.queenEggTicks ?? 0) : 0;
     this.queen.age = 0;
+    this.queen.larvalCue = 0;
     this._queenDeathCounter = null;
     this.queenHeirId = null;
     this.queenSuccessions += 1;
@@ -2544,7 +2589,8 @@ export class Colony {
       ...(!this.queen.alive && this._queenDeathCounter != null
         ? { queenSuccessionElapsedTicks: Math.max(0, this._updateCounter - this._queenDeathCounter) }
         : {}),
-      queen: this.queen,
+      // A zero larval cue is left out, so saves without the feedback keep their shape.
+      queen: this.queen.larvalCue > 0 ? this.queen : { ...this.queen, larvalCue: undefined },
       larvae: this.larvae,
       // Crowding accumulators are behavioral substate carried across ticks (see
       // the ant-substate note below): both ramp slowly (+0.002/tick) and gate
@@ -2609,6 +2655,7 @@ export class Colony {
         ...(ant.pursuit ? { pursuit: { ...ant.pursuit } } : {}),
         ...(ant._feedHoldLeft > 0 ? { feedHold: [ant._feedHoldLeft, ant._feedPartnerX, ant._feedPartnerY] } : {}),
         ...(ant._feedCooldown > 0 ? { feedCooldown: ant._feedCooldown } : {}),
+        ...(ant._larvalCueTicks > 0 ? { larvalCueTicks: ant._larvalCueTicks } : {}),
         ...(ant._enemyContact > 0 ? { enemyContact: ant._enemyContact } : {}),
         ...(Number.isFinite(ant._recruitBudget) ? { recruitBudget: ant._recruitBudget } : {}),
         ...(ant.nestTask ? { nestTask: { ...ant.nestTask } } : {}),
@@ -2672,6 +2719,7 @@ export class Colony {
       colony.syncQueenPositionToNest(colony.homeX, colony.homeY);
     }
     if (!Number.isFinite(colony.queen.moveProgress)) colony.queen.moveProgress = 0;
+    if (!Number.isFinite(colony.queen.larvalCue)) colony.queen.larvalCue = 0;
     if (!Number.isFinite(colony.queen.broodGestationProgress)) colony.queen.broodGestationProgress = 0;
     if (typeof colony.queen.foodCourierAntId !== 'string') colony.queen.foodCourierAntId = null;
     if (typeof colony.queen.foodCourierAntId2 !== 'string') colony.queen.foodCourierAntId2 = null;
@@ -2753,6 +2801,7 @@ export class Colony {
         [ant._feedHoldLeft, ant._feedPartnerX, ant._feedPartnerY] = a.feedHold;
       }
       if (Number.isFinite(a.feedCooldown) && a.feedCooldown > 0) ant._feedCooldown = a.feedCooldown;
+      ant._larvalCueTicks = Number.isInteger(a.larvalCueTicks) && a.larvalCueTicks > 0 ? a.larvalCueTicks : 0;
       ant._enemyContact = Number.isFinite(a.enemyContact) ? Math.max(0, Math.min(1, a.enemyContact)) : 0;
       ant.stepCounter = a.stepCounter || 0;
       ant._nurseIdleUntil = Number.isFinite(a.nurseIdleUntil) ? a.nurseIdleUntil : 0;

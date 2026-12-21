@@ -468,6 +468,42 @@ export const parameterDefinitions = {
     step: 0.1,
     advanced: true,
   },
+  queenLarvalBoost: {
+    label: 'Larval Cue Laying Boost',
+    description: 'Extra laying speed when the queen is fully stimulated by nurses fresh from feeding late larvae (0.33 = 33% faster). Only acts with queenLarvalFeedback on.',
+    group: 'Queen',
+    min: 0,
+    max: 2,
+    step: 0.01,
+    advanced: true,
+  },
+  queenLarvalFloor: {
+    label: 'Laying Speed Without Larval Cue',
+    description: 'Laying speed, as a fraction of normal, when no such nurse has visited the queen lately. Only acts with queenLarvalFeedback on.',
+    group: 'Queen',
+    min: 0,
+    max: 1,
+    step: 0.05,
+    advanced: true,
+  },
+  queenLarvalCueTicks: {
+    label: 'Larval Cue Duration (ticks)',
+    description: 'How long the queen stays stimulated after a visit (exponential fade). Only acts with queenLarvalFeedback on.',
+    group: 'Queen',
+    min: 1,
+    max: 5000,
+    step: 10,
+    advanced: true,
+  },
+  queenLarvalCueDose: {
+    label: 'Larval Cue per Visit',
+    description: 'How much one nurse visit stimulates the queen (full stimulation = 1). Only acts with queenLarvalFeedback on.',
+    group: 'Queen',
+    min: 0,
+    max: 1,
+    step: 0.05,
+    advanced: true,
+  },
   nurseReversionUnderfedTicks: {
     label: 'Nurse Reversion Trigger (ticks)',
     description: 'An older worker in the nest switches back to nursing when it senses a larva that has gone this many ticks underfed while the store has food. It returns to its own job once no larva in sensing range is underfed. 0 = off.',
@@ -992,6 +1028,13 @@ export function getDefaultConfig() {
     queenEggHealthCost: 0.05,
     queenLayingMinHealth: 0.2,
     queenLayingStoreRatio: 1,
+    // Larval feedback on laying (P1, docs/larval-feedback-design.md): nurses fresh
+    // from feeding late larvae stimulate the queen on contact.
+    queenLarvalFeedback: false,
+    queenLarvalBoost: 0.33,   // extra laying speed at full cue
+    queenLarvalFloor: 1,      // laying speed with no cue
+    queenLarvalCueTicks: 200, // how long her response lasts
+    queenLarvalCueDose: 0.1,  // cue added per nurse contact (full = 1)
     foragerRestStoreRatio: 2,
     nurseReversionUnderfedTicks: 40,
     diggerFamineStoreRatio: 0.25,
