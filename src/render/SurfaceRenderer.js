@@ -1,4 +1,4 @@
-import { callowLevel, motionOffset } from './antLook.js';
+import { callowLevel, drawAntAtSize, motionOffset } from './antLook.js';
 import { drawCorpses } from './CorpseRenderer.js';
 /*
     Top-down rendering of the surface (y <= nestY).
@@ -431,7 +431,7 @@ export class SurfaceRenderer {
         : Ant.getNormalColor(ant.state, ant.baseColor);
       const offset = motionOffset(ant, now);
       if (offset) ctx.translate(offset[0], offset[1]);
-      this.skin.drawAnt(ctx, ant, colony, {
+      drawAntAtSize(ctx, this.skin, ant, colony, {
         color, showAntJobs: overlays.showAntJobs,
         selected: selectedAntId === ant.id,
         heading: this.skin.usesHeading ? this.heading(ant) : 0, zoom: this.zoom,

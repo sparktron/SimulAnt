@@ -747,7 +747,11 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // counts up (24-seed x 16000-tick A/B showed no harm).
   // v0.118.0: larval feedback on by default changes the queen's laying speed.
   // With queenLarvalFeedback false the hash is still 4090300210.
-  assert.equal(replayHash, 319630137);
+  // v0.119.0: workers gain a drawn bodySize (minims). Behaviour is unchanged:
+  // with that field stripped from the save the hash is still 319630137.
+  const withoutSize = JSON.stringify(sim.serialize({}), (key, value) => (key === 'bodySize' ? undefined : value));
+  assert.equal(hashString(withoutSize), 319630137);
+  assert.equal(replayHash, 1595433375);
 });
 
 // Survival regression: with the PRODUCTION defaults, the black colony used to peak

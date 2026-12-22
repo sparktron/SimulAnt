@@ -1,6 +1,7 @@
 # Minim workers in the first generation (P2)
 
-**Status:** design only, nothing built. Checked against v0.117.0.
+**Status:** v1 (looks only) built in v0.119.0; v2 not started. The founding
+measurements below are from v0.117.0.
 
 ## Idea
 
@@ -60,13 +61,30 @@ this needs an A/B on early food and population as well as the late window.
 plus queen-fed first brood), worth its own backlog item if a founding phase is
 wanted for play.
 
+## As built (v0.119.0)
+
+- `hatchBodySize(role, birthNumber)` in `src/sim/colony.js` sets the size: 0.75
+  up to birth 40, then evenly up to 1 at birth 80. `drawAntAtSize` in
+  `src/render/antLook.js` scales the skin's drawing about the ant's tile centre,
+  so cargo and the selection ring shrink with the ant.
+- One difference from the proposal: the ramp counts all births, not only
+  workers. A soldier or breeder that hatches in it uses up a step.
+- The inspector says "minim" below 0.875, so for the starting workers and about
+  the first half of the ramp.
+- Browser check: 0.75 is clearly smaller in all five skins at zoom 5 and up, and
+  reads separately from the callow tint, so it stays. At zoom 2 the difference
+  is hard to see. The retro sprite loses some leg pixels but still reads as an
+  ant, so no separate small sprite was drawn.
+
 ## Tests for v1
+
+In `test/minim-workers.test.mjs`, plus the replay baseline.
 
 - The 36 starting workers have 0.75; starting soldiers have 1.
 - Hatchlings ramp to 1 and stay there; the queen's heir is unaffected.
 - `bodySize` survives save and load, and an old save loads at 1.
-- A run matches v0.117.0 once `bodySize` is removed from the save. The captured
-  replay hash in `test/simulation-core.test.mjs` will change for that field
+- A run matches v0.118.0 once `bodySize` is removed from the save. The captured
+  replay hash in `test/simulation-core.test.mjs` changed for that field
   alone.
 
 ## Risks
