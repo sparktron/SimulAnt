@@ -76,6 +76,7 @@ export class SimulationCore {
     // runs) and peakPopulation carries over.
     this.stats = new ColonyStats();
     this.world = new World(256, 256);
+    this.world.weatherSeed = this.seed;
     const blackNestX = Math.floor(this.world.width * BLACK_NEST_X_FRACTION);
     const redNestX = Math.floor(this.world.width * RED_NEST_X_FRACTION);
     this.world.setNest(blackNestX, this.world.nestY);
@@ -541,6 +542,7 @@ export class SimulationCore {
     this.seed = data.seed || this.seed;
     this.rng = new SeededRng(this.seed);
     this.world = World.fromSerialized(data.world);
+    this.world.weatherSeed = this.seed;
     this.colony = Colony.fromSerialized(this.world, this.rng, data.colony);
     const redNestX = Math.floor(this.world.width * RED_NEST_X_FRACTION);
     if (isRecord(data.rivalColony)) {

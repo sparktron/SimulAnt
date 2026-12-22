@@ -20,10 +20,11 @@ export function broodClimateReading(colony, nestY, tick, config) {
   return { depth, tempC: broodNestTemperature(tick, depth, config) };
 }
 
-/** Status-line clock text: " · season · time · surface °C · brood °C @depth" (kept short so it fits narrow windows). */
+/** Status-line clock text: " · season · time · surface °C · rain · brood °C @depth" (kept short so it fits narrow windows). */
 export function formatClockStatus(clock) {
   if (!clock) return '';
   const season = clock.season ? ` · ${clock.season}` : '';
   const brood = clock.brood ? ` · brood ${Math.round(clock.brood.tempC)}° @${Math.round(clock.brood.depth)}` : '';
-  return `${season} · ${clock.time} · ${Math.round(clock.tempC)}°C${brood}`;
+  const rain = clock.raining ? ' · rain' : '';
+  return `${season} · ${clock.time} · ${Math.round(clock.tempC)}°C${rain}${brood}`;
 }

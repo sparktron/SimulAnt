@@ -33,4 +33,5 @@ test('status line text: season, time, surface and brood temperature', () => {
   assert.equal(formatClockStatus({ time: 'Day 1 14:00', tempC: 30.6, season: null, brood: null }), ' · Day 1 14:00 · 31°C');
   assert.equal(formatClockStatus({ time: 'Day 1 14:00', tempC: 30.6, season: 'summer', brood: { tempC: 26.4, depth: 6.6 } }),
     ' · summer · Day 1 14:00 · 31°C · brood 26° @7');
+  assert.equal(formatClockStatus({ time: '14:00', tempC: 30.6, season: null, raining: true, brood: null }), ' · 14:00 · 31°C · rain');
 });

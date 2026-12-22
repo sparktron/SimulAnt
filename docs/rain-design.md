@@ -1,6 +1,6 @@
 # Rain: the rest of the foraging temperature band (P3)
 
-**Status:** design only, 2026-12-22 (v0.119.0). Nothing here is built.
+**Status:** v1 built 2026-12-22 (v0.120.0), off by default. The A/B has not been run.
 
 ## Idea
 
@@ -8,7 +8,7 @@ Real ants forage only inside a temperature band, and rain stops them. In SimAnt,
 rain also washes away trail and alarm scent and floods the lower nest
 (`docs/original-simant-notes.md`, sections 5, 6 and 9b).
 
-## What the code does today
+## What the code did before v1
 
 **The temperature half of P3 is done.** `isForagingWeather` in
 `src/sim/WorldClock.js` is true from 13 to 35 °C. Outside that, unladen foragers
@@ -29,7 +29,7 @@ or fighting a spider carry on. It is on by default, and its balance sweep is in
 In one 16,000-tick run (seed se1, both colonies together), 110–130 unladen workers
 were on the surface while it was open and 22–46 while it was closed.
 
-**There is no rain, or any other weather, in `src/`.** That is all P3 has left.
+**There was no rain, or any other weather, in `src/`.** That was all P3 had left.
 
 ## Trial of rain
 
@@ -56,7 +56,11 @@ temperature band was open:
 
 These are young colonies and few rains. The trial says nothing about balance.
 
-## Proposal
+## v1 as built
+
+The schedule is in `src/sim/WorldClock.js` (`rainStartTick`, `isRaining`).
+`TickScheduler` sets `world.raining` each tick next to `clockTick`, and
+`World.updatePheromones` does the wash after the normal scent step.
 
 **v1: rain stops foraging and washes scent.** Behind `rainEnabled`, off by
 default until the A/B passes.
@@ -72,7 +76,7 @@ default until the A/B passes.
   for both colonies, by 0.95. Nest scent is not touched. This goes inside
   `updatePheromones`, so the tick order does not change.
 - **Player view:** rain streaks and a slight grey shade on the surface, "rain" in
-  the status line, and a Rain toggle under More actions.
+  the status line, and a RAIN toggle under World.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -89,6 +93,8 @@ default until the A/B passes.
 - Rain cooling the air, humidity, seasonal rain, and effects on spiders or prey.
 
 ## Tests
+
+In `test/rain.test.mjs`, plus the drawing in `test/surface-renderer.test.mjs`:
 
 - The schedule is the same for the same seed, differs between seeds, and matches
   the configured chance and length.
@@ -108,6 +114,15 @@ closing only; washing only. Turn it on by default only if all of these hold for 
 - starvation deaths up by less than 1 per colony, and no queen deaths;
 - winter stores empty in at most 31 of 48 colonies (26 today).
 
+`bench/seasons-ab.mjs` can run it; quote the JSON and use a loop, not `xargs`:
+
+```bash
+node bench/seasons-ab.mjs . se1 16000 on '{"rainEnabled":true}' rain
+```
+
+The control is `on '{}' dry`. Closing only is `"rainScentKeep":1`. Washing only
+has no setting and needs a bench-only patch.
+
 If it fails, try a lower chance per day before a shorter rain, since a short one
 ends before the surface clears.
 
@@ -117,5 +132,6 @@ ends before the surface clears.
   already the most closed season. This is the likeliest reason to fail.
 - **Pheromone tuning.** The wash changes trail lifetime for a while. Record the
   result in `docs/pheromone-strategy.md`.
-- **The seed must reach the clock.** `WorldClock` sees only the tick and config
-  today, so `SimulationCore` has to hand the seed to the world on reset and load.
+- **The seed must reach the clock.** `SimulationCore` hands it to the world
+  (`weatherSeed`) on reset and load. Code that builds a `World` by hand gets an
+  empty seed.

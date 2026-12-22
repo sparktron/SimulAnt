@@ -41,8 +41,12 @@ export class World {
     this.toHome = new Float32Array(this.size);
     this._rivalTrails = null;
     this.combatAlarms = [];
-    // Current tick, set by MicroPatchEngine; read through WorldClock.
+    // Current tick, set by TickScheduler; read through WorldClock.
     this.clockTick = 0;
+    // Rain (docs/rain-design.md). SimulationCore hands over the run's seed, and
+    // TickScheduler works out `raining` from it each tick. Neither is saved here.
+    this.weatherSeed = '';
+    this.raining = false;
     this.danger = new Float32Array(this.size);
 
     // Recruitment channel (config.dualPheromone): a SECOND food-scent field,
@@ -530,7 +534,28 @@ export class World {
     // its active list. ON by default since v0.47.0 (gated so it can be A/B'd off).
     if (config.depletionReactive) this.#applyDepletionDecay(config, dt);
 
+    if (this.raining) this.#washSurfaceScent(config.rainScentKeep ?? 0.95);
+
     this.fieldsVersion += 1;
+  }
+
+  // Rain thins every scent channel of both colonies above the nest row; nest
+  // scent is out of its reach. Runs after the channel steps, whose active lists
+  // hold each cell once. Washed-out cells leave the lists on the next step.
+  #washSurfaceScent(keep) {
+    const surfaceEnd = this.nestY * this.width;
+    const wash = (values, active) => {
+      for (const idx of active) if (idx < surfaceEnd) values[idx] *= keep;
+    };
+    wash(this.toFood, this._activeFood);
+    wash(this.toHome, this._activeHome);
+    wash(this.danger, this._activeDanger);
+    wash(this.recruit, this._activeRecruit);
+    wash(this.explored, this._activeExplored);
+    if (this._rivalTrails) {
+      wash(this._rivalTrails.food.values, this._rivalTrails.food.active);
+      wash(this._rivalTrails.home.values, this._rivalTrails.home.active);
+    }
   }
 
   #updateRivalTrail(field, evap, diff, config, dt, mask) {

@@ -37,6 +37,9 @@ export function getSurfaceMinZoom(canvasHeight, nestY) {
   return canvasHeight / surfaceHeight;
 }
 
+// Length of one rain streak in CSS pixels.
+const RAIN_STREAK_PX = 14;
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -168,7 +171,31 @@ export class SurfaceRenderer {
       ctx.fillStyle = `rgba(8, 14, 44, ${nightShade})`;
       ctx.fillRect(0, 0, cw, ch);
     }
+    if (options.rainTick != null) this.#drawRain(ctx, cw, ch, options.rainTick);
     this.skin.postProcess(ctx, cw, ch, this);
+  }
+
+  // Rain: a grey shade and slanted streaks in screen space. Positions follow
+  // from the tick alone, so the picture is repeatable and stops when paused.
+  #drawRain(ctx, cw, ch, tick) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(70, 82, 98, 0.22)';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = 'rgba(205, 222, 240, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const count = Math.min(400, Math.round((cw * ch) / 2500));
+    const span = ch + RAIN_STREAK_PX;
+    for (let i = 0; i < count; i += 1) {
+      // A hash of the streak number scatters them without an RNG.
+      const hash = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
+      const y = ((i * 0.754878 * span) + tick * (34 + (i % 5) * 4)) % span;
+      const x = hash * (cw + ch * 0.25) - y * 0.25;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + RAIN_STREAK_PX * 0.25, y - RAIN_STREAK_PX);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   #drawTerrain(ctx, overlays) {

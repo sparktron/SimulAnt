@@ -254,6 +254,7 @@ export function createControls(state, actions) {
     autoDigBtn: () => actions.toggleAutoDig?.(),
     dayNightBtn: () => { state.config.dayNightEnabled = !state.config.dayNightEnabled; },
     seasonsBtn: () => { state.config.seasonsEnabled = !state.config.seasonsEnabled; },
+    rainBtn: () => { state.config.rainEnabled = !state.config.rainEnabled; },
     broodTempBtn: () => { state.config.broodTemperatureEnabled = !state.config.broodTemperatureEnabled; },
     forceChamberBtn: () => actions.forceChamber?.(),
     addFoodBtn: () => actions.addFoodToStore?.(),
@@ -352,6 +353,11 @@ export function createControls(state, actions) {
     if (seasons) {
       syncToggleButton(seasons, 'SEASONS', Boolean(state.config.seasonsEnabled));
       seasons.classList.toggle('needs-other', !state.config.dayNightEnabled);
+    }
+    const rain = document.getElementById('rainBtn');
+    if (rain) {
+      syncToggleButton(rain, 'RAIN', Boolean(state.config.rainEnabled));
+      rain.classList.toggle('needs-other', !state.config.dayNightEnabled);
     }
     const broodTemp = document.getElementById('broodTempBtn');
     if (broodTemp) {
