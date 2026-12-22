@@ -1,11 +1,14 @@
 /*
     World clock: time of day, season and surface temperature
-    (docs/day-night-temperature-design.md).
+    (docs/day-night-temperature-design.md), and rain (docs/rain-design.md).
 
-    Pure functions of the tick and the config. No state, no RNG, nothing to
-    save: the clock is fully determined by SimulationCore.tick. Ants read it as
+    Pure functions of the tick and the config (rain also reads the run's seed).
+    No state, nothing drawn from the simulation's RNG, nothing to save: the
+    clock is fully determined by SimulationCore.tick. Ants read it as
     an environment value (like a pheromone), not as a colony-level order.
 */
+
+import { SeededRng } from './rng.js';
 
 const TWO_PI = Math.PI * 2;
 
@@ -63,11 +66,37 @@ export function surfaceTemperature(tick, config) {
 }
 
 /**
- * True while foragers may be outside. Always true when the day/night cycle
- * is off, so callers can gate on this alone.
+ * First tick of the rain on `day`, or -1 for a dry day. Each day draws from its
+ * own generator, so the schedule never touches the simulation's RNG stream. A
+ * rain always ends on the day it starts, and day 0 is always dry.
  */
-export function isForagingWeather(tick, config) {
+export function rainStartTick(day, config, seed) {
+  if (!config?.rainEnabled || !config.dayNightEnabled || day < 1) return -1;
+  const rng = new SeededRng(`${seed}:weather:${day}`);
+  if (rng.next() >= (config.rainChancePerDay ?? 0.33)) return -1;
+  const length = dayLength(config);
+  return day * length + rng.int(Math.max(1, length - rainLength(config) + 1));
+}
+
+function rainLength(config) {
+  return Math.min(dayLength(config), Math.max(1, Math.floor(config.rainLengthTicks ?? 150)));
+}
+
+/** True while it rains. Like seasons, rain needs the day/night cycle on. */
+export function isRaining(tick, config, seed) {
+  if (!config?.rainEnabled || !Number.isFinite(tick)) return false;
+  const start = rainStartTick(Math.floor(tick / dayLength(config)), config, seed);
+  return start >= 0 && tick >= start && tick < start + rainLength(config);
+}
+
+/**
+ * True while foragers may be outside: dry and inside the temperature band.
+ * Always true when the day/night cycle is off, so callers can gate on this
+ * alone.
+ */
+export function isForagingWeather(tick, config, raining = false) {
   if (!config?.dayNightEnabled) return true;
+  if (raining) return false;
   const temp = surfaceTemperature(tick, config);
   return temp >= (config.forageMinTempC ?? 13) && temp <= (config.forageMaxTempC ?? 35);
 }

@@ -300,6 +300,21 @@ test('SurfaceRenderer.draw does not mutate serialized simulation state (purity)'
     );
     renderer.draw(sim.colony, { showAntJobs: false }, sim.nestEntrances, sim.foodPellets);
 
+    // Rain (v0.120.0): drawn only while a rain tick is passed, the same way each time.
+    const rainDraw = (rainTick) => {
+      const moves = [];
+      mainCtx.moveTo = (x, y) => moves.push([x, y]);
+      mainCtx.fillRectCalls.length = 0;
+      renderer.draw(sim.colony, {}, sim.nestEntrances, [], { rainTick });
+      return { moves, shaded: mainCtx.fillRectCalls.some((c) => c.fillStyle === 'rgba(70, 82, 98, 0.22)') };
+    };
+    const dry = rainDraw(null);
+    const wet = rainDraw(1200);
+    assert.equal(dry.shaded, false);
+    assert.equal(wet.shaded, true);
+    assert.ok(wet.moves.length > dry.moves.length, 'rain draws streaks');
+    assert.deepEqual(rainDraw(1200), wet);
+
     assert.equal(JSON.stringify(sim.colony.serialize()), before, 'rendering must not mutate serialized sim state');
   } finally {
     globalThis.document = oldDocument;

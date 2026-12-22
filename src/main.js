@@ -7,7 +7,7 @@ import { MiniMap } from './render/MiniMap.js';
 import { DEFAULT_WORK_ALLOCATION } from './sim/colony.js';
 import { SimulationCore } from './sim/SimulationCore.js';
 import { sanitizeTickConfig } from './sim/core/SimulationTypes.js';
-import { daylight, clockLabel, surfaceTemperature, seasonLabel } from './sim/WorldClock.js';
+import { daylight, clockLabel, surfaceTemperature, seasonLabel, isRaining } from './sim/WorldClock.js';
 import { broodClimateReading } from './ui/broodClimate.js';
 import { ViewManager, VIEW } from './ui/ViewManager.js';
 import { InputRouter } from './input/InputRouter.js';
@@ -138,6 +138,12 @@ const state = {
     seasonsEnabled: true,  // v0.116.0: on by default (±6 °C, brood buffered)
     yearLengthDays: 8,
     seasonAmplitudeC: 6,  // v0.116.0: 6 (was 8)
+    // Rain (v0.120.0, docs/rain-design.md): stops foraging and washes surface
+    // scent. Off by default until its A/B passes; needs day/night on.
+    rainEnabled: false,
+    rainChancePerDay: 0.33,
+    rainLengthTicks: 150,
+    rainScentKeep: 0.95,
     // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
     // docs/nest-temperature-design.md). Off by default; needs day/night on.
     broodTemperatureEnabled: true,  // v0.112.0: on by default (costs ~3 ants since v0.111.0)
@@ -785,6 +791,7 @@ function loop(now) {
           nightShade: state.config.dayNightEnabled
             ? NIGHT_SHADE_MAX * (1 - daylight(simCore.tick, state.config))
             : 0,
+          rainTick: isRaining(simCore.tick, state.config, simCore.seed) ? simCore.tick : null,
         });
       } else {
         nestRenderer.draw(simCore.colony, state.overlays, {
@@ -829,6 +836,7 @@ function loop(now) {
             time: clockLabel(simCore.tick, state.config),
             tempC: surfaceTemperature(simCore.tick, state.config),
             season: state.config.seasonsEnabled ? seasonLabel(simCore.tick, state.config) : null,
+            raining: isRaining(simCore.tick, state.config, simCore.seed),
             brood: broodClimateReading(simCore.colony, simCore.world.nestY, simCore.tick, state.config),
           }
           : null,

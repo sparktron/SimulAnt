@@ -648,6 +648,33 @@ export const parameterDefinitions = {
     step: 1,
     advanced: true,
   },
+  rainChancePerDay: {
+    label: 'Rain Chance per Day',
+    description: 'Chance that a day has one rain (only when rain is on). The first day is always dry.',
+    group: 'Environment',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    advanced: true,
+  },
+  rainLengthTicks: {
+    label: 'Rain Length',
+    description: 'Ticks one rain lasts. The surface takes about 100 ticks to clear.',
+    group: 'Environment',
+    min: 10,
+    max: 1000,
+    step: 10,
+    advanced: true,
+  },
+  rainScentKeep: {
+    label: 'Scent Kept in Rain',
+    description: 'Share of surface scent left after each rainy tick. 1 washes nothing away.',
+    group: 'Environment',
+    min: 0.5,
+    max: 1,
+    step: 0.01,
+    advanced: true,
+  },
   nestTempDampingDepth: {
     label: 'Soil Damping Depth',
     description: 'Tiles of soil that cut the daily temperature swing to about a third and delay it (only when brood temperature is on).',
@@ -1066,6 +1093,12 @@ export function getDefaultConfig() {
     seasonsEnabled: true,  // v0.116.0: on by default (±6 °C, brood buffered)
     yearLengthDays: 8,
     seasonAmplitudeC: 6,  // v0.116.0: 6 (was 8)
+    // Rain (v0.120.0, docs/rain-design.md): stops foraging and washes surface
+    // scent. Off by default until its A/B passes; needs day/night on.
+    rainEnabled: false,
+    rainChancePerDay: 0.33,
+    rainLengthTicks: 150,
+    rainScentKeep: 0.95,
     // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
     // docs/nest-temperature-design.md). Off by default; needs day/night on.
     broodTemperatureEnabled: true,

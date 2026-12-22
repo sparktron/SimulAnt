@@ -328,9 +328,9 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   surface temperature, and unladen foragers stay in outside 15–35 °C (see item
   14 for the A/B and sweep). Seasons added in v0.106.0,
   on by default since v0.116.0 at ±6 °C over an 8-day year with brood kept off
-  the seasonal nest offset (A/B: −2.2 ± 2.7 window ants, no extra starvation). Left: rain, which stops foraging and
-  washes surface scent. Designed in `docs/rain-design.md` (2026-12-22), not
-  built; it cuts food income, so it needs an A/B before going on by default.
+  the seasonal nest offset (A/B: −2.2 ± 2.7 window ants, no extra starvation). Rain, which stops foraging
+  and washes surface scent, was added in v0.120.0 (`docs/rain-design.md`), off
+  by default. Left: the rain A/B, since it cuts food income.
 - [ ] **P4: Move brood between chambers by temperature.** v1 in v0.107.0, on
   by default since v0.112.0 (More actions → Brood temp; docs/nest-temperature-design.md): nest
   temperature damps and lags the surface swing with depth, brood develops by

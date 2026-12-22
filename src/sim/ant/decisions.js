@@ -567,14 +567,15 @@ export function shouldRestForFullStore(ant, colony, rng, config) {
 }
 
 /**
- * Foraging temperature band (docs/day-night-temperature-design.md). True when
- * the day/night cycle is on and the surface is too cold or too hot for an
- * unladen forager to be out. Reads only the world clock, no RNG.
+ * Foraging temperature band (docs/day-night-temperature-design.md) and rain
+ * (docs/rain-design.md). True when the day/night cycle is on and the surface is
+ * too cold, too hot or too wet for an unladen forager to be out. Reads only the
+ * world clock and weather, no RNG.
  */
 export function isOutOfForagingBand(ant, world, config) {
   if (!config.dayNightEnabled) return false;
   if (ant.carrying?.type) return false;
-  return !isForagingWeather(world.clockTick ?? 0, config);
+  return !isForagingWeather(world.clockTick ?? 0, config, world.raining);
 }
 
 /** An unladen surface forager outside the band walks home. */
