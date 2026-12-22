@@ -70,6 +70,19 @@ export const DEFAULT_WORK_ALLOCATION = Object.freeze({ forage: 55, dig: 20, nurs
 // Int32Array (256 KB on 256×256).
 export const NEST_DESTINATION_FIELD_CACHE_SIZE = 64;
 
+// Minim workers (v0.119.0, docs/minim-workers-design.md): a colony's first
+// workers are small, and later ones hatch larger until they are full size.
+const MINIM_SIZE = 0.75;
+const MINIM_BIRTHS = 40;       // births up to here are minims
+const MINIM_RAMP_BIRTHS = 40;  // and size grows evenly to 1 over this many more
+
+/** Drawn body size of the colony's nth-born ant. Looks only. */
+export function hatchBodySize(role, birthNumber) {
+  if (role !== 'worker') return 1;
+  const grown = Math.max(0, Math.min(1, (birthNumber - MINIM_BIRTHS) / MINIM_RAMP_BIRTHS));
+  return MINIM_SIZE + (1 - MINIM_SIZE) * grown;
+}
+
 export class Colony {
   constructor(world, rng, initialAnts = 300, options = {}) {
     this.world = world;
@@ -194,6 +207,7 @@ export class Colony {
       const ant = this.#spawnNearNest(role);
       ant.age = Math.floor(rng.range(0, ant.maxAge * 0.6));
       ant.workFocus = this.workerFocusFor(ant);
+      if (role === 'worker') ant.bodySize = MINIM_SIZE;
       this.ants.push(ant);
     }
 
@@ -960,6 +974,7 @@ export class Colony {
     } else {
       const role = this.selectHatchRole(config);
       const ant = this.#spawnNearNest(role);
+      ant.bodySize = hatchBodySize(role, this.births);
       if (this.isChamberTile(larva.x, larva.y)) {
         ant.x = larva.x;
         ant.y = larva.y;
@@ -2648,6 +2663,7 @@ export class Colony {
         hasInitiallyScattered: ant._hasInitiallyScattered,
         failedSurfaceFoodSearchTicks: ant.failedSurfaceFoodSearchTicks,
         lastNestEatTick: ant._lastNestEatTick,
+        ...(ant.bodySize !== 1 ? { bodySize: ant.bodySize } : {}),
         ...(ant.raiding ? { raiding: true } : {}),
         ...(ant._recoveringInNest ? { recoveringInNest: true } : {}),
         ...(ant._broodReversion ? { broodReversion: true } : {}),
@@ -2788,6 +2804,8 @@ export class Colony {
       if (RETIRED_SOLDIER_COLORS.includes(ant.baseColor)) ant.baseColor = ant.originalBaseColor;
 
       ant.state = a.state || ant.state;
+      // Saves from before v0.119.0 have no size and load at 1.
+      if (Number.isFinite(a.bodySize) && a.bodySize > 0 && a.bodySize <= 1) ant.bodySize = a.bodySize;
       ant.raiding = a.raiding === true;
       ant._recoveringInNest = a.recoveringInNest === true;
       ant.digFront = Number.isInteger(a.digFront?.x) && Number.isInteger(a.digFront?.y)

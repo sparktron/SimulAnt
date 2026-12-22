@@ -1,18 +1,21 @@
 # Current Status
 
-**Updated:** 2026-12-21 · **Branch:** `master` · **Release:** `v0.118.0` · **Commit:** see `git log`
+**Updated:** 2026-12-22 · **Branch:** `master` · **Release:** `v0.119.0` · **Commit:** see `git log`
 
-## Active work and next steps — 2026-12-21
+## Active work and next steps — 2026-12-22
 
 - **P1 done: larval feedback is on by default** (v0.118.0, `queenLarvalFeedback`,
   docs/larval-feedback-design.md). Nurses fresh from feeding late larvae
   stimulate the queen on contact; laying runs from 0.6× with no cue to 1.2× at
   full cue. A/B on 24 seeds: +4.4 ± 3.0 window ants, store +4 ± 4%, and winter
   stores still empty in 26/48 colonies, the same as without it. The stronger
-  `raise` arm (+30 ants) failed on empty stores. `node --test test/*.mjs` → 670
-  pass, 0 fail.
-- **Next: P2, minim workers** (docs/minim-workers-design.md). Design only; v1
-  (looks only) is waiting for a go-ahead.
+  `raise` arm (+30 ants) failed on empty stores.
+- **P2 v1 done: minim workers, looks only** (v0.119.0,
+  docs/minim-workers-design.md). Starting workers are drawn at 0.75 size and the
+  next 40 hatchlings grow to full size; the simulation never reads the size.
+  `node --test test/*.mjs` → 675 pass, 0 fail. v2 (size affects upkeep, carrying,
+  health, fighting) is optional and needs an A/B.
+- **Next:** nothing is in progress; the open items are in docs/open-items-todo.md.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.

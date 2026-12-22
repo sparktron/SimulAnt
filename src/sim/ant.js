@@ -180,6 +180,9 @@ export class Ant {
     this._cachedJobWorkFocus = 'forage';
     this.alive = true;
     this.role = role;
+    // Drawn size, 1 = full (v0.119.0 minims). Looks only: no simulation code may
+    // read it (docs/minim-workers-design.md).
+    this.bodySize = 1;
     this.stepCounter = 0;
     this._nurseIdleUntil = 0;  // nurse idle bout end (roles.js), transient
     this._restPhaseId = null;  // rest drift phase cache key (decisions.js), transient

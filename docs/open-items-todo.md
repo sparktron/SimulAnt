@@ -319,12 +319,11 @@ yet. Each needs a test, and anything that moves population needs an A/B.
   A/B on 24 seeds: +4.4 ± 3.0 window ants, store +4 ± 4%; winter stores empty
   as often as before (26/48 colonies). A version that only sped laying up gave +30 ants but emptied more
   stores, and did no better than a plain faster queen.
-- [ ] **P2: Minim workers in the first generation.** Design in
-  `docs/minim-workers-design.md`; nothing built. No run starts from a founding
-  queen: both colonies always start with 40 ants, and a queen alone raises no
-  brood. Proposal: treat the starting workers as the minims, drawn at 0.75 size,
-  with the next 40 hatchlings growing to full size. Looks only in v1; effects on
-  upkeep, carrying and health would need an A/B.
+- [x] **P2: Minim workers in the first generation.** v1, looks only, in v0.119.0:
+  the 36 starting workers are drawn at 0.75 size and the next 40 hatchlings grow
+  to full size (`docs/minim-workers-design.md`). Nothing in the simulation reads
+  the size. Optional v2: let size affect upkeep, carrying, health and fighting,
+  behind a switch, with an A/B that covers the early game.
 - [ ] **P3: Foraging temperature band.** v1 in v0.104.0: a daily sinusoidal
   surface temperature, and unladen foragers stay in outside 15–35 °C (see item
   14 for the A/B and sweep). Seasons added in v0.106.0,

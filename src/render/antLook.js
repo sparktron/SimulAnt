@@ -76,3 +76,24 @@ export function drawDigSpecks(ctx, ant, now) {
     ctx.fillRect(x - 0.12, y - 0.12, 0.24, 0.24);
   }
 }
+
+/** Small enough to call a minim: nearer the minim size (0.75) than full size. */
+export function isMinim(ant) {
+  return ant.role === 'worker' && ant.bodySize < 0.875;
+}
+
+/**
+ * Draws an ant through its skin at its body size, scaled about its tile centre.
+ * Cargo and the selection ring scale with it.
+ */
+export function drawAntAtSize(ctx, skin, ant, colony, options) {
+  const size = ant.bodySize ?? 1;
+  if (size === 1) { skin.drawAnt(ctx, ant, colony, options); return; }
+  const cx = ant.x + 0.5, cy = ant.y + 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(size, size);
+  ctx.translate(-cx, -cy);
+  skin.drawAnt(ctx, ant, colony, options);
+  ctx.restore();
+}

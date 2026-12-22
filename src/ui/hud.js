@@ -1,3 +1,4 @@
+import { isMinim } from '../render/antLook.js';
 import { formatClockStatus } from './broodClimate.js';
 
 export function updateHud(stats) {
@@ -34,7 +35,7 @@ export function updateHud(stats) {
   const cargo = ant?.carrying;
   setText('antInspector', ant
     ? [
-        [ant.role, ant.role === 'worker' && ant.workFocus].filter(Boolean).join(' · '),
+        [ant.role, isMinim(ant) && 'minim', ant.role === 'worker' && ant.workFocus].filter(Boolean).join(' · '),
         ant.state.toLowerCase().replaceAll('_', ' '),
         `Hunger ${Math.round(ant.hunger / ant.hungerMax * 100)}% · Health ${Math.round(ant.health / ant.healthMax * 100)}%`,
         `Age ${Math.round(ant.age).toLocaleString()} / ${ant.maxAge.toLocaleString()} ticks`,
