@@ -52,7 +52,7 @@ temperature. The table shows the current defaults.
 | `surfaceTempMeanC` | 22 | Daily mean surface temperature. |
 | `surfaceTempAmplitudeC` | 10 | Half the daily swing: 12 °C at midnight, 32 °C at noon. |
 | `forageMinTempC` | 13 | Below this, foragers stay in or go home (15 in v0.104.0). |
-| `forageMaxTempC` | 35 | Above this, the same. Not reached by the defaults. |
+| `forageMaxTempC` | 35 | Above this, the same. Reached around midsummer noon since seasons went on by default (v0.116.0). |
 
 With these defaults the band closes while the temperature is under 13 °C,
 which is about 14% of each day (about 140 ticks), centred on midnight. The
@@ -69,8 +69,8 @@ shows the short night is the version the colony absorbs.
   needs its own A/B.
 - **Nest temperature by depth.** Added in v0.107.0 with brood moved by
   temperature, off by default; see docs/nest-temperature-design.md.
-- **Rain and humidity.** Rain would close the band and wash trails; it needs a
-  weather state, which means save data.
+- **Rain and humidity.** Rain would close the band and wash trails. Designed in
+  `docs/rain-design.md`, with a seeded schedule that needs no save data.
 - **Rival differences.** Both colonies share one clock and one band.
 
 ## Risks

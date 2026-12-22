@@ -15,7 +15,10 @@
   next 40 hatchlings grow to full size; the simulation never reads the size.
   `node --test test/*.mjs` → 675 pass, 0 fail. v2 (size affects upkeep, carrying,
   health, fighting) is optional and needs an A/B.
-- **Next:** nothing is in progress; the open items are in docs/open-items-todo.md.
+- **P3 designed, not built:** the temperature band is done and closes the surface
+  23% of the year; what is left is rain (docs/rain-design.md). A small trial
+  showed that washing away surface scent does not strand ants.
+- **Next:** build P3 rain v1 if wanted; otherwise nothing is in progress and the open items are in docs/open-items-todo.md.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.
