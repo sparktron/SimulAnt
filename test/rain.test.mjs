@@ -18,8 +18,8 @@ const SOAKED = {
 
 const starts = (seed, days, config = RAIN) => Array.from({ length: days }, (_, day) => rainStartTick(day, config, seed));
 
-test('rain is off by default and the sanitizer keeps its keys', () => {
-  assert.equal(DEFAULTS.rainEnabled, false);
+test('rain is on by default and the sanitizer keeps its keys', () => {
+  assert.equal(DEFAULTS.rainEnabled, true);
   assert.equal(DEFAULTS.rainChancePerDay, 0.33);
   assert.equal(DEFAULTS.rainLengthTicks, 150);
   assert.equal(DEFAULTS.rainScentKeep, 0.95);
