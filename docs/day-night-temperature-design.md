@@ -70,7 +70,7 @@ shows the short night is the version the colony absorbs.
 - **Nest temperature by depth.** Added in v0.107.0 with brood moved by
   temperature, off by default; see docs/nest-temperature-design.md.
 - **Rain and humidity.** Rain closes the band and washes trails since v0.120.0,
-  off by default; see `docs/rain-design.md`. Humidity is not modelled.
+  on by default since v0.121.0; see `docs/rain-design.md`. Humidity is not modelled.
 - **Rival differences.** Both colonies share one clock and one band.
 
 ## Risks

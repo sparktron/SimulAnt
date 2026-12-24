@@ -1,8 +1,8 @@
 # Current Status
 
-**Updated:** 2026-12-22 · **Branch:** `master` · **Release:** `v0.120.0` · **Commit:** see `git log`
+**Updated:** 2026-12-23 · **Branch:** `master` · **Release:** `v0.121.0` · **Commit:** see `git log`
 
-## Active work and next steps — 2026-12-22
+## Active work and next steps — 2026-12-23
 
 - **P1 done: larval feedback is on by default** (v0.118.0, `queenLarvalFeedback`,
   docs/larval-feedback-design.md). Nurses fresh from feeding late larvae
@@ -15,17 +15,18 @@
   next 40 hatchlings grow to full size; the simulation never reads the size.
   `node --test test/*.mjs` → 675 pass, 0 fail. v2 (size affects upkeep, carrying,
   health, fighting) is optional and needs an A/B.
-- **P3 v1 built, off by default: rain** (v0.120.0, `rainEnabled`,
+- **P3 done: rain is on by default** (v0.121.0, `rainEnabled`,
   docs/rain-design.md). On about one day in three a 150-tick rain keeps unladen
-  foragers in and washes surface scent for both colonies. The schedule comes from
-  the run's seed, so saves are unchanged. RAIN button under World.
-  `node --test test/*.mjs` → 684 pass, 0 fail. Its effect on balance is not measured.
-- **Next:** the rain A/B (rule and commands in docs/rain-design.md) decides the
-  default. Other open items are in docs/open-items-todo.md.
+  foragers in and washes surface scent for both colonies. A/B on 24 seeds:
+  +1.5 ± 3.7 window ants, store +9 ± 3%, starvation not up, no queen deaths, and
+  stores empty in 28/48 colonies with or without it.
+  `node --test test/*.mjs` → 684 pass, 0 fail.
+- **Next:** nothing is in progress; the open items are in docs/open-items-todo.md.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.
-- **Open questions:** seasons cost is not monotone in amplitude (±2 costs −15,
+- **Open questions:** washing surface scent in rain raises the store by about 9%, reason
+  untested; seasons cost is not monotone in amplitude (±2 costs −15,
   ±6 costs −2 with `broodSeasonalTemp` off; untested guess: summer-noon heat
   closures cut predation). Predation deaths rise by 6.9 ± 3.1 per colony with
   larval feedback, unexplained.

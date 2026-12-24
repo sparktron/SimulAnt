@@ -1,6 +1,7 @@
 # Rain: the rest of the foraging temperature band (P3)
 
-**Status:** v1 built 2026-12-22 (v0.120.0), off by default. The A/B has not been run.
+**Status:** v1 built 2026-12-22 (v0.120.0). It passed its A/B and is on by
+default since v0.121.0 (2026-12-23).
 
 ## Idea
 
@@ -62,8 +63,8 @@ The schedule is in `src/sim/WorldClock.js` (`rainStartTick`, `isRaining`).
 `TickScheduler` sets `world.raining` each tick next to `clockTick`, and
 `World.updatePheromones` does the wash after the normal scent step.
 
-**v1: rain stops foraging and washes scent.** Behind `rainEnabled`, off by
-default until the A/B passes.
+**v1: rain stops foraging and washes scent.** Behind `rainEnabled`, on by
+default since v0.121.0.
 
 - **When it rains** is a pure function of seed, day and config: about one day in
   three has one 150-tick rain, starting at a random time. Each day's draw uses its
@@ -80,7 +81,7 @@ default until the A/B passes.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `rainEnabled` | false | Master switch |
+| `rainEnabled` | true | Master switch |
 | `rainChancePerDay` | 0.33 | Chance that a day has a rain |
 | `rainLengthTicks` | 150 | Length of a rain |
 | `rainScentKeep` | 0.95 | Share of surface scent left after each rainy tick |
@@ -105,7 +106,7 @@ In `test/rain.test.mjs`, plus the drawing in `test/surface-renderer.test.mjs`:
 - With `rainEnabled` false, the replay hash in `test/simulation-core.test.mjs` is
   unchanged.
 
-## A/B before turning it on
+## A/B rule, set before the run
 
 Seeds se1–se24, both colonies, 16,000 ticks, paired against rain off. Arms: v1;
 closing only; washing only. Turn it on by default only if all of these hold for v1:
@@ -118,20 +119,51 @@ closing only; washing only. Turn it on by default only if all of these hold for 
 
 ```bash
 node bench/seasons-ab.mjs . se1 16000 on '{"rainEnabled":true}' rain
+node bench/seasons-ab.mjs . se1 16000 on '{"rainEnabled":false}' dry
+node bench/seasons-ab.mjs . se1 16000 on '{"rainEnabled":true,"rainScentKeep":1}' close
+node bench/seasons-ab.mjs . se1 16000 washonly '{"rainEnabled":false}' wash
 ```
 
-The control is `on '{}' dry`. Closing only is `"rainScentKeep":1`. Washing only
-has no setting and needs a bench-only patch.
+## A/B results (v0.120.0 code, 24 seeds × 2 colonies × 4 arms)
 
-If it fails, try a lower chance per day before a shorter rain, since a short one
-ends before the surface clears.
+Means per colony over the second half of the run, and paired differences from
+`dry` ± SE over the 24 seed means:
+
+| | `dry` | `rain` (v1) | `close` | `wash` |
+|---|---|---|---|---|
+| window ants | 250.1 | +1.5 ± 3.7 | +0.2 ± 3.5 | +2.4 ± 2.4 |
+| final ants | 239.4 | +2.6 ± 5.8 | +2.0 ± 6.3 | +8.6 ± 4.5 |
+| window store | 2,550 | +228 ± 81 (+8.9%) | −2 ± 98 | +235 ± 90 (+9.2%) |
+| starvation deaths | 0.62 | −0.27 ± 0.26 | −0.23 ± 0.23 | −0.35 ± 0.18 |
+| predation deaths | 49.0 | +0.1 ± 3.4 | +2.6 ± 3.3 | −0.2 ± 2.8 |
+| colonies ever empty in the window | 28/48 | 28/48 | 29/48 | 26/48 |
+| colonies empty in any winter of the run | 30/48 | 31/48 | 28/48 | 27/48 |
+| queen deaths | 0 | 0 | 0 | 0 |
+
+| Check for v1 | Result |
+|---|---|
+| window ants no worse than −3 | pass, +1.5 (the SE of 3.7 does not exclude a loss of 3) |
+| starvation up by less than 1 per colony | pass, −0.27 |
+| no queen deaths | pass |
+| empty stores in at most 31 of 48 | pass, 28 |
+
+- **Empty stores** were counted over the window, as the 26 in the rule was; this
+  was fixed before the results were seen. Counted over winter only, v1 is at 31,
+  exactly the limit, against 30 dry. The dry arm gave 28 here, not 26; the
+  difference between the two benches was not traced.
+- **Rain costs little because it adds little closure.** It rained 4.0% of the
+  time, and the surface was closed 26.1% of the time instead of 23.0%.
+- **The bigger store comes from the wash, not the closure.** `wash` alone gives
+  the same gain and `close` none. Why is untested; a guess is that fresh searching
+  replaces trails to used-up food.
+- With rain off, results were identical to the commit before rain (seeds se1–se4).
 
 ## Risks
 
 - **Winter.** Stores already empty in about half of colonies, and winter is
-  already the most closed season. This is the likeliest reason to fail.
-- **Pheromone tuning.** The wash changes trail lifetime for a while. Record the
-  result in `docs/pheromone-strategy.md`.
+  already the most closed season. The A/B showed no clear change.
+- **Pheromone tuning.** The wash changes trail lifetime for a while. The
+  result is in `docs/pheromone-strategy.md`.
 - **The seed must reach the clock.** `SimulationCore` hands it to the world
   (`weatherSeed`) on reset and load. Code that builds a `World` by hand gets an
   empty seed.

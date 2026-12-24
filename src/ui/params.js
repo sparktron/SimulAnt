@@ -1094,8 +1094,8 @@ export function getDefaultConfig() {
     yearLengthDays: 8,
     seasonAmplitudeC: 6,  // v0.116.0: 6 (was 8)
     // Rain (v0.120.0, docs/rain-design.md): stops foraging and washes surface
-    // scent. Off by default until its A/B passes; needs day/night on.
-    rainEnabled: false,
+    // scent. On by default since v0.121.0 (A/B in the doc); needs day/night on.
+    rainEnabled: true,
     rainChancePerDay: 0.33,
     rainLengthTicks: 150,
     rainScentKeep: 0.95,
