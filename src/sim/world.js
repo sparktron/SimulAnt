@@ -454,6 +454,21 @@ export class World {
 
       Note: Stability requires 4D < 1 (i.e., D < 0.25); values >= 0.25 warn in console.
   */
+  // Local eraser and nest fill. Ordinary active lists tolerate zeroes and
+  // duplicate deposits. Harvest relies on a unique index even on a repaint.
+  clearPheromonesAt(cells) {
+    for (const idx of cells) {
+      this.toFood[idx] = this.toHome[idx] = this.danger[idx] = 0;
+      this.recruit[idx] = this.explored[idx] = this.harvest[idx] = 0;
+      if (this._rivalTrails) {
+        this._rivalTrails.food.values[idx] = this._rivalTrails.home.values[idx] = 0;
+      }
+    }
+    this._activeHarvest = this._activeHarvest.filter(idx => !cells.has(idx));
+    this.combatAlarms = this.combatAlarms.filter(a => !cells.has(this.index(a.x, a.y)));
+    this.markFieldsDirty();
+  }
+
   /**
    * Zeroes every pheromone field (both colonies' trails, danger, recruit,
    * explored, harvest), their double buffers and active lists, and any

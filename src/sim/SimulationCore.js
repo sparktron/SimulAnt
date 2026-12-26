@@ -1,3 +1,4 @@
+import { sanitizeTickConfig } from './core/SimulationTypes.js';
 /*
     Simulation orchestrator: owns all mutable state and tick pipeline.
 
@@ -75,6 +76,7 @@ export class SimulationCore {
     // samples (tick numbers restart at 0, so downloaded logs interleave two
     // runs) and peakPopulation carries over.
     this.stats = new ColonyStats();
+    this.rivalStats = new ColonyStats();
     this.world = new World(256, 256);
     this.world.weatherSeed = this.seed;
     const blackNestX = Math.floor(this.world.width * BLACK_NEST_X_FRACTION);
@@ -149,7 +151,7 @@ export class SimulationCore {
     const contestedFoodX = Math.floor(this.world.width / 2);
     this.spawnFoodCluster(contestedFoodX, Math.floor(this.world.nestY / 2), BOOT_RADIUS, BOOT_PELLETS);
     this.spawnFoodCluster(contestedFoodX, this.world.nestY - 25, BOOT_RADIUS, BOOT_PELLETS);
-    this.antLionSystem = new AntLionSystem(this.world, this.seed);
+    this.antLionSystem = new AntLionSystem(this.world, this.seed, [this.colony, this.rivalColony]);
     this.antLionSystem.populate();
     this.largePreySystem = this.#createLargePreySystem();
     this.predatorSystem = this.#createPredatorSystem();
@@ -162,9 +164,15 @@ export class SimulationCore {
    * Called by main loop and Step button; delegates to tick scheduler with
    * current config and shared mutable simulation arrays.
    */
-  update(config) {
+  update(config = {}) {
+    config = sanitizeTickConfig({
+      ...config,
+      largePreyEnabled: config.largePreyEnabled ?? true,
+      spiderEnabled: config.spiderEnabled ?? true,
+    });
     this.tick += 1;
     this.tickScheduler.runTick({
+      configIsSanitized: true,
       tick: this.tick,
       config,
       foodPellets: this.foodPellets,
@@ -181,23 +189,26 @@ export class SimulationCore {
     this.largePreySystem.update(config);
     this.antLionSystem.update([this.colony, this.rivalColony], config);
     this.predatorSystem.update(config);
+    this.combatSystem.reconcile();
+    this.largePreySystem.reconcileHolders();
 
     // Record stats every 30 ticks (~1 sim second). Passing the world lets
     // the snapshot include pheromone stats; otherwise the recorder still
     // works but pher fields are zero.
     if (this.tick % 30 === 0) {
       this.stats.record(this.tick, this.colony, this.world);
+      this.rivalStats.record(this.tick, this.rivalColony, this.world);
     }
   }
 
   /** Drops a beetle or caterpillar at a surface tile (replaces any already on the map). */
   dropLargePrey(x, y, config, kind = 'beetle') {
-    return this.largePreySystem.dropAt(x, y, config, kind);
+    return this.largePreySystem.dropAt(x, y, sanitizeTickConfig(config), kind);
   }
 
   /** Drops a live spider at a surface tile (replaces any already on the map). */
   dropSpider(x, y, config) {
-    return this.predatorSystem.dropAt(x, y, config);
+    return this.predatorSystem.dropAt(x, y, sanitizeTickConfig(config));
   }
 
   #createPredatorSystem() {
@@ -216,19 +227,17 @@ export class SimulationCore {
     return this.microEngine.getPatchState(x, y, this.foodPellets);
   }
 
-  spawnFoodCluster(centerX, centerY, radius = 8, count = 8) {
+  spawnFoodCluster(centerX, centerY, radius = 8, count = 8, rng = this.rng) {
     for (let i = 0; i < count; i += 1) {
-      const theta = this.rng.range(0, Math.PI * 2);
-      const r = this.rng.range(0, radius);
+      const theta = rng.range(0, Math.PI * 2);
+      const r = rng.range(0, radius);
       const x = Math.max(0, Math.min(this.world.width - 1, Math.round(centerX + Math.cos(theta) * r)));
       // Clamp strictly above the horizon row (y < nestY) so pellets can only
       // land in the surface band. Surface owns y <= nestY for rendering but
       // ants transiting the boundary row shouldn't stand on pellets that
       // also conceptually live in the nest's horizon strip.
       const y = Math.max(0, Math.min(this.world.nestY - 1, Math.round(centerY + Math.sin(theta) * r)));
-      if (!this.world.inBounds(x, y)) continue;
-      const idx = this.world.index(x, y);
-      if (this.world.terrain[idx] === TERRAIN.WALL) continue;
+      if (!this.world.isPassable(x, y)) continue;
       this.foodPellets.push(new FoodPellet(`pellet-${this.nextPelletId++}`, x, y, DEFAULT_PELLET_NUTRITION));
     }
   }
@@ -326,6 +335,19 @@ export class SimulationCore {
    * (terrain mutation, pellet mutation, dig-system rebuilds, queen reposition).
    */
   applyTool(tool, worldX, worldY, radius) {
+    let skipped = 0;
+    const occupied = new Set();
+    if (['wall', 'water', 'fill'].includes(tool)) {
+      const protect = ({ x, y }) => occupied.add(this.world.index(Math.round(x), Math.round(y)));
+      for (const c of [this.colony, this.rivalColony]) {
+        c.ants.filter(a => a.alive).forEach(protect);
+        if (c.queen.alive) protect(c.queen);
+        c.larvae.forEach(protect);
+        c.nestFoodPellets.forEach(protect);
+      }
+      [...this.nestEntrances, ...this.rivalNestEntrances, ...this.foodPellets,
+        ...this.largePreySystem.items, ...this.predatorSystem.predators].forEach(protect);
+    }
     switch (tool) {
       case 'food': {
         // Scale radius by 0.5 for food placement
@@ -333,47 +355,37 @@ export class SimulationCore {
         this.spawnFoodCluster(worldX, worldY, Math.max(2, scaledRadius * 2), Math.max(3, scaledRadius * 2));
         break;
       }
-      case 'wall': {
-        // Scale radius by 0.5 for terrain painting
-        const scaledRadius = radius * 0.5;
-        this.world.paintCircle(worldX, worldY, scaledRadius, (idx) => {
-          this.world.setTerrain(idx, TERRAIN.WALL);
-        });
-        break;
-      }
-      case 'water': {
-        // Scale radius by 0.5 for terrain painting
-        const scaledRadius = radius * 0.5;
-        this.world.paintCircle(worldX, worldY, scaledRadius, (idx) => {
-          this.world.setTerrain(idx, TERRAIN.WATER);
-        });
-        break;
-      }
+      case 'wall':
+      case 'water':
       case 'hazard': {
-        // Scale radius by 0.5 for terrain painting
-        const scaledRadius = radius * 0.5;
-        this.world.paintCircle(worldX, worldY, scaledRadius, (idx) => {
-          this.world.setTerrain(idx, TERRAIN.HAZARD);
+        const changed = new Set();
+        const terrain = { wall: TERRAIN.WALL, water: TERRAIN.WATER, hazard: TERRAIN.HAZARD }[tool];
+        this.world.paintCircle(worldX, worldY, radius * 0.5, (idx, _x, y) => {
+          if (y > this.world.nestY) return;
+          if (occupied.has(idx)) { skipped += 1; return; }
+          if (this.world.terrain[idx] !== terrain) {
+            this.world.setTerrain(idx, terrain);
+            changed.add(idx);
+          }
         });
+        this.world.clearPheromonesAt(changed);
         break;
       }
       case 'erase': {
         // Use full radius for erasing to be effective
         const erasedCells = new Set();
-        this.world.paintCircle(worldX, worldY, radius, (idx, x, y) => {
+        this.world.paintCircle(worldX, worldY, radius, (idx, _x, y) => {
+          if (y > this.world.nestY) return;
           this.world.setTerrain(idx, TERRAIN.GROUND);
           this.world.food[idx] = 0;
-          this.world.toFood[idx] = 0;
-          this.world.toHome[idx] = 0;
-          this.world.getTrail('food', 'red')[idx] = 0;
-          this.world.getTrail('home', 'red')[idx] = 0;
-          this.world.danger[idx] = 0;
-          erasedCells.add(`${x},${y}`);
+          erasedCells.add(idx);
         });
-        this.world.markFieldsDirty();
-        this.foodPellets = this.foodPellets.filter((pellet) => !erasedCells.has(`${pellet.x},${pellet.y}`));
-        this.largePreySystem.removeWhere((item) => erasedCells.has(`${item.x},${item.y}`));
-        this.predatorSystem.removeWhere((spider) => erasedCells.has(`${spider.x},${spider.y}`));
+        this.world.clearPheromonesAt(erasedCells);
+        const erased = ({ x, y }) => erasedCells.has(this.world.index(x, y));
+        this.foodPellets = this.foodPellets.filter(pellet => !erased(pellet));
+        this.#syncExternalState();
+        this.largePreySystem.removeWhere(erased);
+        this.predatorSystem.removeWhere(erased);
         break;
       }
       case 'dig':
@@ -387,7 +399,8 @@ export class SimulationCore {
         });
         this.world.markFieldsDirty();
         break;
-      case 'fill':
+      case 'fill': {
+        const filledCells = new Set();
         // Seal TUNNEL/CHAMBER terrain back to SOIL in the underground area.
         // Use full radius for effective filling (don't scale down).
         // Also clears pheromones from sealed cells so ants stop navigating there.
@@ -395,17 +408,16 @@ export class SimulationCore {
           if (y > this.world.nestY) {
             const t = this.world.terrain[idx];
             if (t === TERRAIN.TUNNEL || t === TERRAIN.CHAMBER) {
+              if (occupied.has(idx)) { skipped += 1; return; }
               this.world.setTerrain(idx, TERRAIN.SOIL);
-              this.world.toHome[idx] = 0;
-              this.world.toFood[idx] = 0;
-              this.world.getTrail('home', 'red')[idx] = 0;
-              this.world.getTrail('food', 'red')[idx] = 0;
-              this.world.danger[idx] = 0;
+              filledCells.add(idx);
             }
           }
         });
-        this.world.markFieldsDirty();
+        this.world.clearPheromonesAt(filledCells);
+        if (filledCells.size) for (const c of [this.colony, this.rivalColony]) c.trackIsolatedFood = true;
         break;
+      }
       case 'nest':
         this.world.setNest(worldX, worldY);
         this.colony.homeX = worldX;
@@ -432,6 +444,7 @@ export class SimulationCore {
       default:
         break;
     }
+    return { skipped };
   }
 
   /**
@@ -465,6 +478,7 @@ export class SimulationCore {
       colony.relocateEntombedAnts();
     }
     this.foodPellets = [];
+    this.#syncExternalState();
   }
 
   #starterEntrance(id, x) {
@@ -498,6 +512,7 @@ export class SimulationCore {
       rivalDigSystem: this.rivalDigSystem.serialize(),
       macro: this.macroEngine.serialize(),
       stats: this.stats.serialize(),
+      rivalStats: this.rivalStats.serialize(),
       combat: this.combatSystem.serialize(),
       antLions: this.antLionSystem.serialize(),
       largePrey: this.largePreySystem.serialize(),
@@ -578,7 +593,9 @@ export class SimulationCore {
     });
     this.foodEconomySystem.loadFromSerialized(data.foodEconomy);
     this.stats = new ColonyStats();
+    this.rivalStats = new ColonyStats();
     this.stats.loadFromSerialized(data.stats);
+    this.rivalStats.loadFromSerialized(data.rivalStats);
     this.#syncMacroHomeTerritory();
     this.#rebuildTickPipeline();
     this.tick = data.tick || 0;
@@ -653,7 +670,7 @@ export class SimulationCore {
     // seed-only behavior (sequence restarts), which is harmless and backward
     // compatible.
     if (data.rng) this.rng.restore(data.rng);
-    this.antLionSystem = new AntLionSystem(this.world, this.seed);
+    this.antLionSystem = new AntLionSystem(this.world, this.seed, [this.colony, this.rivalColony]);
     if (data.antLions) this.antLionSystem.load(data.antLions);
     else this.antLionSystem.populate();
     this.antLionSystem.relinkPrey([this.colony, this.rivalColony]);
@@ -662,6 +679,15 @@ export class SimulationCore {
     this.largePreySystem.relinkHolders();
     this.predatorSystem = this.#createPredatorSystem();
     if (data.predators) this.predatorSystem.load(data.predators);
+    this.#syncExternalState();
+  }
+
+  #syncExternalState() {
+    this.microEngine.setExternalState({
+      foodPellets: this.foodPellets,
+      nestEntrances: this.nestEntrances,
+      rivalNestEntrances: this.rivalNestEntrances,
+    });
   }
 
   #syncMacroHomeTerritory() {

@@ -915,6 +915,12 @@ export function joinLargePrey(ant, world, colony, rng, config, context) {
   return null;
 }
 
+// Alarm flight and attack must agree on the smaller group needed once hurt.
+function spiderQuorum(spider, config) {
+  const quorum = config.spiderQuorum ?? PREDATOR_DEFAULTS.spiderQuorum;
+  return spider.health < spider.maxHealth ? Math.min(quorum, 2) : quorum;
+}
+
 /**
  * A surface forager that can see a spider joins the fight only when enough of
  * its nestmates are around it (PredatorSystem counts them in `spider.crowd`);
@@ -923,15 +929,13 @@ export function joinLargePrey(ant, world, colony, rng, config, context) {
  */
 export function joinSpiderFight(ant, world, colony, rng, config, context) {
   if (context.inNest || ant.workFocus !== 'forage' || vitals.isLowHealth(ant)) return null;
-  const quorum = config.spiderQuorum ?? PREDATOR_DEFAULTS.spiderQuorum;
   const radius = config.spiderSightRadius ?? PREDATOR_DEFAULTS.spiderSightRadius;
   for (const spider of world.predators ?? []) {
     const dx = spider.x - ant.x;
     const dy = spider.y - ant.y;
     if (dx * dx + dy * dy > radius * radius) continue;
     const inContact = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
-    // Once blood is drawn, two nestmates are enough to keep the fight going.
-    const needed = spider.health < spider.maxHealth ? Math.min(quorum, 2) : quorum;
+    const needed = spiderQuorum(spider, config);
     if (!(inContact && ant.state === 'ATTACK') && (spider.crowd[colony.id] ?? 0) < needed) continue;
     if (!world.hasClearFoodSight(ant.x, ant.y, spider.x, spider.y)) continue;
     ant.failedSurfaceFoodSearchTicks = 0;
@@ -972,7 +976,7 @@ export function answerSpiderAlarm(ant, world, colony, rng, config, context) {
     }
     if (ant.role !== 'worker' || ant.workFocus !== 'forage') continue;
     const sight = config.spiderSightRadius ?? PREDATOR_DEFAULTS.spiderSightRadius;
-    const quorum = config.spiderQuorum ?? PREDATOR_DEFAULTS.spiderQuorum;
+    const quorum = spiderQuorum(spider, config);
     if (distance2 > sight * sight || (spider.crowd[colony.id] ?? 0) >= quorum) continue;
     if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && ant.state === 'ATTACK') continue;
     // Away from the spider, a few steps at a time.

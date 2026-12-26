@@ -20,6 +20,7 @@ export class TickScheduler {
       foodPellets,
       nestEntrances,
       rivalNestEntrances,
+      configIsSanitized = false,
     } = context;
     if (!Number.isInteger(tick) || tick <= 0) {
       throw new Error(`TickScheduler expected positive integer tick, received: ${tick}`);
@@ -37,6 +38,6 @@ export class TickScheduler {
     }
     this.macroEngine.update({ tick, config });
     this.microEngine.setExternalState({ foodPellets, nestEntrances, rivalNestEntrances });
-    this.microEngine.update({ tick, config });
+    this.microEngine.update({ tick, config, ...(configIsSanitized ? { configIsSanitized: true } : {}) });
   }
 }

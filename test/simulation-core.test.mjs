@@ -697,7 +697,8 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
 
   for (let i = 0; i < 360; i += 1) sim.update(config);
 
-  const replayHash = hashString(JSON.stringify(sim.serialize({})));
+  // The new rival telemetry counters do not participate in simulation decisions.
+  const replayHash = hashString(JSON.stringify(sim.serialize({}), (key, value) => key === 'rivalStats' ? undefined : value));
   // v0.60.0: rival work parity, excavation, and aggression from master,
   // plus seeded ant-lion predation and persisted predator lifecycle.
   // v0.62.0: timed duels, both colonies hunting, enemySeekBias soldier raids.
@@ -749,7 +750,7 @@ test('ant sense choose apply phases preserve the captured replay baseline', () =
   // With queenLarvalFeedback false the hash is still 4090300210.
   // v0.119.0: workers gain a drawn bodySize (minims). Behaviour is unchanged:
   // with that field stripped from the save the hash is still 319630137.
-  const withoutSize = JSON.stringify(sim.serialize({}), (key, value) => (key === 'bodySize' ? undefined : value));
+  const withoutSize = JSON.stringify(sim.serialize({}), (key, value) => (key === 'bodySize' || key === 'rivalStats' ? undefined : value));
   assert.equal(hashString(withoutSize), 319630137);
   assert.equal(replayHash, 1595433375);
 });
@@ -935,4 +936,199 @@ test('clearWorld drops dug entrances, nest pellets of both colonies, and entombe
     }
   }
   assert.equal(world.harvest[world.index(10, 10)], 0, 'harvest field cleared');
+});
+
+test('food clusters skip impassable water but still allow passable hazards', () => {
+  const sim = new SimulationCore('food-in-water');
+  const before = sim.foodPellets.length;
+  sim.applyTool('water', 20, 20, 2);
+  sim.spawnFoodCluster(20, 20, 0, 3);
+  assert.equal(sim.foodPellets.length, before);
+  sim.applyTool('hazard', 20, 20, 2);
+  sim.spawnFoodCluster(20, 20, 0, 3);
+  assert.equal(sim.foodPellets.length, before + 3);
+});
+
+for (const tool of ['erase', 'fill']) {
+  test(`${tool} clears local signals and allows fresh harvest without double decay`, () => {
+    const sim = new SimulationCore('tool-signals');
+    const { world } = sim;
+    const x = world.nestX;
+    const y = tool === 'fill' ? world.nestY + 3 : world.nestY - 10;
+    const idx = world.index(x, y);
+    const other = world.index(x + 5, y);
+    for (const tx of [x, x + 5]) {
+      world.depositRecruit(world.index(tx, y), 1);
+      world.depositExplored(world.index(tx, y), 1);
+      world.paintHarvest(tx, y, 0, 1, 2);
+      world.depositCombatAlarm(tx, y, 10);
+    }
+    sim.applyTool(tool, x, y, 1);
+    for (const field of [world.recruit, world.explored, world.harvest]) {
+      assert.equal(field[idx], 0);
+      assert.equal(field[other], 1);
+    }
+    assert.deepEqual(world.combatAlarms.map(a => a.x), [x + 5]);
+    world.paintHarvest(x, y, 0, 1, 2);
+    world.updatePheromones(getDefaultConfig(), 1);
+    assert.ok(world.harvest[other] < 1 && world.harvest[other] > 0);
+    assert.equal(world.harvest[idx], world.harvest[other]);
+  });
+}
+
+test('surface brush edges leave the underground shaft and its scent intact', () => {
+  for (const tool of ['wall', 'water', 'hazard', 'erase']) {
+    const sim = new SimulationCore('brush-edge');
+    const { world } = sim;
+    const idx = world.index(world.nestX, world.nestY + 1);
+    assert.equal(world.terrain[idx], TERRAIN.TUNNEL);
+    world.depositToHome(idx, 1);
+    sim.applyTool(tool, world.nestX, world.nestY - 1, 6);
+    assert.equal(world.terrain[idx], TERRAIN.TUNNEL, tool);
+    assert.equal(world.toHome[idx], 1, tool);
+  }
+});
+
+test('both colonies report occupancy before the first tick of a fresh or restored game', () => {
+  const sim = new SimulationCore('initial-occupancy');
+  const restored = new SimulationCore('copy');
+  restored.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  for (const run of [sim, restored]) {
+    for (const colony of [run.colony, run.rivalColony]) {
+      for (const { x, y } of colony.ants) {
+        const expected = colony.ants.filter(ant => ant.alive && ant.x === x && ant.y === y).length;
+        assert.equal(colony.countAntsAt(x, y), expected);
+      }
+    }
+  }
+});
+
+test('wall and water brushes skip food, live prey and the entrance', () => {
+  const sim = new SimulationCore('occupied-brush');
+  sim.clearWorld();
+  const c = getDefaultConfig();
+  sim.spawnFoodCluster(20, 20, 0, 1);
+  sim.dropLargePrey(20, 20, c);
+  sim.dropSpider(20, 20, c);
+  assert.ok(sim.applyTool('water', 20, 20, 2).skipped);
+  assert.equal(sim.world.terrain[sim.world.index(20, 20)], TERRAIN.GROUND);
+  const e = sim.nestEntrances[0];
+  assert.ok(sim.applyTool('wall', e.x, e.y, 2).skipped);
+  assert.ok(sim.world.isPassable(e.x, e.y));
+  const copy = new SimulationCore('other');
+  copy.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  assert.equal(copy.foodPellets.length, sim.foodPellets.length);
+  assert.equal(copy.world.largePrey.length, 1);
+  assert.equal(copy.world.predators.length, 1);
+});
+
+test('post-fill sealed food is retained and cannot be consumed until reconnected', () => {
+  const sim = new SimulationCore('sealed-pantry');
+  const c = sim.colony;
+  c.consumeFromStore(c.foodStored);
+  assert.equal(c.depositPellet(40, c.homeX - 4, c.homeY + 7), 40);
+  const pellet = c.nestFoodPellets[0];
+  const { x, y } = pellet;
+  // Keep the pantry tile but sever every adjacent walking edge.
+  c.ants = [];
+  c.rebuildAntGridFromAnts();
+  c.queen.x = x + 3;
+  c.queen.y = y;
+  assert.ok(sim.world.isPassable(c.queen.x, c.queen.y));
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      sim.applyTool('fill', x + dx, y + dy, 0);
+    }
+  }
+  assert.equal(c.getAccessibleStoredFood(), 0);
+  assert.equal(c.consumeFromStore(40), 0);
+  assert.equal(c.foodStored, 40);
+  const copy = new SimulationCore('other');
+  copy.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  assert.equal(copy.colony.consumeFromStore(40), 0);
+  sim.applyTool('dig', x, y, 2);
+  assert.equal(c.getAccessibleStoredFood(), 40);
+  assert.equal(c.consumeFromStore(40), 40);
+  assert.equal(c.foodStored, 0);
+});
+
+test('finite pellet supply makes no automatic drops and seasonal supply uses its own seeded stream', () => {
+  const a = new SimulationCore('habitat'), b = new SimulationCore('habitat');
+  a.clearWorld(); b.clearWorld();
+  const base = { ...getDefaultConfig(), foodRespawnCooldownTicks: 10 };
+  a.foodEconomySystem.update({ tick: 10, config: { ...base, foodSupplyMode: 1 }, foodPellets: a.foodPellets });
+  assert.equal(a.foodPellets.length, 0);
+  const before = a.rng.snapshot();
+  b.colony.foodStored = 10000;
+  b.rivalColony.foodStored = 10000;
+  for (const sim of [a, b]) {
+    sim.foodEconomySystem.update({ tick: 10, config: { ...base, foodSupplyMode: 2 }, foodPellets: sim.foodPellets });
+  }
+  assert.ok(a.foodPellets.length > 0);
+  assert.deepEqual(a.foodPellets, b.foodPellets);
+  assert.deepEqual(a.rng.snapshot(), before);
+});
+
+test('external casualty promotes a surviving combatant and retains timer across load', () => {
+  const sim = new SimulationCore('duel-reconcile');
+  sim.clearWorld();
+  const c = getDefaultConfig();
+  const [lead, joiner] = sim.colony.ants.filter(a => a.role === 'soldier');
+  const [opponent] = sim.rivalColony.ants.filter(a => a.role === 'soldier');
+  assert.ok(lead && joiner && opponent);
+  sim.colony.ants = [lead, joiner];
+  sim.rivalColony.ants = [opponent];
+  for (const [ant, x] of [[lead, 20], [joiner, 22], [opponent, 21]]) { ant.x = x; ant.y = 20; }
+  sim.colony.rebuildAntGridFromAnts(); sim.rivalColony.rebuildAntGridFromAnts();
+  sim.combatSystem.resolve(sim.colony, sim.rivalColony, c);
+  assert.equal(sim.combatSystem.activeDuelCount, 1);
+  const duel = sim.combatSystem.duels[0];
+  assert.equal(duel.blackExtras.length, 1);
+  const previous = duel.ticksLeft;
+  duel.black.alive = false;
+  sim.colony.removeDeadAnts();
+  // A legacy snapshot had the stale lead ID.
+  const legacy = JSON.parse(JSON.stringify(sim.serialize({})));
+  sim.combatSystem.reconcile();
+  const copy = new SimulationCore('other');
+  copy.loadFromSerialized(legacy);
+  assert.deepEqual(copy.combatSystem.serialize(), sim.combatSystem.serialize());
+  assert.equal(copy.combatSystem.duels[0].ticksLeft, previous);
+  const canonical = new SimulationCore('canonical');
+  canonical.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  for (let i = 0; i < 200; i++) { canonical.update(c); copy.update(c); }
+  assert.deepEqual(copy.serialize({}), canonical.serialize({}));
+});
+
+test('experimental larval-only feeding reserves nutrition consumption for stages 2 and 3', () => {
+  const sim = new SimulationCore('feeding-stages');
+  const c = sim.colony;
+  const x = c.queen.x, y = c.queen.y;
+  c.larvae = [1, 2, 3, 4].map(stage => ({ stage, progress: 0, x, y, nutrition: 2 }));
+  c.queen.brood = 4;
+  const config = { ...getDefaultConfig(), larvalOnlyFeeding: 1, broodTemperatureEnabled: false,
+    queenLayingMinHealth: 1, queenEggTicks: 100, broodDevelopmentNutrition: 24 };
+  sim.update(config);
+  assert.equal(c.larvae[0].nutrition, 2);
+  assert.equal(c.larvae[3].nutrition, 2);
+  assert.ok(c.larvae[1].nutrition < 2 && c.larvae[2].nutrition < 2);
+  assert.ok(c.larvae.every(l => l.progress > 0));
+  c.larvae[0].nutrition = 0;
+  c.larvae[3].nutrition = 0;
+  assert.equal(c.findHungryLarvaAt(x, y), null);
+  c.larvae[1].nutrition = 0;
+  assert.equal(c.findHungryLarvaAt(x, y), c.larvae[1]);
+});
+
+test('both colonies produce rolling telemetry and preserve their aggregate counters on reload', () => {
+  const sim = new SimulationCore('dual-telemetry');
+  const config = getDefaultConfig();
+  for (let i = 0; i < 30; i++) sim.update(config);
+  assert.equal(sim.stats.getLatest().tick, 30);
+  assert.equal(sim.rivalStats.getLatest().tick, 30);
+  assert.equal(sim.rivalStats.getLatest().population, sim.rivalColony.ants.length);
+  const copy = new SimulationCore('other');
+  copy.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  assert.deepEqual(copy.rivalStats.serialize(), sim.rivalStats.serialize());
 });

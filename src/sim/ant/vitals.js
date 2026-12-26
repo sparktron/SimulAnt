@@ -324,3 +324,18 @@ export function consumeRecoveryMeal(ant, colony, pellet, config) {
   if (pellet.nutrition - consumed <= 1e-6) colony.removePelletById(pellet.id);
   else pellet.nutrition -= consumed;
 }
+
+
+// Holders paid their idle vitals earlier in the tick. Charge only the
+// incremental motion and load cost, without a second aging or regen pass.
+export function chargeHaulMovement(ant, colony, config) {
+  const dt = config.tickSeconds || 1 / 30;
+  ant.hunger = Math.max(0, ant.hunger - Math.max(0, ant.hungerDrainRates.move
+    - ant.hungerDrainRates.idle + (config.carryingHungerDrainRate ?? 0)) * dt);
+  ant.health = Math.max(0, ant.health - Math.max(0, (config.healthWorkMoveDrainRate ?? 0)
+    - (config.healthWorkIdleDrainRate ?? 0) + (config.healthWorkCarryDrainRate ?? 0)) * dt);
+  if (ant.health <= 0) {
+    ant.alive = false;
+    colony.recordDeath(deathCause(ant));
+  }
+}

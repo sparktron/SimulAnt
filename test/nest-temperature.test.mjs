@@ -112,7 +112,9 @@ function stageDepths(config, seed = 'nt-brood') {
 }
 
 test('full simulation: nurses move eggs and pupae too, and keep pupae warmer than eggs', () => {
-  const d = stageDepths({ ...ON, broodTempOwnTrips: true });
+  // Isolate thermal sorting from predator casualties and hauling work. The
+  // next full-simulation test still exercises the normal prey/predator settings.
+  const d = stageDepths({ ...ON, broodTempOwnTrips: true, largePreyEnabled: false, spiderEnabled: false });
   const f = (v) => v.toFixed(1);
   assert.ok(d.night1 > d.afternoon1 + 2, `eggs: night ${f(d.night1)}, afternoon ${f(d.afternoon1)}`);
   assert.ok(d.night4 > d.afternoon4 + 5, `pupae: night ${f(d.night4)}, afternoon ${f(d.afternoon4)}`);

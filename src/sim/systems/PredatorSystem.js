@@ -207,12 +207,14 @@ export class PredatorSystem {
           adjacent.push([ant, colony]);
           if (ant.state === 'ATTACK') fighters.push(ant);
         }
-        if (ant.id === spider.targetId && colony.id === spider.targetColonyId) {
+        const tracked = ant.id === spider.targetId && colony.id === spider.targetColonyId;
+        if (ant.trappedBy || ant.inDuel || (!tracked && d2 >= nearestDistance)) continue;
+        if (!this.world.hasClearFoodSight(spider.x, spider.y, ant.x, ant.y)) continue;
+        if (tracked) {
           target = ant;
           targetColony = colony;
         }
-        if (ant.trappedBy || ant.inDuel || d2 >= nearestDistance) continue;
-        if (!this.world.hasClearFoodSight(spider.x, spider.y, ant.x, ant.y)) continue;
+        if (d2 >= nearestDistance) continue;
         nearest = ant;
         nearestColony = colony;
         nearestDistance = d2;
@@ -257,6 +259,7 @@ export class PredatorSystem {
     if (!target && nearest) {
       target = nearest;
       targetColony = nearestColony;
+      spider.lostTicks = 0;
       spider.targetId = target.id;
       spider.targetColonyId = targetColony.id;
     }
@@ -267,18 +270,19 @@ export class PredatorSystem {
       this.#maybeWander(spider);
       return;
     }
-    spider.lostTicks = 0;
     spider.state = 'CHASE';
-    spider.moveProgress += settings.spiderChaseSpeed;
-    let stuck = false;
-    while (spider.moveProgress >= 1) {
-      spider.moveProgress -= 1;
+    // Keep fractional speed, but discard unused whole steps on contact or
+    // obstruction. Older saves may already have banked whole steps.
+    const budget = (spider.moveProgress % 1) + settings.spiderChaseSpeed;
+    spider.moveProgress = budget % 1;
+    for (let step = 0; step < Math.floor(budget); step += 1) {
       if (Math.abs(target.x - spider.x) <= 1 && Math.abs(target.y - spider.y) <= 1) break;
-      if (!this.#stepToward(spider, target.x, target.y)) { stuck = true; break; }
-    }
-    if (stuck) {
-      spider.lostTicks += 1;
-      if (spider.lostTicks > GIVE_UP_TICKS) this.#standDown(spider);
+      if (!this.#stepToward(spider, target.x, target.y)) {
+        spider.lostTicks += 1;
+        if (spider.lostTicks > GIVE_UP_TICKS) this.#standDown(spider);
+        break;
+      }
+      spider.lostTicks = 0;
     }
   }
 

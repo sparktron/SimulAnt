@@ -228,6 +228,7 @@ export class Colony {
     this._virtualFoodInitial = bootstrapFood; // baseline for HUD "bootstrap remaining" indicator
 
     this.syncQueenPositionToNest(this.homeX, this.homeY);
+    this.rebuildAntGridFromAnts();
   }
 
   #spawnNearNest(role) {
@@ -300,6 +301,7 @@ export class Colony {
   update(config) {
     this._updateCounter += 1;
     this.#setBroodClimate(config);
+    this._larvalOnlyFeeding = config.larvalOnlyFeeding === 1 || config.larvalOnlyFeeding === true;
     if (this.corpses.length > 0) this.corpses = this.corpses.filter(corpse => corpse.expiresAt > this._updateCounter);
     // Scale food store target with colony size: ~5 nutrition per ant as a
     // rolling buffer. Foragers work until the store reaches 90% of this,
@@ -492,7 +494,7 @@ export class Colony {
   // ones underfed for at least `minUnderfedTicks`.
   #broodWithin(x, y, radius, minUnderfedTicks) {
     for (const larva of this.larvae) {
-      if (larva.stage > 4 || (larva.malnourishmentTicks ?? 0) < minUnderfedTicks) continue;
+      if (!this.#broodFeeds(larva) || (larva.malnourishmentTicks ?? 0) < minUnderfedTicks) continue;
       if (larva.carriedBy != null || !this.isChamberTile(larva.x, larva.y)) continue;
       // Walking distance is never shorter than the straight line: skip far
       // larvae before building (and evicting) a destination field.
@@ -593,6 +595,7 @@ export class Colony {
     if (transferRate <= 0) return;
     const dt = config.tickSeconds || BASE_TICK_SECONDS;
     const maxTransferThisTick = transferRate * dt;
+    const used = config.exclusiveFoodContacts ? new Set() : null;
     const donorMinFraction = Math.max(0, Math.min(1, config.trophallaxisDonorMinHungerFraction ?? 0.6));
     const recipientMaxFraction = Math.max(0, Math.min(1, config.trophallaxisRecipientMaxHungerFraction ?? 0.4));
     const holdMin = Math.max(0, Math.floor(config.trophallaxisHoldMinTicks ?? 3));
@@ -605,12 +608,12 @@ export class Colony {
     let built = false;
     for (let i = 0; i < this.ants.length; i += 1) {
       const recipient = this.ants[i];
-      if (!recipient.alive) continue;
+      if (!recipient.alive || (used && !this.#foodContactAvailable(recipient, used))) continue;
       const recipientThreshold = recipient.hungerMax * recipientMaxFraction;
       if (recipient.hunger >= recipientThreshold) continue;
       if (!built) {
         if (!buckets.build(this.ants, this.world.width, this.world.height, isAlive)) {
-          this.#runTrophallaxisByKey(i, maxTransferThisTick, donorMinFraction, recipientMaxFraction, holdMin, holdMax);
+          this.#runTrophallaxisByKey(i, maxTransferThisTick, donorMinFraction, recipientMaxFraction, holdMin, holdMax, used);
           return;
         }
         built = true;
@@ -624,7 +627,7 @@ export class Colony {
         for (let dy = -1; dy <= 1; dy += 1) {
           for (let j = buckets.first(recipient.x + dx, recipient.y + dy); j >= 0; j = next[j]) {
             const candidate = members[j];
-            if (candidate === recipient || !candidate.alive) continue;
+            if (candidate === recipient || !candidate.alive || (used && !this.#foodContactAvailable(candidate, used))) continue;
             const donorThreshold = candidate.hungerMax * donorMinFraction;
             if (candidate.hunger <= donorThreshold) continue;
             const spare = candidate.hunger - donorThreshold;
@@ -642,8 +645,14 @@ export class Colony {
       if (transfer <= 0) continue;
       bestDonor.hunger -= transfer;
       recipient.hunger += transfer;
+      if (used) { used.add(bestDonor); used.add(recipient); }
       this.#beginFeedHold(bestDonor, recipient, holdMin, holdMax);
     }
+  }
+
+  #foodContactAvailable(ant, used) {
+    return !used.has(ant) && !ant.inDuel && !ant.trappedBy && !ant.haulingPreyId
+      && !(ant._feedHoldLeft > 0) && !(ant._feedCooldown > 0);
   }
 
   // v0.97.0: underground feeders stop face to face for a few ticks (the
@@ -665,7 +674,7 @@ export class Colony {
   }
 
   // The pre-v0.83.9 keyed scan, from recipient index `start` on.
-  #runTrophallaxisByKey(start, maxTransferThisTick, donorMinFraction, recipientMaxFraction, holdMin = 0, holdMax = 0) {
+  #runTrophallaxisByKey(start, maxTransferThisTick, donorMinFraction, recipientMaxFraction, holdMin = 0, holdMax = 0, used = null) {
     const locMap = new Map();
     for (let i = 0; i < this.ants.length; i += 1) {
       const ant = this.ants[i];
@@ -681,7 +690,7 @@ export class Colony {
 
     for (let i = start; i < this.ants.length; i += 1) {
       const recipient = this.ants[i];
-      if (!recipient.alive) continue;
+      if (!recipient.alive || (used && !this.#foodContactAvailable(recipient, used))) continue;
       const recipientThreshold = recipient.hungerMax * recipientMaxFraction;
       if (recipient.hunger >= recipientThreshold) continue;
 
@@ -693,7 +702,7 @@ export class Colony {
           if (!bucket) continue;
           for (let b = 0; b < bucket.length; b += 1) {
             const candidate = bucket[b];
-            if (candidate === recipient || !candidate.alive) continue;
+            if (candidate === recipient || !candidate.alive || (used && !this.#foodContactAvailable(candidate, used))) continue;
             const donorThreshold = candidate.hungerMax * donorMinFraction;
             if (candidate.hunger <= donorThreshold) continue;
             const spare = candidate.hunger - donorThreshold;
@@ -711,6 +720,7 @@ export class Colony {
       if (transfer <= 0) continue;
       bestDonor.hunger -= transfer;
       recipient.hunger += transfer;
+      if (used) { used.add(bestDonor); used.add(recipient); }
       this.#beginFeedHold(bestDonor, recipient, holdMin, holdMax);
     }
   }
@@ -746,7 +756,7 @@ export class Colony {
 
     const minLayHealthFraction = config.queenLayingMinHealth ?? 0.2;
     const canLay = healthFraction >= minLayHealthFraction
-      && this.foodStored >= config.queenEggFoodCost;
+      && this.getAccessibleStoredFood() >= config.queenEggFoodCost;
 
     if (canLay) {
       const fedFraction = this.queen.hunger / this.queen.hungerMax;
@@ -793,7 +803,7 @@ export class Colony {
     const fullRatio = config.queenLayingStoreRatio ?? 1;
     if (!(fullRatio > 0)) return 1;
     const target = Math.max(1, this.foodStoreTarget);
-    return Math.max(0, Math.min(1, this.foodStored / (target * fullRatio)));
+    return Math.max(0, Math.min(1, this.getAccessibleStoredFood() / (target * fullRatio)));
   }
 
   /**
@@ -843,6 +853,10 @@ export class Colony {
       Keeping this phase independent lets surviving brood hatch into workers
       that may recover a queenless colony through succession.
   */
+  #broodFeeds(larva) {
+    return this._larvalOnlyFeeding ? larva.stage === 2 || larva.stage === 3 : larva.stage <= 4;
+  }
+
   #updateBrood(config) {
     const dt = config.tickSeconds || BASE_TICK_SECONDS;
 
@@ -865,6 +879,13 @@ export class Colony {
     const stageSeconds = gestationSeconds / 4;
 
     const broodStarvationTicks = config.broodStarvationTicks ?? 600;
+    const oophagyDelayTicks = config.oophagyDelayTicks ?? 120;
+    // Capture the preceding tick's larval demand before mutating brood. In
+    // stage-specific mode at most one nearby egg is recycled per tick.
+    const hungryLarvae = this._larvalOnlyFeeding
+      ? this.larvae.filter(l => this.#broodFeeds(l) && (l.malnourishmentTicks ?? 0) >= oophagyDelayTicks)
+      : [];
+    let recycledEgg = false;
 
     // Progress each larva through stages
     for (let i = this.larvae.length - 1; i >= 0; i -= 1) {
@@ -902,7 +923,8 @@ export class Colony {
         ? broodDevelopmentFactor(this.broodTempAt(larva.y), this._broodClimate.config, broodStageOptimum(larva.stage, this._broodClimate.config))
         : 1;
       const requestedProgress = Math.min(stageSeconds - larva.progress, dt * (1 - this.larvaeCrowding * 0.4) * climateFactor);
-      const requested = Math.max(0, requestedProgress * nutritionPerSecond);
+      const requested = this.#broodFeeds(larva)
+        ? Math.max(0, requestedProgress * nutritionPerSecond * (this._larvalOnlyFeeding ? 2 : 1)) : 0;
       const eaten = Math.min(requested, larva.nutrition ?? 0);
       if (eaten > 0) {
         larva.nutrition -= eaten;
@@ -926,8 +948,11 @@ export class Colony {
       // Later-stage larvae (more sunk cost) are left to the slower starvation
       // path below, matching the real-world preference to protect more mature
       // brood first.
-      const oophagyDelayTicks = config.oophagyDelayTicks ?? 120;
-      if (larva.stage === 1 && severelyUnderfed && larva.malnourishmentTicks >= oophagyDelayTicks) {
+      const recycle = this._larvalOnlyFeeding
+        ? !recycledEgg && hungryLarvae.some(l => Math.hypot(l.x - larva.x, l.y - larva.y) <= (config.nurseBroodSensingRadius ?? 20))
+        : severelyUnderfed && larva.malnourishmentTicks >= oophagyDelayTicks;
+      if (larva.stage === 1 && recycle) {
+        recycledEgg = true;
         this.larvae.splice(i, 1);
         this.queen.brood -= 1;
         const invested = (larva.eggNutrition ?? 0) + (larva.nutritionEaten ?? 0) + (larva.nutrition ?? 0);
@@ -949,6 +974,11 @@ export class Colony {
       if (larva.progress >= stageSeconds - 1e-9) {
         larva.progress -= stageSeconds;
         larva.stage += 1;
+        if (this._larvalOnlyFeeding && larva.stage === 4 && larva.nutrition > 0) {
+          this.foodStored += larva.nutrition;
+          this._foodLedgerAdjustment += larva.nutrition;
+          larva.nutrition = 0;
+        }
 
         // Stage 5 means time to hatch. If antCap is full, retain this mature
         // non-feeding hatchling and retry on later ticks.
@@ -1053,7 +1083,7 @@ export class Colony {
 
     const breederDelay = config.queenSuccessionBreederDelayTicks ?? 30;
     const breederCost = config.queenSuccessionBreederFoodCost ?? 20;
-    if (elapsed >= breederDelay && this.foodStored >= breederCost) {
+    if (elapsed >= breederDelay && this.getAccessibleStoredFood() >= breederCost) {
       const heirIdx = this.ants.findIndex((ant) => ant.alive && !ant.inDuel && !ant.trappedBy && !ant.haulingPreyId && ant.role === 'breeder'
         && ant.health >= minHealth && this.world.isUndergroundTile(ant.x, ant.y));
       if (heirIdx !== -1) {
@@ -1066,7 +1096,7 @@ export class Colony {
 
     if (elapsed < (config.queenSuccessionDelayTicks ?? 150)) return;
     const cost = config.queenSuccessionFoodCost ?? 60;
-    if (this.foodStored < cost) return; // can't afford the royal-jelly investment yet
+    if (this.getAccessibleStoredFood() < cost) return; // can't afford the royal-jelly investment yet
 
     // An ant locked in a duel is not eligible: CombatSystem still holds it, so
     // promoting it would leave a ghost duelist that is later counted as a
@@ -1594,7 +1624,7 @@ export class Colony {
     const candOrder = this._larvaCandOrder ??= [];
     let n = 0;
     for (const larva of this.larvae) {
-      if (larva.stage > 4 || (larva.nutrition ?? 0) >= 1 || larva.carriedBy != null
+      if (!this.#broodFeeds(larva) || (larva.nutrition ?? 0) >= 1 || larva.carriedBy != null
           || !this.isChamberTile(larva.x, larva.y)) continue;
       const straight = Math.hypot(x - larva.x, y - larva.y);
       if (straight <= radius) {
@@ -1643,7 +1673,7 @@ export class Colony {
           if (!hungryPerTile) {
             hungryPerTile = new Map();
             for (const other of this.larvae) {
-              if (other.stage > 4 || (other.nutrition ?? 0) >= 1 || other.carriedBy != null
+              if (!this.#broodFeeds(other) || (other.nutrition ?? 0) >= 1 || other.carriedBy != null
                   || !this.isChamberTile(other.x, other.y)) continue;
               const key = this.world.index(other.x, other.y);
               hungryPerTile.set(key, (hungryPerTile.get(key) ?? 0) + 1);
@@ -1676,7 +1706,7 @@ export class Colony {
     return this.larvae.find((larva) => larva.x === x
       && larva.y === y
       && larva.carriedBy == null
-      && larva.stage <= 4
+      && this.#broodFeeds(larva)
       && (larva.nutrition ?? 0) < 1
       && this.isChamberTile(larva.x, larva.y)) ?? null;
   }
@@ -1692,16 +1722,29 @@ export class Colony {
    * legacy ration point while bootstrap (virtual) food remains or the store
    * holds no pellets.
    */
+  // Enabled after an underground terrain edit. Use an instant topology
+  // query rather than the lagging scent map for physical bookkeeping.
+  getAccessibleStoredFood() {
+    if (!this.trackIsolatedFood || !this.nestFoodPellets.length) return this.foodStored;
+    const field = this.getNestDestinationField(Math.round(this.queen.x), Math.round(this.queen.y));
+    let isolated = 0;
+    for (const pellet of this.nestFoodPellets) {
+      if (field.distanceAt(Math.round(pellet.x), Math.round(pellet.y)) < 0) isolated += pellet.amount;
+    }
+    return Math.max(0, this.foodStored - isolated);
+  }
+
   findRationSource(x, y) {
     if (this._virtualFoodStored > 0 || this._nestFoodTiles.size === 0) return this.getNestRationPoint();
     const width = this.world.width;
+    const field = this.trackIsolatedFood ? this.getNestDestinationField(x, y) : null;
     let best = null;
     let bestDistance = Infinity;
     for (const idx of this._nestFoodTiles.keys()) {
       const tx = idx % width;
       const ty = (idx - tx) / width;
       const distance = (tx - x) ** 2 + (ty - y) ** 2;
-      if (distance >= bestDistance || this.world.terrain[idx] !== TERRAIN.CHAMBER) continue;
+      if (distance >= bestDistance || this.world.terrain[idx] !== TERRAIN.CHAMBER || (field && field.distanceAt(tx, ty) < 0)) continue;
       best = { x: tx, y: ty };
       bestDistance = distance;
     }
@@ -1717,7 +1760,7 @@ export class Colony {
       return this.consumeFromStore(amount);
     }
     if (amount <= 0 || this.foodStored <= 0) return 0;
-    const consumed = Math.min(amount, this.foodStored);
+    const consumed = Math.min(amount, this.getAccessibleStoredFood());
     this.foodStored -= consumed;
     let fromPellets = this.#consumeNestFoodPellets(consumed, x, y);
     if (fromPellets < consumed) fromPellets += this.#consumeNestFoodPellets(consumed - fromPellets);
@@ -1727,7 +1770,7 @@ export class Colony {
 
   consumeFromStore(amount) {
     if (amount <= 0 || this.foodStored <= 0) return 0;
-    const consumed = Math.min(amount, this.foodStored);
+    const consumed = Math.min(amount, this.getAccessibleStoredFood());
     this.foodStored -= consumed;
 
     // Drain virtual (bootstrap) food reserve first so that physical pellets deposited
@@ -1943,9 +1986,12 @@ export class Colony {
     if (amount <= 0 || this.nestFoodPellets.length === 0) return 0;
     const before = this.nestFoodPellets.length;
     let remaining = amount;
+    const field = this.trackIsolatedFood
+      ? this.getNestDestinationField(Math.round(this.queen.x), Math.round(this.queen.y)) : null;
 
     for (let i = this.nestFoodPellets.length - 1; i >= 0 && remaining > 0; i -= 1) {
       const pellet = this.nestFoodPellets[i];
+      if (field && field.distanceAt(Math.round(pellet.x), Math.round(pellet.y)) < 0) continue;
       if (tileX !== null && (Math.round(pellet.x) !== tileX || Math.round(pellet.y) !== tileY)) continue;
       const consumed = Math.min(remaining, pellet.amount);
       pellet.amount -= consumed;
@@ -2616,6 +2662,7 @@ export class Colony {
       nestCrowding: this.nestCrowding,
       excavatedTiles: this.excavatedTiles,
       nestFoodPellets: this.nestFoodPellets,
+      ...(this.trackIsolatedFood ? { trackIsolatedFood: true } : {}),
       ...(this.corpses.length ? { corpses: this.corpses.map(corpse => ({ ...corpse })) } : {}),
       ...(this._midden ? { midden: { x: this._midden.x, y: this._midden.y } } : {}),
       ...(this._exitScentMode && this._nestExitField?.scentSeeded
@@ -2755,6 +2802,7 @@ export class Colony {
       ? Math.max(0, Math.min(1, data.larvaeCrowding)) : 0;
     colony.nestCrowding = Number.isFinite(data.nestCrowding)
       ? Math.max(0, Math.min(1, data.nestCrowding)) : 0;
+    colony.trackIsolatedFood = data.trackIsolatedFood === true;
     colony.nestFoodPellets = Array.isArray(data.nestFoodPellets)
       ? data.nestFoodPellets
         .map((pellet) => {
@@ -2861,6 +2909,7 @@ export class Colony {
     if (data.exitScent !== undefined && colony.#nestExitFieldInstance().loadScent(data.exitScent)) {
       colony._exitScentMode = true;
     }
+    colony.rebuildAntGridFromAnts();
     return colony;
   }
 }

@@ -21,7 +21,8 @@ const TRAP_PULL_INTERVAL = 8;
 
 // A separate seeded stream keeps predator placement independent of ant AI.
 export class AntLionSystem {
-  constructor(world, seed) {
+  constructor(world, seed, colonies = []) {
+    this.colonies = colonies;
     this.world = world;
     this.rng = new SeededRng(`${seed}:ant-lions`);
     this.lions = [];
@@ -66,6 +67,7 @@ export class AntLionSystem {
       lion.hungryTicks += 1;
       lion.cooldown = Math.max(0, lion.cooldown - 1);
       if (!this.isGround(lion.x, lion.y)) {
+        this.#releasePrey(lion, colonies);
         lion.health = 0;
         continue;
       }
@@ -179,8 +181,21 @@ export class AntLionSystem {
     }
   }
 
+  // Terrain edits may remove an occupied pit between struggle ticks.
+  #releasePrey(lion, colonies) {
+    const prey = lion.prey;
+    if (!prey) return;
+    const colony = colonies.find(candidate => candidate.id === prey.colonyId);
+    const ant = colony?.ants.find(candidate => candidate.id === prey.antId);
+    if (ant?.trappedBy === lion.id) {
+      ant.trappedBy = 0;
+      if (ant.state === 'TRAPPED') ant.state = prey.resume || 'FORAGE_SEARCH';
+    }
+    lion.prey = null;
+  }
+
   clear() {
-    for (const lion of this.lions) if (lion.prey) lion.prey = null;
+    for (const lion of this.lions) this.#releasePrey(lion, this.colonies);
     this.lions.length = 0;
     this.spawnClock = 0;
   }
@@ -224,7 +239,7 @@ export class AntLionSystem {
       if (!lion.prey) continue;
       const colony = colonies.find((candidate) => candidate?.id === lion.prey.colonyId);
       const ant = colony?.ants.find((candidate) => candidate.id === lion.prey.antId);
-      if (!ant || !ant.alive || ant.trappedBy) {
+      if (!ant || !ant.alive || ant.trappedBy || ant.inDuel) {
         lion.prey = null;
         continue;
       }
