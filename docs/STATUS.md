@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-12-23 · **Branch:** `master` · **Release:** `v0.121.0` · **Commit:** see `git log`
+**Updated:** 2026-12-23 · **Branch:** `master` · **Release:** `v0.121.2` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -21,7 +21,12 @@
   +1.5 ± 3.7 window ants, store +9 ± 3%, starvation not up, no queen deaths, and
   stores empty in 28/48 colonies with or without it.
   `node --test test/*.mjs` → 684 pass, 0 fail.
-- **Next:** nothing is in progress; the open items are in docs/open-items-todo.md.
+- **Mechanics review (v0.121.1–2).** Spider pursuit and attack thresholds,
+  brush boundaries and scent removal, food placement, pit release, and
+  pre-tick occupancy now have 11 regression cases. All 63 test files passed.
+- **Next:** [Mechanics and interaction review](2026-12-23-mechanics-review.md).
+  Start with saving a group fight when a predator kills a lead combatant.
+  See also [open items](open-items-todo.md).
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.
