@@ -42,8 +42,8 @@ export class MicroPatchEngine {
     }
   }
 
-  update({ tick, config }) {
-    const safeConfig = sanitizeTickConfig(config);
+  update({ tick, config, configIsSanitized = false }) {
+    const safeConfig = configIsSanitized ? config : sanitizeTickConfig(config);
     // Phase 1: per-ant sensing/decisions + local interactions.
     this.colony.update(safeConfig);
     if (this.rivalColony) this.rivalColony.update(safeConfig);

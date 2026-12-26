@@ -138,7 +138,9 @@ export class LargePreySystem {
    * other item alone; only natural spawning waits until the map is clear.
    */
   addCorpse(x, y, config = {}, kind = 'spider') {
-    return this.#add(x, y, config, kind);
+    const item = this.#add(x, y, config, kind);
+    if (this.items.length > MAX_ITEMS) this.#breakUp(item, item.pieces);
+    return item;
   }
 
   /** Removes items on erased tiles without leaving food behind. */
@@ -165,8 +167,8 @@ export class LargePreySystem {
   load(data) {
     this.items.length = 0;
     for (const item of Array.isArray(data?.items) ? data.items : []) {
-      if (this.items.length >= MAX_ITEMS) break;
-      if (!this.#isGroundTile(item?.x, item?.y) || !(item.pieces > 0) || !Number.isInteger(item.id)) continue;
+      // Older saves could contain more than MAX_ITEMS; retain their food.
+      if (!Number.isInteger(item?.x) || !Number.isInteger(item?.y) || !this.world.isPassable(item.x, item.y) || !(item.pieces > 0) || !Number.isInteger(item.id)) continue;
       this.items.push({
         id: item.id,
         kind: item.kind in PREY_KINDS ? item.kind : 'beetle',
@@ -196,7 +198,7 @@ export class LargePreySystem {
       const colony = this.#colonyOf(item);
       item.holders = item.holders.filter((antId) => {
         const ant = colony?.ants.find((candidate) => candidate.id === antId);
-        if (!ant?.alive) return false;
+        if (!ant?.alive || ant.inDuel || ant.trappedBy || ant.haulingPreyId) return false;
         ant.haulingPreyId = item.id;
         ant.state = 'HAUL';
         return true;
@@ -208,6 +210,10 @@ export class LargePreySystem {
         if (ant.state === 'HAUL' && !ant.haulingPreyId) ant.state = 'FORAGE_SEARCH';
       }
     }
+  }
+
+  reconcileHolders() {
+    for (const item of this.items) this.#dropOutHolders(item, this.#colonyOf(item), false);
   }
 
   #add(x, y, config, kind = 'beetle') {
@@ -268,12 +274,12 @@ export class LargePreySystem {
   }
 
   // Dead, trapped, duelling and badly hurt ants let go. Returns the rest.
-  #dropOutHolders(item, colony) {
+  #dropOutHolders(item, colony, checkHealth = true) {
     const holders = [];
     item.holders = item.holders.filter((antId) => {
       const ant = colony?.ants.find((candidate) => candidate.id === antId);
       if (!ant?.alive || ant.haulingPreyId !== item.id) return false;
-      if (ant.trappedBy || ant.inDuel || vitals.isLowHealth(ant)) {
+      if (ant.trappedBy || ant.inDuel || (checkHealth && vitals.isLowHealth(ant))) {
         release(ant);
         return false;
       }
@@ -285,7 +291,7 @@ export class LargePreySystem {
   }
 
   #haul(item, colony, holders, settings) {
-    item.progress += holders.length / PREY_KINDS[item.kind].ticksPerTile;
+    item.progress = (item.progress % 1) + Math.min(1, holders.length / PREY_KINDS[item.kind].ticksPerTile);
     if (item.progress < 1) return;
     item.progress -= 1;
 
@@ -301,6 +307,7 @@ export class LargePreySystem {
     const fromY = item.y;
     // The grips are measured before the leader moves; a new leader (the old
     // one let go) first steps onto the item.
+    const positions = holders.map(ant => [ant.x, ant.y]);
     const grips = holders.map((ant) => [Math.sign(ant.x - fromX), Math.sign(ant.y - fromY)]);
     moveAnt(colony, leader, fromX, fromY);
     this.#stepLeader(leader, colony, entrance, settings);
@@ -309,8 +316,25 @@ export class LargePreySystem {
     for (let i = 1; i < holders.length; i += 1) {
       let x = item.x + grips[i][0];
       let y = item.y + grips[i][1];
-      if (!this.world.isPassable(x, y)) { x = item.x; y = item.y; }
+      if (y > this.world.nestY || !this.world.isPassable(x, y)) { x = item.x; y = item.y; }
       moveAnt(colony, holders[i], x, y);
+    }
+
+    let casualties = false;
+    holders.forEach((ant, i) => {
+      const [x, y] = positions[i];
+      if (x === ant.x && y === ant.y) return;
+      if (ant.resolveHazard(this.world, colony, this.rng, settings, this.world.index(ant.x, ant.y))) {
+        ant.haulingPreyId = 0;
+        casualties = true;
+      } else {
+        vitals.chargeHaulMovement(ant, colony, settings);
+        if (!ant.alive) casualties = true;
+      }
+    });
+    if (casualties) {
+      colony.removeDeadAnts();
+      holders = this.#dropOutHolders(item, colony);
     }
 
     const distance = Math.hypot(item.x - entrance.x, item.y - entrance.y);
@@ -329,7 +353,7 @@ export class LargePreySystem {
 
     leader._currentColony = colony;
     leader.state = 'RETURN_HOME';
-    const targetY = navigation.getNestEntryTargetY(leader, world, entrance);
+    const targetY = entrance.y;
     if (distToNest < (entrance.radius ?? 1) + 2) {
       steering.moveThroughEntranceShaft(leader, world, entrance, targetY, this.rng);
     } else if (!steering.moveByPheromone(

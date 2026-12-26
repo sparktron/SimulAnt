@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-12-23 · **Branch:** `master` · **Release:** `v0.121.2` · **Commit:** see `git log`
+**Updated:** 2026-12-25 · **Branch:** mechanics review implementation · **Release:** `v0.122.0` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -24,9 +24,7 @@
 - **Mechanics review (v0.121.1–2).** Spider pursuit and attack thresholds,
   brush boundaries and scent removal, food placement, pit release, and
   pre-tick occupancy now have 11 regression cases. All 63 test files passed.
-- **Next:** [Mechanics and interaction review](2026-12-23-mechanics-review.md).
-  Start with saving a group fight when a predator kills a lead combatant.
-  See also [open items](open-items-todo.md).
+- **v0.122.0:** see [implementation report](2026-12-25-mechanics-implementation.md) for the implemented changes, open items, and validation. Original [mechanics review](2026-12-23-mechanics-review.md).
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.

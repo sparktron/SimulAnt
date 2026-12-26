@@ -285,7 +285,7 @@ export class Ant {
     if (this.haulingPreyId) {
       // Gripping large prey: LargePreySystem moves the ant with the item.
       this.state = 'HAUL';
-      if (this.#resolveHazard(world, colony, rng, config, context.idx)) return;
+      if (this.resolveHazard(world, colony, rng, config, context.idx)) return;
       vitals.applyVitals(this, colony, config, context.dt, false, context.inNest);
       return;
     }
@@ -327,7 +327,7 @@ export class Ant {
    * Resolves pre-movement hazards, local actions, and the movement decision.
    */
   #choosePhase(world, colony, rng, config, context) {
-    if (this.#resolveHazard(world, colony, rng, config, context.idx)) {
+    if (this.resolveHazard(world, colony, rng, config, context.idx)) {
       return { halted: true, action: STAY_ACTION };
     }
 
@@ -350,7 +350,7 @@ export class Ant {
   #applyPhase(world, colony, rng, config, context, action) {
     const moved = this.#applyFallbackMovement(world, colony, rng, config, context.entrance, action);
     const currentIdx = world.index(this.x, this.y);
-    if (currentIdx !== context.idx && this.#resolveHazard(world, colony, rng, config, currentIdx)) return;
+    if (currentIdx !== context.idx && this.resolveHazard(world, colony, rng, config, currentIdx)) return;
     // Re-derive in-nest status from the post-movement position so the
     // carry-hunger surcharge follows whether the ant is currently in transit,
     // not whether it started the tick underground.
@@ -576,7 +576,7 @@ export class Ant {
     return decisions.forageSearch(this, world, colony, rng, config, context);
   }
 
-  #resolveHazard(world, colony, rng, config, idx) {
+  resolveHazard(world, colony, rng, config, idx) {
     const terrain = world.terrain[idx];
     if (terrain !== TERRAIN.HAZARD) return false;
 

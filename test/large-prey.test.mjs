@@ -313,3 +313,24 @@ test('natural spawns are a mix of beetles and caterpillars, the same every run',
 test('caterpillar pieces default and are sanitized', () => {
   assert.equal(config().largePreyCaterpillarPieces, 8);
 });
+
+test('corpse overflow scatters its full food value and existing items survive reload', () => {
+  const { sim, item } = scene();
+  const c = config();
+  for (let i = 1; i < 4; i++) sim.largePreySystem.addCorpse(item.x + i, item.y, c);
+  const overflow = sim.largePreySystem.addCorpse(item.x + 4, item.y, c);
+  assert.equal(sim.world.largePrey.length, 4);
+  assert.equal(sim.foodPellets.length, overflow.pieces);
+  const copy = new SimulationCore('other');
+  copy.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  assert.deepEqual(copy.largePreySystem.serialize(), sim.largePreySystem.serialize());
+});
+
+test('fast caterpillar hauling spends no more than one tile of progress per tick', () => {
+  const { sim, item } = scene('capped-haul', 60, 'caterpillar');
+  grip(sim, item, 6);
+  for (let i = 0; i < 20; i++) {
+    haulTicks(sim, 1);
+    assert.ok(item.progress >= 0 && item.progress < 1);
+  }
+});

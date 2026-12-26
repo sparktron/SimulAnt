@@ -1966,3 +1966,25 @@ test('transfers continue during a hold; surface feeding never holds (v0.97.0)', 
   for (let t = 0; t < 5; t += 1) surface.colony.update(surface.config);
   assert.ok(!(surface.recipient._feedHoldLeft > 0) && !(surface.donor._feedHoldLeft > 0));
 });
+
+test('exclusive food contacts allow a donor to serve one recipient and exclude locked ants', () => {
+  const world = new World(64, 64);
+  const rng = new SeededRng('exclusive-contact');
+  const colony = new Colony(world, rng, 0);
+  const config = { ...createTestConfig(), trophallaxisRate: 30, exclusiveFoodContacts: 1 };
+  colony.setNestEntrances([]);
+  colony.setSurfaceFoodPellets([]);
+  pinAntsInPlace(world, 20, 20);
+  const donor = new Ant(20, 20, rng, 'worker');
+  const recipients = [new Ant(20, 20, rng, 'worker'), new Ant(20, 20, rng, 'worker')];
+  donor.hunger = 90;
+  for (const recipient of recipients) recipient.hunger = 10;
+  colony.ants = [...recipients, donor];
+  colony.update(config);
+  assert.equal(recipients.filter(a => a.hunger > 10).length, 1);
+  donor.inDuel = true;
+  donor.hunger = 90;
+  for (const recipient of recipients) recipient.hunger = 10;
+  colony.update(config);
+  assert.ok(recipients.every(a => a.hunger <= 10));
+});
