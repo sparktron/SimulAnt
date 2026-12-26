@@ -936,3 +936,41 @@ test('clearWorld drops dug entrances, nest pellets of both colonies, and entombe
   }
   assert.equal(world.harvest[world.index(10, 10)], 0, 'harvest field cleared');
 });
+
+test('food clusters skip impassable water but still allow passable hazards', () => {
+  const sim = new SimulationCore('food-in-water');
+  const before = sim.foodPellets.length;
+  sim.applyTool('water', 20, 20, 2);
+  sim.spawnFoodCluster(20, 20, 0, 3);
+  assert.equal(sim.foodPellets.length, before);
+  sim.applyTool('hazard', 20, 20, 2);
+  sim.spawnFoodCluster(20, 20, 0, 3);
+  assert.equal(sim.foodPellets.length, before + 3);
+});
+
+for (const tool of ['erase', 'fill']) {
+  test(`${tool} clears local signals and allows fresh harvest without double decay`, () => {
+    const sim = new SimulationCore('tool-signals');
+    const { world } = sim;
+    const x = world.nestX;
+    const y = tool === 'fill' ? world.nestY + 3 : world.nestY - 10;
+    const idx = world.index(x, y);
+    const other = world.index(x + 5, y);
+    for (const tx of [x, x + 5]) {
+      world.depositRecruit(world.index(tx, y), 1);
+      world.depositExplored(world.index(tx, y), 1);
+      world.paintHarvest(tx, y, 0, 1, 2);
+      world.depositCombatAlarm(tx, y, 10);
+    }
+    sim.applyTool(tool, x, y, 1);
+    for (const field of [world.recruit, world.explored, world.harvest]) {
+      assert.equal(field[idx], 0);
+      assert.equal(field[other], 1);
+    }
+    assert.deepEqual(world.combatAlarms.map(a => a.x), [x + 5]);
+    world.paintHarvest(x, y, 0, 1, 2);
+    world.updatePheromones(getDefaultConfig(), 1);
+    assert.ok(world.harvest[other] < 1 && world.harvest[other] > 0);
+    assert.equal(world.harvest[idx], world.harvest[other]);
+  });
+}
