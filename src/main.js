@@ -13,6 +13,7 @@ import { ViewManager, VIEW } from './ui/ViewManager.js';
 import { InputRouter } from './input/InputRouter.js';
 import { normalizeUnhandledRejectionReason, shouldReportFatalWindowError } from './ui/runtimeErrorGate.js';
 import { ColonyStatusPanel } from './ui/ColonyStatusPanel.js';
+import { getDefaultConfig } from './ui/params.js';
 import { ParameterEditor } from './ui/ParameterEditor.js';
 import { showPersistenceStatus } from './ui/PersistenceStatus.js';
 
@@ -44,401 +45,7 @@ const state = {
     showStats: false,
     digStatus: 'AUTO-DIG: OFF',
   },
-  config: {
-    tickSeconds: SIM_DT,
-    antCap: 2000,
-    nurseBroodSensingRadius: 20,
-    // Food trails are deliberately MEDIUM-strength and short-lived. Stronger
-    // trails (v0.26.6 tried evapFood=0.15, deposit=0.5) trap foragers on
-    // stale corridors after a food cluster depletes — telemetry showed pop
-    // peak dropping from 234 (weak trails) to 137 (strong trails) because
-    // ants kept committing to dead corridors instead of finding new food.
-    //
-    // 0.25 puts the food half-life at ~2.8 sim sec — enough time for a few
-    // carriers to reinforce a real corridor, short enough that a depleted
-    // source's trail dissolves before it bottles up the workforce.
-    evapFood: 0.25,
-    evapHome: 0.015,
-    evapDanger: 0.08,
-    // Food diffusion is moderate so trails have a detectable width (ants
-    // sense only 8 immediate neighbors) while still staying legible.
-    diffFood: 0.02,
-    diffHome: 0.18,
-    diffDanger: 0.12,
-    diffIntervalTicks: 2,
-    depositFood: 0.7,
-    depositHome: 0.15,
-    dangerDeposit: 0.3,
-    hazardDeathChance: 0.02,
-    digHomeBoost: 0.9,
-    digRecruitRadius: 16,
-    digWorkersPerFront: 4,
-    queenEggTicks: 20,
-    // queenEggFoodCost was 0.15. In long-run telemetry the queen stopped
-    // laying entirely once foodStored hit 0 (most of mid/late game), even
-    // though her health (97%) said she was perfectly capable. With S1's
-    // health-scaling already self-limiting her, the food gate became a
-    // redundant binding constraint. Drop to a token 0.02 so brief deposits
-    // still pull eggs through.
-    queenEggFoodCost: 0.02,
-    // Egg laying scales with queen health: progress per tick = health/healthMax.
-    // Below queenLayingMinHealth fraction she stops laying entirely (recovery).
-    // Each egg laid costs queenEggHealthCost health, creating a feedback loop
-    // that self-limits the queen and ties birth rate to her condition.
-    queenEggHealthCost: 0.05,
-    queenLayingMinHealth: 0.2,
-    // Laying runs at full speed while the food store is at least this multiple
-    // of foodStoreTarget, and slows linearly to zero as the store empties.
-    queenLayingStoreRatio: 1,
-    // Larval feedback on laying (P1, docs/larval-feedback-design.md): nurses fresh
-    // from feeding late larvae stimulate the queen on contact.
-    queenLarvalFeedback: true, // v0.118.0: on (A/B arm `swing`)
-    queenLarvalBoost: 0.2,    // extra laying speed at full cue
-    queenLarvalFloor: 0.6,    // laying speed with no cue
-    queenLarvalCueTicks: 200, // how long her response lasts
-    queenLarvalCueDose: 0.1,  // cue added per nurse contact (full = 1)
-    // Unladen foragers rest in the nest while the store is at least this
-    // multiple of foodStoreTarget; each tick one may leave to scout anyway.
-    foragerRestStoreRatio: 2,
-    // Behavioral reversion: older workers go back to nursing when brood starves
-    // nearby, so a colony whose young cohort died out can still raise brood.
-    nurseReversionUnderfedTicks: 40,
-    // Diggers forage instead while the store is below this × foodStoreTarget.
-    diggerFamineStoreRatio: 0.25,
-    foragerScoutChance: 0.001,
-    // Large prey (docs/large-prey-design.md). Off: no natural beetles; the
-    // "Drop beetle" button still works.
-    largePreyEnabled: true,
-    largePreyIntervalTicks: 1500,
-    largePreyPieces: 15,
-    largePreyCaterpillarPieces: 8,
-    largePreyMinHolders: 2,
-    largePreyMaxHolders: 6,
-    largePreyIdleTicks: 600,
-    spiderEnabled: true,
-    spiderIntervalTicks: 4000,
-    spiderHealth: 120,
-    spiderSightRadius: 8,
-    spiderChaseSpeed: 2,
-    spiderEatTicks: 150,
-    spiderAlertRadius: 24,
-    spiderQuorum: 5,
-    spiderPieces: 30,
-    // Day/night cycle and foraging temperature band
-    // (docs/day-night-temperature-design.md). On by default since v0.105.0
-    // after the balance sweep; off: no clock effect on ants, no night tint.
-    dayNightEnabled: true,
-    dayLengthTicks: 1000,
-    surfaceTempMeanC: 22,
-    surfaceTempAmplitudeC: 10,
-    forageMinTempC: 13,
-    forageMaxTempC: 35,
-    // Seasons (v0.106.0): a yearly wave on the daily mean. On by default since v0.116.0;
-    // only changes ant behaviour while the day/night cycle is on.
-    seasonsEnabled: true,  // v0.116.0: on by default (±6 °C, brood buffered)
-    yearLengthDays: 8,
-    seasonAmplitudeC: 6,  // v0.116.0: 6 (was 8)
-    // Rain (v0.120.0, docs/rain-design.md): stops foraging and washes surface
-    // scent. On by default since v0.121.0 (A/B in the doc); needs day/night on.
-    rainEnabled: true,
-    rainChancePerDay: 0.33,
-    rainLengthTicks: 150,
-    rainScentKeep: 0.95,
-    // Nest temperature by depth and brood moved by temperature (P4, v0.107.0;
-    // docs/nest-temperature-design.md). Off by default; needs day/night on.
-    broodTemperatureEnabled: true,  // v0.112.0: on by default (costs ~3 ants since v0.111.0)
-    broodMoveByTemperature: true,
-    nestTempDampingDepth: 10,
-    broodOptimalTempC: 27,
-    broodEggOptimalTempC: 25,
-    broodPupaOptimalTempC: 30,
-    broodMaxTempC: 38,
-    broodTempQ10: 2,
-    broodTempHysteresisC: 4,  // v0.111.0: cheapest margin that still sorts pupae above eggs
-    broodTempOwnTrips: true,  // v0.111.0: on, so brood visibly sorts by stage depth
-    broodSeasonalTemp: false,  // v0.115.0 switch; v0.116.0: off, brood ignores the seasonal nest offset
-    // Oophagy: real ant/wasp/bee colonies actively cull freshly laid eggs and
-    // stage-1 larvae to reclaim their nutrients when nurses can't keep the
-    // brood chamber fed, rather than losing that investment to a slow
-    // starved corpse. Triggers after oophagyDelayTicks of sustained severe
-    // underfeeding (broodFeedRatio<0.3); recycles oophagyRecycleNutrition
-    // back into foodStored. A colony-wide stockpile-trend "growth brake" was
-    // tried instead (v0.52.0-.4) and A/B'd out at n=20 seeds — no effect on
-    // population/extinction. Replaced by this and queen-health-only laying
-    // (see the comment in #updateQueenAndBrood) — both local/biological
-    // signals instead of a global stock statistic. See docs/starvation-
-    // collapse-rca-2026-06-02.md "Overshoot-collapse" section.
-    oophagyDelayTicks: 120,
-    oophagyRecycleNutrition: 5,
-    // Nest-space carrying capacity (v0.54.0, tilesPerAnt fixed v0.54.4):
-    // population beyond nestCapacity (base + excavatedTiles/nestSpaceTilesPerAnt)
-    // throttles egg-laying via nestCrowding, mirroring larvaeCrowding's
-    // accumulate/decay shape. This is the peak-flattening lever — health-only
-    // laying and oophagy (above) improved post-peak survival but didn't touch
-    // the overshoot itself; mirrors how real ant/termite colonies are
-    // capacity-bound by dug nest volume. Base matches the default 300-ant
-    // founding cohort so it isn't penalized before any digging happens.
-    //
-    // tilesPerAnt=2 (shipped v0.54.0) NEVER bound: colonies dig ~2500 tiles by
-    // tick 18000, so excavatedTiles/2 alone adds +1250 capacity — far outrunning
-    // peak population (~345) and leaving nestCrowding stuck at 0 for the entire
-    // run at every tested base value (80-600), confirmed via n=20 sweep
-    // (bench/nest-capacity-sweep.mjs) 2026-07-02. Raised to 40 so digging can't
-    // outrun the brake; still needs its own n=20 base-capacity sweep to pick a
-    // validated default (see project_overshoot_collapse memory).
-    nestSpaceBaseCapacity: 300,
-    nestSpaceTilesPerAnt: 40,
-    // Trophallaxis: a fed ant can pass a small amount of hunger to an
-    // adjacent hungry one each tick. Rates are intentionally small — this is
-    // a survival-pressure release, not the primary feeding channel.
-    trophallaxisRate: 2.0,
-    trophallaxisDonorMinHungerFraction: 0.6,
-    trophallaxisRecipientMaxHungerFraction: 0.4,
-    queenHungerDrain: 0.25,
-    queenEatNutrition: 5,
-    queenHealthDrainRate: 7,
-    queenLifespanTicks: 210000,
-    queenHealthRecoveryPerNutrition: 0.25,
-    queenFoodRequestHealthThreshold: 0.5,
-    queenFoodRequestClearThreshold: 0.8,
-    queenFoodRequestHungerThreshold: 0.65,
-    queenBeggingRadius: 8,
-    combatDefenderMax: 3,
-    combatDefenderAlarmRadius: 6,
-    combatDefenderMouthRadius: 5,
-    combatDefenderChance: 0.2,
-    combatDefenderTicks: 120,
-    combatJoinMax: 3,
-    enemyContactDecay: 0.99,
-    trophallaxisHoldMinTicks: 3,
-    trophallaxisHoldMaxTicks: 5,
-    combatRaidBaseFactor: 0.3,
-    combatRaidContactBoost: 3,
-    combatDangerScale: 0.5,
-    combatPanicRadius: 3,
-    combatPanicTicks: 4,
-    combatPanicCooldownTicks: 20,
-    strayLarvaTimeoutTicks: 300,
-    queenHeirWalkTimeoutTicks: 600,
-    queenCourierPickupNutrition: 6,
-    // Queen drift (v0.89.0): she ambles around her royal chamber instead of
-    // standing frozen — one tile every queenDriftStepTicks toward a chamber
-    // tile within queenDriftRadius of her usual spot, then rests.
-    queenDriftStepTicks: 10,
-    queenDriftRestMinTicks: 60,
-    queenDriftRestMaxTicks: 150,
-    queenDriftRadius: 2,
-    queenSuccessionDelayTicks: 150,
-    queenSuccessionFoodCost: 60,
-    queenSuccessionMinHealthFraction: 0.5,
-    queenSuccessionHeirHealthFraction: 0.9,
-    queenSuccessionHeirHungerFraction: 0.8,
-    queenSuccessionBreederDelayTicks: 30,
-    queenSuccessionBreederFoodCost: 20,
-    minSurfacePellets: 200,
-    maxSurfacePellets: 500,
-    foodReservePerAnt: 12,
-    foodMinReserve: 150,
-    foodRespawnCooldownTicks: 60,
-    foodDropDistanceMin: 30,
-    foodDropDistanceRange: 30,
-    broodFoodDrainRate: 0.005,
-    broodDevelopmentNutrition: 24,
-    nurseBroodRation: 4,
-    broodGestationSeconds: 8,
-    broodStarvationTicks: 600,
-    larvaeCrowdingThreshold: 8,
-    // Nest chores (v0.83.0): how far an idle nurse/digger looks for misplaced
-    // brood or a crowded food stack, and the 3×3 pellet count (max 36) at
-    // which a digger starts thinning a stack.
-    nestChoreRadius: 24,
-    storeSpreadMinDensity: 16,
-    workerEatNutrition: 25,
-    // Promoted from a code-only `?? 30` fallback in vitals.js.
-    nestEatCooldownTicks: 30,
-    starvationRecoveryHealth: 5,
-    healthDrainRate: 5,
-    healthRegenRate: 1,
-    // Idle drain must stay below move drain — punishing ants for standing still
-    // (e.g. waiting in an entrance traffic jam) compounded into nest die-off.
-    healthWorkIdleDrainRate: 0.03,
-    healthWorkMoveDrainRate: 0.08,
-    healthWorkCarryDrainRate: 0.01,
-    healthWorkFightDrainRate: 0.6,
-    combatEngageChance: 0.25,
-    redAggressionMultiplier: 2,
-    combatSenseRadius: 6,
-    combatPursuitTicks: 30,
-    combatPursuitCooldownTicks: 30,
-    // How hard ants look for the rival colony: soldier raid frequency and
-    // enemy-sensing range both scale with it (0 = old home-patrol behavior).
-    enemySeekBias: 0.5,
-    // How long a duel lasts before the healthier ant wins.
-    combatDuelSeconds: 3,
-    combatWorkerDamage: 8,
-    combatSoldierDamage: 16,
-    // Close fights (health gap within this fraction of the healthier ant) go to
-    // the healthier ant with this probability; survivors keep a random fraction
-    // of health between the wound min/max.
-    combatCloseFightMargin: 0.2,
-    combatCloseFightWinChance: 0.6,
-    combatWoundMinHealthFraction: 0.6,
-    combatWoundMaxHealthFraction: 0.75,
-    healthEatRecoveryRate: 0.45,
-    workerEmergencyEatNutrition: 35,
-    carryingHungerDrainRate: 0.5,
-    fightingHungerDrainRate: 3,
-    soldierSpawnChance: 0.05,  // Derived from the caste-allocation triangle
-    foodVisionRadius: 18,
-    surfaceFoodSearchMaxMissTicks: 400,  // Give foragers much more time to find food
-    surfaceReturnToNestHungerThreshold: 0.25,
-    followAlpha: 1.5,
-    // Moderate trail pull — strong enough to bias toward established corridors,
-    // weak enough that searchers don't get locked onto stale trails when food
-    // is depleted. Higher values (8+) caused trail traps; lower values (2)
-    // lost the recruitment benefit.
-    followBeta: 4.0,
-    wanderNoise: 0.02,
-    momentumBias: 0.3,
-    reversePenalty: 0.9,
-    // Promoted from a code-only `?? 1.25` fallback in steering.js.
-    dangerAvoidanceWeight: 1.25,
-    // Divides each steering weight by (1 + danger × this) so pit warnings bite
-    // even against strong carrier trails. 0 = subtractive penalty only.
-    dangerSteerScale: 5,
-    homeDepositIntervalTicks: 3,
-    homeDepositMinDistance: 20,
-    innerScatterRadius: 6,
-    nearEntranceScatterRadius: 8,
-    foodTrailDistanceScale: 1.0,
-    // Carriers fade in food-trail deposits from 0 → full over the first 8
-    // tiles past the entrance. Prevents the entrance from becoming the
-    // global pheromone maximum (all returners funnel through it), which
-    // would pull new searchers right back to the entrance.
-    foodDepositMinDistance: 8,
-    trailLockThreshold: 1.0,
-    // Modest distance scaling — 1.0 at entrance, up to 1.8 ≥16 tiles out.
-    // Steeper scales (v0.26.6's 2.5) combined with bigger deposits created
-    // sticky stale corridors. The remaining 1.8× boost still produces a
-    // real outward gradient without overconcentrating mass on any single
-    // active path.
-    maxFoodTrailScale: 1.8,
-    homeScentBaseWeight: 1.0,
-    homeScentSearchStateScale: 0.3,
-    homeScentReturnStateScale: 1.0,
-    homeScentFalloffStartDist: 10,
-    homeScentFalloffEndDist: 100,
-    homeScentMinFalloff: 0.1,
-    homeScentMaxContributionPerStep: 999,
-    homeTieBiasScale: 0.05,
-    // homeTieBiasScaleCarrying was 2.5 — strong enough that the goal-bias
-    // dominated direction selection and returners traced arrow-straight
-    // lines back to the entrance. 0.6 keeps them clearly homing without
-    // erasing the per-step variance from noise and pheromone gradients.
-    homeTieBiasScaleCarrying: 0.6,
-    // returnCarryNoiseScale was 0.05 — effectively zero noise on the return
-    // path, which combined with high tie-bias made paths deterministic given
-    // the pheromone field. 0.3 gives the gait a natural meander while still
-    // suppressing the full search-noise level.
-    // Consolidation: carriers strongly prefer existing food-trail tiles on the
-    // way home (boost 0.15→0.6, max 3→6) and meander less (0.3→0.1), so returners
-    // merge onto shared corridors instead of each cutting a private diagonal.
-    // Only safe BECAUSE adaptiveTrail decays trails to depleted sources — strong
-    // consolidation on a stale field just herds ants onto dead routes (-13% A/B).
-    returnCarryNoiseScale: 0.1,
-    returnTrailBoostScale: 0.6,
-    returnTrailBoostMax: 6.0,
-    // Re-enabled (was 0 in the weak-trail era). Without it, an off-trail
-    // searcher has essentially no preferred direction — pherContribution is
-    // zero off-trail, momentum is hardcoded to 0, and noise is 0.02. The
-    // correlated random walk picks a theta and drifts it, but theta itself
-    // is unbiased, so foragers wander aimlessly between trails. 0.1 gives
-    // a small but persistent outward push that keeps them committed to a
-    // direction without overpowering trail-following when a trail is found.
-    foodTieBiasScale: 0.1,
-    // Adaptive recruitment decay: a carrier's trail-laying strength is seeded at
-    // pickup (recruitRichBudget for rich sources, 1.0 otherwise) and decays each
-    // tick (recruitDecayPerStep) on the way home. Straight returns from live rich
-    // clusters lay a strong corridor; wandering carriers and marginal/depleted
-    // sources lay almost nothing, so the field stops smearing and consolidates on
-    // clusters still being harvested. First trail config to beat trails-OFF (+10%
-    // nutrition, 6-seed×5000-tick A/B). See docs/pheromone-foraging-rca.
-    adaptiveTrail: true,
-    recruitDecayPerStep: 0.97,
-    recruitRichBudget: 1.6,
-    // Trail gravitation: returning carriers steer toward the strongest food
-    // trail within trailGravitationRadius tiles, merging separate return lines
-    // into shared corridors. Converges the field 68% (participation ratio
-    // 1067->343, peak 5->18) at no foraging cost — it only affects carriers'
-    // lateral merging, not searchers' exploration. g0.4/r3 is the sweet spot;
-    // higher over-merges and carriers detour too far (6-seed×5000-tick sweep).
-    trailGravitation: true,
-    trailGravitationGain: 0.4,
-    trailGravitationRadius: 3,
-    // Promoted from code-only `?? fallbacks` in steering.js so they are
-    // sweepable in headless A/B runs. Values equal the prior fallbacks.
-    trailGravitationMinTrail: 0.5,
-    trailGravitationMax: 4.0,
-    // Depletion-reactive decay (ON by default since v0.47.0): a pickup paints a
-    // harvest disk; toFood evaporates faster where harvest is absent, so trails to
-    // exhausted sources collapse while live corridors stay protected. Gentle dose
-    // (boost 0.3, not 1.0) is what makes it a win — see docs/pheromone-strategy.md.
-    depletionReactive: true,
-    harvestRadius: 10,
-    harvestDeposit: 1.0,
-    harvestMaxClamp: 2.0,
-    evapHarvest: 0.5,
-    harvestProtectRef: 0.2,
-    depletionDecayBoost: 0.3,
-    debugSteeringContributions: false,
-    debugSteeringLogIntervalTicks: 30,
-    pheromoneMaxClamp: 150,
-    enablePheromones: true,
-    // Two-pheromone recruitment (config.dualPheromone, default off = single mode).
-    // Second short-lived, high-diffusion recruitment channel; off → inert. See
-    // docs/pheromone-strategy.md future-direction #3.
-    dualPheromone: false,
-    // Lagged nest-exit scent (default on; false = instant exit field).
-    exitScentField: true,
-    evapRecruit: 0.6,
-    diffRecruit: 0.08,
-    depositRecruit: 2.0,
-    recruitFollowWeight: 1.0,
-    recruitRichOnly: true,
-    // Exploration / dispersion field (config.explorationField) — field physics only
-    // here (repulsive marker: slow evap, no diffusion). See docs/exploration-field-design.md.
-    evapExplored: 0.1,
-    diffExplored: 0.0,
-    explorationField: false,
-    exploreAvoidWeight: 1.0,
-    depositExplored: 0.5,
-    depletedRepulseDeposit: 2.0,
-    depletedRepulseRadius: 6,
-    depletedRepulseThreshold: 2,
-    // Phase 1: correlated random walk tuning constants (ant movement core).
-    // These are calibrated for 1-tile/tick discrete movement.  The spec values
-    // (sigma=0.35, meanderAmp=0.25) assume a continuous sub-tile step size;
-    // using them directly produces tight circles.  Reduce meanderAmplitude
-    // first if ants look too twitchy; raise it if paths look too linear.
-    walkRho: 0.75,          // turn-to-turn correlation (0 = memoryless, 1 = fixed arc)
-    walkSigma: 0.05,        // Gaussian noise scale (radians per tick)
-    walkMaxTurnRate: 0.45,  // hard clamp on total turn per tick (radians)
-    meanderAmplitude: 0.05, // meander bias magnitude (radians)
-    pTurnSignFlip: 0.85,    // probability meander sign PERSISTS each tick (no flip)
-    // Stronger persistence on the current heading. Was 0.20 — too small to
-    // hold a direction across a few ticks of correlated-walk turn drift, so
-    // foragers turned visibly often even with no obstacle in front of them.
-    // 0.40 makes them commit to a heading the way a real ant on a search
-    // path does: walk a few tiles, gentle curve, repeat. Still gets
-    // overridden when a real pheromone gradient appears.
-    headingBias: 0.40,      // max additive weight toward persistent theta in food-channel search
-    // Phase 2: smooth obstacle avoidance composed into the wander turn sum.
-    obstacleLookahead: 2,   // tiles ahead of theta to probe for walls
-    obstacleTurnGain: 0.30, // base radians/tick of corrective turn (×1.5 when ahead is blocked)
-    // Phase 4: smooth danger avoidance composed into the wander turn sum.
-    dangerTurnLookahead: 2, // tiles off theta to probe danger pheromone
-    dangerTurnGain: 0.40,   // max radians/tick when one side fully dominates
-  },
+  config: getDefaultConfig(),
   colonyStatus: {
     workAllocation: { ...DEFAULT_WORK_ALLOCATION },
     casteAllocation: { workers: 90, soldiers: 10, breeders: 0 },
@@ -623,6 +230,20 @@ const controls = createControls(state, {
     state.debug.digStatus = carved ? 'AUTO-DIG: CHAMBER CARVED' : 'AUTO-DIG: CHAMBER FAILED';
   },
   onConfigChange: () => parameterEditor?.syncFromState(),
+});
+
+// In-memory checkpoint is separate from the durable browser save slot.
+let checkpoint = null;
+const restoreCheckpointButton = mustById('restoreCheckpointBtn');
+mustById('checkpointBtn').addEventListener('click', () => {
+  checkpoint = JSON.stringify(buildSaveData());
+  state.paused = true;
+  controls.sync();
+  restoreCheckpointButton.disabled = false;
+  showPersistenceStatus(persistenceStatus, `Checkpoint saved at tick ${simCore.tick} (memory only).`);
+});
+restoreCheckpointButton.addEventListener('click', () => {
+  if (checkpoint) restoreState(JSON.parse(checkpoint), true);
 });
 
 const colonyStatusPanel = new ColonyStatusPanel({
@@ -1073,7 +694,8 @@ function applyToolIfInBounds(x, y) {
     return;
   }
 
-  simCore.applyTool(state.selectedTool, worldX, worldY, state.brushRadius);
+  const result = simCore.applyTool(state.selectedTool, worldX, worldY, state.brushRadius);
+  if (result.skipped) showPersistenceStatus(persistenceStatus, `Brush skipped ${result.skipped} occupied tiles.`, 'notice');
 }
 
 /**
@@ -1229,6 +851,10 @@ function loadState() {
     return;
   }
 
+  restoreState(data);
+}
+
+function restoreState(data, fromCheckpoint = false) {
   try {
     simCore.loadFromSerialized(data);
   } catch (error) {
@@ -1245,10 +871,13 @@ function loadState() {
     return;
   }
   syncRenderWorld();
+  state.seed = simCore.seed;
+  mustById('seedInput').value = state.seed;
+  if (fromCheckpoint) state.paused = true;
   // The save restores the dig system's auto-dig flag; keep the HUD label in step.
   state.debug.digStatus = simCore.digSystem.autoDig ? 'AUTO-DIG: ON' : 'AUTO-DIG: OFF';
 
-  Object.assign(state.config, data.state?.config || {});
+  Object.assign(state.config, getDefaultConfig(), data.state?.config || {});
   Object.assign(state.config, sanitizeTickConfig(state.config));
   Object.assign(state.overlays, upgradeScentOverlay(data.state?.overlays));
   if (data.state?.colonyStatus) {
@@ -1288,7 +917,7 @@ function loadState() {
   if (mode === VIEW.SURFACE || mode === VIEW.NEST) viewManager.setView(mode);
   controls.sync();
   parameterEditor.syncFromState();
-  showPersistenceStatus(persistenceStatus, 'Simulation loaded.');
+  showPersistenceStatus(persistenceStatus, fromCheckpoint ? `Checkpoint restored at tick ${simCore.tick}; paused.` : 'Simulation loaded.');
 }
 
 function clampUiNumber(value, fallback, min, max) {
@@ -1378,7 +1007,11 @@ function downloadStatsLog(format = 'jsonl') {
   }
   try {
     const isCSV = format === 'csv';
-    const body = isCSV ? stats.toCSV() : stats.toJSONL();
+    const streams = [['black', stats], ['red', simCore.rivalStats]];
+    const body = isCSV ? [
+      `colony,${stats.toCSV().split('\n')[0]}`,
+      ...streams.flatMap(([id, log]) => log.toCSV().split('\n').slice(1).map(line => `${id},${line}`)),
+    ].join('\n') : streams.flatMap(([colony, log]) => log.samples.map(row => JSON.stringify({ colony, ...row }))).join('\n');
     const mime = isCSV ? 'text/csv' : 'application/x-ndjson';
     const ext = isCSV ? 'csv' : 'jsonl';
     const safeSeed = String(state.seed || 'default').replace(/[^a-z0-9_-]+/gi, '_');

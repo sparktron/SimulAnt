@@ -239,7 +239,7 @@ export class AntLionSystem {
       if (!lion.prey) continue;
       const colony = colonies.find((candidate) => candidate?.id === lion.prey.colonyId);
       const ant = colony?.ants.find((candidate) => candidate.id === lion.prey.antId);
-      if (!ant || !ant.alive || ant.trappedBy) {
+      if (!ant || !ant.alive || ant.trappedBy || ant.inDuel) {
         lion.prey = null;
         continue;
       }

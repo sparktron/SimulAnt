@@ -40,6 +40,7 @@ export class CombatSystem {
   }
 
   resolve(blackColony, redColony, config) {
+    this.reconcile();
     const finished = this.#advanceDuels(blackColony, redColony, config);
     const started = this.#startDuels(blackColony, redColony, config);
     this.#joinDuels(blackColony, redColony, config);
@@ -49,6 +50,28 @@ export class CombatSystem {
       redColony.removeDeadAnts();
     }
     return started;
+  }
+
+  // Deaths may occur outside combat (vitals, predators). Canonicalize
+  // membership without damage, RNG or advancing the timer.
+  reconcile() {
+    this.duels = this.duels.filter(duel => {
+      if (duel.black.alive && duel.red.alive
+          && duel.blackExtras.every(m => m.ant.alive)
+          && duel.redExtras.every(m => m.ant.alive)) return true;
+      const living = side => [
+        { ant: duel[side], resume: duel[side + 'Resume'] },
+        ...duel[side + 'Extras'],
+      ].filter(member => member.ant.alive);
+      const black = living('black');
+      const red = living('red');
+      if (!black.length || !red.length) {
+        this.#endDuel(duel);
+        return false;
+      }
+      this.#reseat(duel, black, red);
+      return true;
+    });
   }
 
   /** Number of duels currently in progress. */
@@ -256,6 +279,10 @@ export class CombatSystem {
       // A side lost a member but fights on: drop the dead, promote a survivor.
       this.#reseat(duel, blackLeft, redLeft);
       this._deadInDuel = true;
+      if (duel.ticksLeft <= 0) {
+        this.#endDuel(duel);
+        return true;
+      }
       return false;
     }
     if (duel.ticksLeft > 0) return false;
@@ -326,39 +353,32 @@ export class CombatSystem {
     const blackById = new Map(blackColony.ants.map((ant) => [ant.id, ant]));
     const redById = new Map(redColony.ants.map((ant) => [ant.id, ant]));
     for (const saved of data.duels) {
-      const black = blackById.get(saved?.blackId);
-      const red = redById.get(saved?.redId);
-      if (!black || !red || black.inDuel || red.inDuel) continue;
-      const totalTicks = Math.max(1, Math.floor(saved.totalTicks) || 1);
-      this.duels.push({
-        black,
-        red,
-        ticksLeft: Math.max(1, Math.min(totalTicks, Math.floor(saved.ticksLeft) || 1)),
-        totalTicks,
-        blackResume: typeof saved.blackResume === 'string' ? saved.blackResume : resumeStateFor(black),
-        redResume: typeof saved.redResume === 'string' ? saved.redResume : resumeStateFor(red),
-        blackExtras: [],
-        redExtras: [],
-      });
-      const duel = this.duels[this.duels.length - 1];
-      for (const [list, byId, out] of [
-        [saved.blackExtras, blackById, duel.blackExtras],
-        [saved.redExtras, redById, duel.redExtras],
-      ]) {
-        if (!Array.isArray(list)) continue;
-        for (const e of list) {
-          const ant = byId.get(e?.id);
-          if (!ant || ant.inDuel) continue;
-          out.push({ ant, resume: typeof e.resume === 'string' ? e.resume : resumeStateFor(ant) });
-          ant.inDuel = true;
-          ant.state = 'FIGHT';
-        }
+      const members = (lead, resume, extras, byId) => {
+        const seen = new Set();
+        return [{ id: lead, resume }, ...(Array.isArray(extras) ? extras : [])]
+          .flatMap(entry => {
+            const ant = byId.get(entry?.id);
+            if (!ant?.alive || ant.inDuel || seen.has(ant.id)) return [];
+            seen.add(ant.id);
+            return [{ ant, resume: typeof entry.resume === 'string' ? entry.resume : resumeStateFor(ant) }];
+          });
+      };
+      const black = members(saved?.blackId, saved?.blackResume, saved?.blackExtras, blackById);
+      const red = members(saved?.redId, saved?.redResume, saved?.redExtras, redById);
+      if (!black.length || !red.length) {
+        for (const m of [...black, ...red]) release(m.ant, m.resume);
+        continue;
       }
-      black.inDuel = true;
-      red.inDuel = true;
-      black.state = 'FIGHT';
-      red.state = 'FIGHT';
+      const totalTicks = Math.max(1, Math.floor(saved.totalTicks) || 1);
+      const duel = { ticksLeft: Math.max(1, Math.min(totalTicks, Math.floor(saved.ticksLeft) || 1)), totalTicks };
+      this.#reseat(duel, black, red);
+      this.duels.push(duel);
+      for (const { ant } of [...black, ...red]) {
+        ant.inDuel = true;
+        ant.state = 'FIGHT';
+      }
     }
+
   }
 }
 

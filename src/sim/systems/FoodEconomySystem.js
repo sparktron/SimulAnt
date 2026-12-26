@@ -1,3 +1,6 @@
+import { SeededRng } from '../rng.js';
+import { yearPhase } from '../WorldClock.js';
+
 /*
     Food respawn economy: global dual-trigger safety net (surface supply OR colony hunger).
 
@@ -78,6 +81,11 @@ export class FoodEconomySystem {
   }
 
   update({ foodPellets = [], config, tick }) {
+    if (config?.foodSupplyMode === 1) return;
+    if (config?.foodSupplyMode === 2) {
+      this.#seasonalDrop(foodPellets, config, tick);
+      return;
+    }
     const livingColonies = this.colonies.filter((candidate) => candidate?.ants?.length > 0);
     if (livingColonies.length === 0) return;
 
@@ -97,7 +105,7 @@ export class FoodEconomySystem {
     const minReserve = config?.foodMinReserve ?? this.foodMinReserve;
     const needs = livingColonies.map((candidate) => {
       const hungerFloor = Math.max(minReserve, candidate.ants.length * reservePerAnt);
-      const foodStored = Math.max(0, candidate.foodStored ?? 0);
+      const foodStored = Math.max(0, candidate.getAccessibleStoredFood?.() ?? candidate.foodStored ?? 0);
       return {
         colony: candidate,
         shortfallRatio: hungerFloor > 0
@@ -137,5 +145,18 @@ export class FoodEconomySystem {
     const y = Math.round(homeY - Math.abs(Math.sin(angle)) * dist);
     this.spawnFoodCluster(x, Math.min(y, this.world.nestY - 2), 8, count);
     if (Number.isFinite(tick)) this._lastDropTick = tick;
+  }
+  // An event is scheduled by world time and seed, independent of ants and
+  // the shared simulation RNG. Capacity and terrain can limit realized yield.
+  #seasonalDrop(foodPellets, config, tick) {
+    const interval = Math.max(1, config.foodRespawnCooldownTicks ?? this.foodRespawnCooldownTicks);
+    if (!Number.isInteger(tick) || tick <= 0 || tick % interval !== 0) return;
+    const rng = new SeededRng(`${this.world.weatherSeed}:habitat:${tick}`);
+    const productivity = 0.5 + 0.5 * Math.sin(2 * Math.PI * yearPhase(tick, config));
+    const free = foodPellets.filter(p => p.takenByAntId == null).length;
+    const count = Math.min(Math.round(this.bootFoodTotal / 4 * productivity),
+      (config.maxSurfacePellets ?? this.maxSurfacePellets) - free);
+    if (count <= 0) return;
+    this.spawnFoodCluster(rng.int(this.world.width), rng.int(this.world.nestY), 8, count, rng);
   }
 }
