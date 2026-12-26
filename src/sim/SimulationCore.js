@@ -149,7 +149,7 @@ export class SimulationCore {
     const contestedFoodX = Math.floor(this.world.width / 2);
     this.spawnFoodCluster(contestedFoodX, Math.floor(this.world.nestY / 2), BOOT_RADIUS, BOOT_PELLETS);
     this.spawnFoodCluster(contestedFoodX, this.world.nestY - 25, BOOT_RADIUS, BOOT_PELLETS);
-    this.antLionSystem = new AntLionSystem(this.world, this.seed);
+    this.antLionSystem = new AntLionSystem(this.world, this.seed, [this.colony, this.rivalColony]);
     this.antLionSystem.populate();
     this.largePreySystem = this.#createLargePreySystem();
     this.predatorSystem = this.#createPredatorSystem();
@@ -331,34 +331,20 @@ export class SimulationCore {
         this.spawnFoodCluster(worldX, worldY, Math.max(2, scaledRadius * 2), Math.max(3, scaledRadius * 2));
         break;
       }
-      case 'wall': {
-        // Scale radius by 0.5 for terrain painting
-        const scaledRadius = radius * 0.5;
-        this.world.paintCircle(worldX, worldY, scaledRadius, (idx) => {
-          this.world.setTerrain(idx, TERRAIN.WALL);
-        });
-        break;
-      }
-      case 'water': {
-        // Scale radius by 0.5 for terrain painting
-        const scaledRadius = radius * 0.5;
-        this.world.paintCircle(worldX, worldY, scaledRadius, (idx) => {
-          this.world.setTerrain(idx, TERRAIN.WATER);
-        });
-        break;
-      }
+      case 'wall':
+      case 'water':
       case 'hazard': {
-        // Scale radius by 0.5 for terrain painting
-        const scaledRadius = radius * 0.5;
-        this.world.paintCircle(worldX, worldY, scaledRadius, (idx) => {
-          this.world.setTerrain(idx, TERRAIN.HAZARD);
+        const terrain = { wall: TERRAIN.WALL, water: TERRAIN.WATER, hazard: TERRAIN.HAZARD }[tool];
+        this.world.paintCircle(worldX, worldY, radius * 0.5, (idx, _x, y) => {
+          if (y <= this.world.nestY) this.world.setTerrain(idx, terrain);
         });
         break;
       }
       case 'erase': {
         // Use full radius for erasing to be effective
         const erasedCells = new Set();
-        this.world.paintCircle(worldX, worldY, radius, (idx) => {
+        this.world.paintCircle(worldX, worldY, radius, (idx, _x, y) => {
+          if (y > this.world.nestY) return;
           this.world.setTerrain(idx, TERRAIN.GROUND);
           this.world.food[idx] = 0;
           erasedCells.add(idx);
@@ -645,7 +631,7 @@ export class SimulationCore {
     // seed-only behavior (sequence restarts), which is harmless and backward
     // compatible.
     if (data.rng) this.rng.restore(data.rng);
-    this.antLionSystem = new AntLionSystem(this.world, this.seed);
+    this.antLionSystem = new AntLionSystem(this.world, this.seed, [this.colony, this.rivalColony]);
     if (data.antLions) this.antLionSystem.load(data.antLions);
     else this.antLionSystem.populate();
     this.antLionSystem.relinkPrey([this.colony, this.rivalColony]);
