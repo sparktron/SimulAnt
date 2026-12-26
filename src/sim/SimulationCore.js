@@ -226,9 +226,7 @@ export class SimulationCore {
       // ants transiting the boundary row shouldn't stand on pellets that
       // also conceptually live in the nest's horizon strip.
       const y = Math.max(0, Math.min(this.world.nestY - 1, Math.round(centerY + Math.sin(theta) * r)));
-      if (!this.world.inBounds(x, y)) continue;
-      const idx = this.world.index(x, y);
-      if (this.world.terrain[idx] === TERRAIN.WALL) continue;
+      if (!this.world.isPassable(x, y)) continue;
       this.foodPellets.push(new FoodPellet(`pellet-${this.nextPelletId++}`, x, y, DEFAULT_PELLET_NUTRITION));
     }
   }
@@ -360,20 +358,16 @@ export class SimulationCore {
       case 'erase': {
         // Use full radius for erasing to be effective
         const erasedCells = new Set();
-        this.world.paintCircle(worldX, worldY, radius, (idx, x, y) => {
+        this.world.paintCircle(worldX, worldY, radius, (idx) => {
           this.world.setTerrain(idx, TERRAIN.GROUND);
           this.world.food[idx] = 0;
-          this.world.toFood[idx] = 0;
-          this.world.toHome[idx] = 0;
-          this.world.getTrail('food', 'red')[idx] = 0;
-          this.world.getTrail('home', 'red')[idx] = 0;
-          this.world.danger[idx] = 0;
-          erasedCells.add(`${x},${y}`);
+          erasedCells.add(idx);
         });
-        this.world.markFieldsDirty();
-        this.foodPellets = this.foodPellets.filter((pellet) => !erasedCells.has(`${pellet.x},${pellet.y}`));
-        this.largePreySystem.removeWhere((item) => erasedCells.has(`${item.x},${item.y}`));
-        this.predatorSystem.removeWhere((spider) => erasedCells.has(`${spider.x},${spider.y}`));
+        this.world.clearPheromonesAt(erasedCells);
+        const erased = ({ x, y }) => erasedCells.has(this.world.index(x, y));
+        this.foodPellets = this.foodPellets.filter(pellet => !erased(pellet));
+        this.largePreySystem.removeWhere(erased);
+        this.predatorSystem.removeWhere(erased);
         break;
       }
       case 'dig':
@@ -387,7 +381,8 @@ export class SimulationCore {
         });
         this.world.markFieldsDirty();
         break;
-      case 'fill':
+      case 'fill': {
+        const filledCells = new Set();
         // Seal TUNNEL/CHAMBER terrain back to SOIL in the underground area.
         // Use full radius for effective filling (don't scale down).
         // Also clears pheromones from sealed cells so ants stop navigating there.
@@ -396,16 +391,13 @@ export class SimulationCore {
             const t = this.world.terrain[idx];
             if (t === TERRAIN.TUNNEL || t === TERRAIN.CHAMBER) {
               this.world.setTerrain(idx, TERRAIN.SOIL);
-              this.world.toHome[idx] = 0;
-              this.world.toFood[idx] = 0;
-              this.world.getTrail('home', 'red')[idx] = 0;
-              this.world.getTrail('food', 'red')[idx] = 0;
-              this.world.danger[idx] = 0;
+              filledCells.add(idx);
             }
           }
         });
-        this.world.markFieldsDirty();
+        this.world.clearPheromonesAt(filledCells);
         break;
+      }
       case 'nest':
         this.world.setNest(worldX, worldY);
         this.colony.homeX = worldX;

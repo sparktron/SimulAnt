@@ -248,3 +248,57 @@ test('natural spawning puts one spider 30-60 tiles out; a drop replaces it; eras
   sim.predatorSystem.clear();
   assert.equal(sim.world.predators.length, 0);
 });
+
+test('a blocked spider gives up and cannot bank chase steps behind water', () => {
+  const { sim, spider } = scene('blocked-spider');
+  const { x, y } = spider;
+  place(sim, x, y, 1, 7);
+  sim.world.setTerrain(sim.world.index(x + 1, y), TERRAIN.WATER);
+  spiderTicks(sim, 41);
+  assert.equal(spider.state, 'LURK');
+  assert.equal(spider.targetId, null);
+  sim.world.setTerrain(sim.world.index(x + 1, y), TERRAIN.GROUND);
+  spiderTicks(sim, 1);
+  assert.equal(spider.x, x + 2);
+});
+
+test('a spider resumes at its configured speed when a barrier opens mid-chase', () => {
+  const { sim, spider } = scene('spider-speed');
+  const { x, y } = spider;
+  place(sim, x, y, 1, 7);
+  const barrier = sim.world.index(x + 1, y);
+  sim.world.setTerrain(barrier, TERRAIN.WATER);
+  spiderTicks(sim, 10);
+  sim.world.setTerrain(barrier, TERRAIN.GROUND);
+  const cfg = config({ spiderChaseSpeed: 1.5 });
+  spiderTicks(sim, 1, cfg);
+  assert.equal(spider.x, x + 1);
+  spiderTicks(sim, 1, cfg);
+  assert.equal(spider.x, x + 3);
+  assert.equal(spider.lostTicks, 0);
+});
+
+test('a spider loses sight of its current target behind a new wall', () => {
+  const { sim, spider } = scene('spider-sight');
+  const { x, y } = spider;
+  place(sim, x, y, 1, 7);
+  spiderTicks(sim, 1);
+  sim.world.setTerrain(sim.world.index(x + 5, y), TERRAIN.WALL);
+  spiderTicks(sim, 1);
+  assert.equal(spider.x, x + 2);
+  assert.equal(spider.lostTicks, 1);
+});
+
+test('two foragers answer a wounded spider alarm by joining the fight', () => {
+  const { sim, spider } = scene('wounded-spider');
+  const workers = place(sim, spider.x, spider.y, 2, 1);
+  spider.health /= 2;
+  spider.cooldown = 10;
+  const cfg = config({ dayNightEnabled: false });
+  spiderTicks(sim, 1, cfg);
+  assert.equal(spider.crowd[sim.colony.id], 2);
+  const hp = spider.health;
+  sim.update(cfg);
+  assert.ok(workers.every(ant => ant.state === 'ATTACK'));
+  assert.ok(spider.health < hp);
+});
