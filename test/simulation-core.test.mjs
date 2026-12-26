@@ -974,3 +974,30 @@ for (const tool of ['erase', 'fill']) {
     assert.equal(world.harvest[idx], world.harvest[other]);
   });
 }
+
+test('surface brush edges leave the underground shaft and its scent intact', () => {
+  for (const tool of ['wall', 'water', 'hazard', 'erase']) {
+    const sim = new SimulationCore('brush-edge');
+    const { world } = sim;
+    const idx = world.index(world.nestX, world.nestY + 1);
+    assert.equal(world.terrain[idx], TERRAIN.TUNNEL);
+    world.depositToHome(idx, 1);
+    sim.applyTool(tool, world.nestX, world.nestY - 1, 6);
+    assert.equal(world.terrain[idx], TERRAIN.TUNNEL, tool);
+    assert.equal(world.toHome[idx], 1, tool);
+  }
+});
+
+test('both colonies report occupancy before the first tick of a fresh or restored game', () => {
+  const sim = new SimulationCore('initial-occupancy');
+  const restored = new SimulationCore('copy');
+  restored.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  for (const run of [sim, restored]) {
+    for (const colony of [run.colony, run.rivalColony]) {
+      for (const { x, y } of colony.ants) {
+        const expected = colony.ants.filter(ant => ant.alive && ant.x === x && ant.y === y).length;
+        assert.equal(colony.countAntsAt(x, y), expected);
+      }
+    }
+  }
+});

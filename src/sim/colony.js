@@ -228,6 +228,7 @@ export class Colony {
     this._virtualFoodInitial = bootstrapFood; // baseline for HUD "bootstrap remaining" indicator
 
     this.syncQueenPositionToNest(this.homeX, this.homeY);
+    this.rebuildAntGridFromAnts();
   }
 
   #spawnNearNest(role) {
@@ -2861,6 +2862,7 @@ export class Colony {
     if (data.exitScent !== undefined && colony.#nestExitFieldInstance().loadScent(data.exitScent)) {
       colony._exitScentMode = true;
     }
+    colony.rebuildAntGridFromAnts();
     return colony;
   }
 }

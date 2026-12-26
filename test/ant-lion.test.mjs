@@ -255,3 +255,27 @@ test('escape odds are seeded and a struggle survives save and load', () => {
   assert.equal(restoredPrey.alive, prey.alive);
   assert.deepEqual(restored.antLionSystem.serialize(), sim.antLionSystem.serialize());
 });
+
+for (const action of ['water', 'clear']) {
+  test(`${action} releases an ant when its pit disappears, including after reload`, () => {
+    const { sim, prey, lion } = setupTrap('removed-pit');
+    sim.antLionSystem.update([sim.colony], QUICK_TRAP);
+    assert.equal(prey.trappedBy, lion.id);
+    const restored = new SimulationCore('copy');
+    restored.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+    for (const run of [sim, restored]) {
+      const victim = run.colony.ants.find(ant => ant.id === prey.id);
+      if (action === 'water') {
+        run.applyTool('water', lion.x, lion.y, 2);
+        run.antLionSystem.update([run.colony, run.rivalColony], QUICK_TRAP);
+      } else {
+        run.clearWorld();
+      }
+      assert.ok(!run.world.antLions.some(pit => pit.id === lion.id));
+      assert.equal(victim.alive, true);
+      assert.equal(victim.trappedBy, 0);
+      assert.equal(victim.state, 'FORAGE_SEARCH');
+      assert.equal(run.colony.countAntsAt(victim.x, victim.y), 1);
+    }
+  });
+}
