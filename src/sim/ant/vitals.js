@@ -116,7 +116,7 @@ export function isFamineForagingDigger(ant, colony, config) {
   if (ant.workFocus !== 'dig') return false;
   const ratio = config?.diggerFamineStoreRatio ?? 0;
   if (!(ratio > 0)) return false;
-  return colony.foodStored < Math.max(1, colony.foodStoreTarget * ratio);
+  return colony.getAccessibleStoredFood() < Math.max(1, colony.foodStoreTarget * ratio);
 }
 
 export function needsForage(ant, colony, config) {
@@ -134,7 +134,7 @@ export function needsForage(ant, colony, config) {
   // trails. Keep them foraging until the store is nearly full.
   if (ant.workFocus === 'forage') {
     const storeTarget = Math.max(1, colony.foodStoreTarget);
-    const storeNearlyFull = colony.foodStored >= storeTarget;
+    const storeNearlyFull = colony.getAccessibleStoredFood() >= storeTarget;
     if (!storeNearlyFull) return true;
     // Even at target, still forage if personally hungry.
     return ant.hunger < ant.hungerMax * 0.6;
@@ -142,7 +142,7 @@ export function needsForage(ant, colony, config) {
 
   // Unspecialized workers fall back to the legacy hunger/shortage heuristic.
   const personallyHungry = ant.hunger < ant.hungerMax * 0.4;
-  const criticalFoodShortage = colony.foodStored < Math.max(1, colony.foodStoreTarget * 0.25);
+  const criticalFoodShortage = colony.getAccessibleStoredFood() < Math.max(1, colony.foodStoreTarget * 0.25);
   return personallyHungry || criticalFoodShortage;
 }
 

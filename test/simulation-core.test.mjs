@@ -1,3 +1,4 @@
+import { foragerExitNest } from '../src/sim/ant/decisions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SimulationCore, SAVE_SCHEMA_VERSION } from '../src/sim/SimulationCore.js';
@@ -1051,6 +1052,28 @@ test('post-fill sealed food is retained and cannot be consumed until reconnected
   assert.equal(c.getAccessibleStoredFood(), 40);
   assert.equal(c.consumeFromStore(40), 40);
   assert.equal(c.foodStored, 0);
+});
+
+test('a hungry forager leaves the nest when all stored food is sealed off', () => {
+  const sim = new SimulationCore('sealed-forager');
+  const c = sim.colony;
+  const config = { ...getDefaultConfig(), dayNightEnabled: false };
+  c.consumeFromStore(c.foodStored);
+  c.depositPellet(40, c.homeX - 4, c.homeY + 7);
+  const { x, y } = c.nestFoodPellets[0];
+  const ant = c.ants.find((a) => a.role === 'worker');
+  c.ants = [ant];
+  Object.assign(ant, { x: x + 3, y, workFocus: 'forage', hunger: ant.hungerMax * 0.2, state: 'RETURN_NEST_TO_EAT' });
+  Object.assign(c.queen, { x: x + 3, y });
+  c.rebuildAntGridFromAnts();
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) if (dx || dy) sim.applyTool('fill', x + dx, y + dy, 0);
+  }
+  assert.equal(c.getAccessibleStoredFood(), 0);
+  const entrance = sim.nestEntrances[0];
+  const context = { inNest: true, inNestInterior: true, entrance };
+  foragerExitNest(ant, sim.world, c, sim.rng, config, context);
+  assert.equal(ant.state, 'EXIT_NEST');
 });
 
 test('finite pellet supply makes no automatic drops and seasonal supply uses its own seeded stream', () => {

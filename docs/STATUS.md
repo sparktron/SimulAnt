@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-12-25 · **Branch:** mechanics review implementation · **Release:** `v0.122.0` · **Commit:** see `git log`
+**Updated:** 2026-12-30 · **Branch:** `master` · **Release:** `v0.122.1` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -25,6 +25,11 @@
   brush boundaries and scent removal, food placement, pit release, and
   pre-tick occupancy now have 11 regression cases. All 63 test files passed.
 - **v0.122.0:** see [implementation report](2026-12-25-mechanics-implementation.md) for the implemented changes, open items, and validation. Original [mechanics review](2026-12-23-mechanics-review.md).
+- **v0.122.1:** ants now decide by the food they can reach, not the whole store
+  (healing, resting, famine, nursing, courier and return-to-eat checks). Before,
+  a hungry forager waited in the nest for food that Fill had sealed off. The
+  checkpoint, restore and occupied-tile brush controls were checked in the
+  browser.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.

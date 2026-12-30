@@ -472,7 +472,7 @@ export class Colony {
    */
   #broodReversionFocus(ant, config) {
     const triggerTicks = config.nurseReversionUnderfedTicks ?? 40;
-    if (!(triggerTicks > 0) || this.foodStored <= 0 || this.larvae.length === 0
+    if (!(triggerTicks > 0) || this.getAccessibleStoredFood() <= 0 || this.larvae.length === 0
         || !this.world.isUndergroundTile(ant.x, ant.y)) {
       ant._broodReversion = false;
       return null;
