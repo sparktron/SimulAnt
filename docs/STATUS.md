@@ -25,6 +25,12 @@
   brush boundaries and scent removal, food placement, pit release, and
   pre-tick occupancy now have 11 regression cases. All 63 test files passed.
 - **v0.122.0:** see [implementation report](2026-12-25-mechanics-implementation.md) for the implemented changes, open items, and validation. Original [mechanics review](2026-12-23-mechanics-review.md).
+- **v0.122.0 balance check:** no detectable harm against v0.121.0 behaviour
+  (v0.120.0 code with rain on), 24 paired seeds × 16,000 ticks, SE by seed:
+  window ants +0.7 ± 4.2, final ants +3.1 ± 6.4, store −127 ± 115 (−5%),
+  starvation deaths 22 vs 17 in total, predation +2.4 ± 3.1 per colony, no queen
+  deaths. Stores emptied at some point in 31/48 colonies vs 28/48. Run on
+  v0.122.0; v0.122.1 only differs after a manual Fill in the nest.
 - **v0.122.1:** ants now decide by the food they can reach, not the whole store
   (healing, resting, famine, nursing, courier and return-to-eat checks). Before,
   a hungry forager waited in the nest for food that Fill had sealed off. The
