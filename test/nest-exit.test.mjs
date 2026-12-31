@@ -308,6 +308,13 @@ test('foragers head out when the store is below the rest threshold or the rule i
   assert.notEqual(off.tick, null, 'ratio 0 disables resting');
 });
 
+test('by default foragers keep stocking up at 2.5x the store target and rest above 3x', () => {
+  const stocking = ticksToSurface(2.5, { foragerScoutChance: 0 }, 'rest-default-low');
+  assert.notEqual(stocking.tick, null, `forager stopped stocking too early (${stocking.ant.state})`);
+  const full = ticksToSurface(3.5, { foragerScoutChance: 0 }, 'rest-default-full');
+  assert.equal(full.tick, null, 'forager should rest above the default threshold');
+});
+
 test('a resting forager that rolls a scout departure stays committed and surfaces', () => {
   // Scout chance 1: the first resting tick rolls a departure. The ant must not
   // re-roll on the way out (a re-roll would park it again almost every tick).

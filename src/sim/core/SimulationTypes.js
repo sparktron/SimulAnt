@@ -135,7 +135,7 @@ export function sanitizeTickConfig(config = {}) {
     queenLarvalFloor: clamp01(config.queenLarvalFloor, 0.6),
     queenLarvalCueTicks: Math.floor(clampFiniteRangeNumber(config.queenLarvalCueTicks, 200, 1, 5000)),
     queenLarvalCueDose: clamp01(config.queenLarvalCueDose, 0.1),
-    foragerRestStoreRatio: clampFiniteRangeNumber(config.foragerRestStoreRatio, 2, 0, 20),
+    foragerRestStoreRatio: clampFiniteRangeNumber(config.foragerRestStoreRatio, 3, 0, 20),
     nurseReversionUnderfedTicks: Math.floor(clampFiniteRangeNumber(config.nurseReversionUnderfedTicks, 40, 0, 600)),
     diggerFamineStoreRatio: clampFiniteRangeNumber(config.diggerFamineStoreRatio, 0.25, 0, 5),
     foragerScoutChance: clampFiniteRangeNumber(config.foragerScoutChance, 0.001, 0, 1),

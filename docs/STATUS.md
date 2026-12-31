@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-12-30 · **Branch:** `master` · **Release:** `v0.122.1` · **Commit:** see `git log`
+**Updated:** 2026-12-31 · **Branch:** `master` · **Release:** `v0.123.0` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -36,6 +36,11 @@
   a hungry forager waited in the nest for food that Fill had sealed off. The
   checkpoint, restore and occupied-tile brush controls were checked in the
   browser.
+- **v0.123.0: foragers stock up longer** (`foragerRestStoreRatio` 2 → 3,
+  [empty-store trace](empty-store-trace.md)). They used to rest at 10 food per
+  ant, less than a winter night uses. 24 seeds: colonies with an empty store in
+  the window 75% → 42%, window ants +1.0 ± 2.5, starvation and predation not
+  significantly changed. Early empty stores (ticks 1,000–3,000) remain in 88%.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.
@@ -613,7 +618,7 @@ Tier 1 of [the behavior review](2026-12-06-behavior-review.md) is done.
   diggers checked it; foragers always went out.
 - An unladen forager in the nest interior now stays in (`REST_IN_NEST`, slate
   color) while `foodStored ≥ foodStoreTarget × foragerRestStoreRatio`
-  (default 2; 0 disables). Each tick a resting forager has a
+  (default 2, 3 since v0.123.0; 0 disables). Each tick a resting forager has a
   `foragerScoutChance` (default 0.001) to go out anyway. Once in `EXIT_NEST` it
   is committed.
 - 24 seeds × 9,000 ticks against v0.70.0: late-game store/target median

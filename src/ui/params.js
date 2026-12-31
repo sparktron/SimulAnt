@@ -1080,7 +1080,7 @@ export function getDefaultConfig() {
     queenLarvalFloor: 0.6,    // laying speed with no cue
     queenLarvalCueTicks: 200, // how long her response lasts
     queenLarvalCueDose: 0.1,  // cue added per nurse contact (full = 1)
-    foragerRestStoreRatio: 2,
+    foragerRestStoreRatio: 3, // v0.123.0: 3 (was 2), so the store outlasts a winter night
     nurseReversionUnderfedTicks: 40,
     diggerFamineStoreRatio: 0.25,
     foragerScoutChance: 0.001,

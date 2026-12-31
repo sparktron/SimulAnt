@@ -15,6 +15,9 @@ None.
 
 ### Open questions (not yet tested)
 
+- Why do most young colonies still empty their store around ticks 1,000–3,000?
+  Midday heat is the trigger; a higher rest threshold barely helps
+  ([empty-store trace](empty-store-trace.md)).
 - By what route do group attacks lower the food store? The store emptying is
   traced to v0.95.0 and v0.96.0 combat changes, but headcount does not explain
   all of it (`docs/queen-egg-rate-experiment.md`).

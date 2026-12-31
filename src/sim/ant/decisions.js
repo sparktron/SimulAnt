@@ -556,7 +556,7 @@ function restOnNestGround(ant, world, colony, rng, state) {
  * does not roll again. Ratio 0 disables the rule.
  */
 export function shouldRestForFullStore(ant, colony, rng, config) {
-  const ratio = config.foragerRestStoreRatio ?? 2;
+  const ratio = config.foragerRestStoreRatio ?? 3;
   if (!(ratio > 0)) return false;
   if (ant.carrying?.type) return false;
   if (ant.state === 'EXIT_NEST') return false;
