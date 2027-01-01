@@ -17,13 +17,13 @@ const sim = new SimulationCore(seed);
 sim.stats.record = () => {};
 const TICKS = Number(ticksArg);
 const colonies = [['black', sim.colony], ['red', sim.rivalColony]];
-const acc = colonies.map(() => ({ ants: 0, food: 0, cue: 0, cue2: 0, late: 0, minFood: Infinity, zero: 0, n: 0, queenDead: false, eggs0: 0 }));
+const acc = colonies.map(() => ({ ants: 0, food: 0, cue: 0, cue2: 0, late: 0, minFood: Infinity, zero: 0, n: 0, queenDead: false, eggs0: 0, births0: 0 }));
 for (let t = 1; t <= TICKS; t += 1) {
   sim.update(config);
   colonies.forEach(([, c], i) => {
     const a = acc[i];
     if (!c.queen.alive) a.queenDead = true;
-    if (t === TICKS / 2) a.eggs0 = c.queen.eggsLaid;
+    if (t === TICKS / 2) { a.eggs0 = c.queen.eggsLaid; a.births0 = c.births; }
     if (t % 25 !== 0) return;
     a.minFood = Math.min(a.minFood, c.foodStored);
     if (t <= TICKS / 2) return;
@@ -39,7 +39,7 @@ colonies.forEach(([name, c], i) => {
   const cue = a.cue / a.n;
   console.log(JSON.stringify({ seed, variant, colony: name, finalAnts: c.ants.length, winAnts: +(a.ants / a.n).toFixed(2),
     winFood: +(a.food / a.n).toFixed(1), minFood: Math.round(a.minFood), emptyShare: +(a.zero / a.n).toFixed(3),
-    winEggs: c.queen.eggsLaid - a.eggs0, cueMean: +cue.toFixed(3), cueSd: +Math.sqrt(Math.max(0, a.cue2 / a.n - cue * cue)).toFixed(3),
+    winEggs: c.queen.eggsLaid - a.eggs0, winBirths: c.births - a.births0, cueMean: +cue.toFixed(3), cueSd: +Math.sqrt(Math.max(0, a.cue2 / a.n - cue * cue)).toFixed(3),
     lateLarvae: +(a.late / a.n).toFixed(2), queenAlive: c.queen.alive && !a.queenDead,
     starv: c.deathsByCause?.starvation ?? 0, combat: c.deathsByCause?.combat ?? 0, pred: c.deathsByCause?.predation ?? 0 }));
 });
