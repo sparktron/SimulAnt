@@ -448,11 +448,20 @@ function stepAntInDir(ant, colony, dir) {
 }
 
 /**
- * Own-colony ants on the 3x3 block centred on (x,y): a cheap local-density
- * reading, so a healer steps toward open floor rather than a standing group.
+ * Own-colony ants on the 3×3 around (x, y), the ant standing there included:
+ * a cheap local-density reading, so a healer steps toward open floor rather
+ * than a standing group.
  */
-/** Ants on the 3×3 around (x, y), the ant standing there included. */
 export function localCrowd(colony, x, y) {
+  const { width, height } = colony.world;
+  if (x > 0 && y > 0 && x < width - 1 && y < height - 1) {
+    // Away from the edge, read the nine tiles without a bounds check each.
+    const g = colony._antGrid;
+    const i = y * width + x;
+    const a = i - width;
+    const b = i + width;
+    return g[a - 1] + g[a] + g[a + 1] + g[i - 1] + g[i] + g[i + 1] + g[b - 1] + g[b] + g[b + 1];
+  }
   let total = 0;
   for (let dy = -1; dy <= 1; dy += 1) {
     for (let dx = -1; dx <= 1; dx += 1) total += colony.countAntsAt(x + dx, y + dy);

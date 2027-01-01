@@ -235,8 +235,10 @@ None.
   BFS). About 4,300 full rebuilds per 5,000 ticks miss the cache, 66% from
   diggers whose dig front moves one tile at a time. Expected ~1% with
   identical outcomes. Diffusion and `moveByPheromone` are already optimised.
-- **High-population performance — unmeasured.** Paired runs stop at 5,000–
-  9,000 ticks and never reach the ant cap.
+- **High-population performance — measured in v0.123.2.** Cost grows in
+  proportion to the ants (~6 µs per ant per tick) and no single line is above
+  4%, so more speed would need a structural change. See
+  [performance profile](perf-profile-2026-06-02.md).
 
 Nothing is half-done at v0.97.1. Open work is the two pending decisions and
 untested questions at the top, and the unapproved ideas below.

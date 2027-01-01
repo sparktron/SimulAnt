@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-12-31 · **Branch:** `master` · **Release:** `v0.123.1` · **Commit:** see `git log`
+**Updated:** 2027-01-01 · **Branch:** `master` · **Release:** `v0.123.2` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -48,6 +48,12 @@
   Fill in the nest are unchanged (identical saved state after 4,000 ticks on
   3 seeds). A new test saves and reloads with food sealed off in both colonies
   and checks that the run continues identically.
+- **v0.123.2: full colonies no longer freeze the page at high speed.** One
+  frame now spends at most about 40 ms on ticks (it finishes the tick it is on)
+  and drops the rest, so the simulation runs slower instead. At 2,000 ants per
+  colony and speed 10, a typical frame went from 625 to 55 ms, for 37 instead
+  of 46 ticks per second. Ticks are also ~11% cheaper there, with identical
+  saved state. Figures: [performance profile](perf-profile-2026-06-02.md).
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.
@@ -858,7 +864,7 @@ Full list, with evidence: `docs/open-items-todo.md`.
    higher helps; queen deaths under famine or raids.
 4. **Optional speed work:** bounded or resumable BFS for nest destination
    fields (~1%, identical outcomes; 66% of rebuilds come from diggers).
-   High-population performance is still unmeasured.
+   Cost at the ant cap is measured since v0.123.2 and spread thin.
 5. Remaining killers per colony per 9,000 ticks (v0.76.0): combat ~149 (by
    design; leave it) and predation ~46. Judge any predation change on paired
    ab1..ab24 means ± SE; ab7 and ab24 are chaotic.
@@ -874,9 +880,10 @@ Full list, with evidence: `docs/open-items-todo.md`.
   scans that were suspected (~0.7%). Passability-mask caching, pheromone
   double-buffering, active-cell updates (v0.37.0), and cached surface terrain
   rendering (v0.54.9) are applied; the item is still open.
-- **High-population performance is unverified after the review.** The latest
-  paired run measures behavior through tick 5,000. Its highest populations are
-  below the configured ant cap.
+- **Speed 10 cannot be reached with full colonies.** At 2,000 ants per colony
+  a tick takes ~23 ms, so the page manages ~37 of the 120 ticks per second that
+  speed 10 asks for. Measured on one desktop with copied-in ants; natural
+  colonies hold ~150 and keep up.
 
 ## Validation state
 

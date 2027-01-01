@@ -7,6 +7,7 @@ import { MiniMap } from './render/MiniMap.js';
 import { DEFAULT_WORK_ALLOCATION } from './sim/colony.js';
 import { SimulationCore } from './sim/SimulationCore.js';
 import { sanitizeTickConfig } from './sim/core/SimulationTypes.js';
+import { runDueTicks } from './sim/core/runDueTicks.js';
 import { daylight, clockLabel, surfaceTemperature, seasonLabel, isRaining } from './sim/WorldClock.js';
 import { broodClimateReading } from './ui/broodClimate.js';
 import { ViewManager, VIEW } from './ui/ViewManager.js';
@@ -20,6 +21,8 @@ import { showPersistenceStatus } from './ui/PersistenceStatus.js';
 const STORAGE_KEY = 'simant-save-v2';
 const SIM_DT = 1 / 30;
 const BASE_SIM_SPEED_SCALE = 0.4;
+// Ticks may take this much of one frame before the page is drawn again.
+const MAX_TICK_MS_PER_FRAME = 40;
 const DEBUG_UI = false;
 const DEBUG_RENDER = false;
 // Strongest night wash on the surface view (alpha at midnight).
@@ -392,10 +395,7 @@ function loop(now) {
     if (!state.paused) {
       accumulator += elapsed * state.simSpeed * BASE_SIM_SPEED_SCALE;
       const start = performance.now();
-      while (accumulator >= SIM_DT) {
-        simCore.update(state.config);
-        accumulator -= SIM_DT;
-      }
+      accumulator = runDueTicks(accumulator, SIM_DT, MAX_TICK_MS_PER_FRAME, () => simCore.update(state.config));
       simMs = performance.now() - start;
     }
 

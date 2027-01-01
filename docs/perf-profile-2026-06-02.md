@@ -112,6 +112,25 @@ Per-tick attribution (instrumented, 500 ticks @ ~127 ants):
 `moveByPheromone` (#2 cost) is inherent per-ant work; the main lever there is ant
 count, which the starvation collapse already caps.
 
+## At the ant cap (v0.123.2, 2027-01-01)
+
+Colonies stay near 150 ants on their own, so both were filled by copying ants
+in place, with ample food (`PERF_ANTS=2000 node bench/tick-profile.mjs 1500 300`).
+Copies share tiles, which overstates nest crowding.
+
+- Cost before this change, CPU ms/tick: 2.3 at 150 ants per colony, 7.2 at 500,
+  13.1 at 1,000, 25.5 at 2,000. It is linear in the number of ants.
+- `localCrowd` now reads its nine tiles directly, and dig staffing checks the
+  distance before the busy-digger set: 25.4 → 22.7 ms at 2,000 (−11%, three
+  side-by-side pairs). Saved state is identical at all four sizes.
+- What is left is spread over ant decisions, nursing, food sharing and combat;
+  no line is above 4%.
+- Drawing takes under 1 ms for either view.
+- The frame loop ran every due tick before drawing, up to 30 at speed 10.
+  `runDueTicks` stops after 40 ms. Timed with each loop in the browser page at
+  2,000 per colony: speed 1 and 3 unchanged (17 and ~20 ms per frame), speed 10
+  625 → 55 ms per frame and 46 → 37 ticks per second.
+
 ## Regression guard
 
 `bench/tick-profile.mjs` prints a `toFood field hash` and the colony size /

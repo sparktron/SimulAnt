@@ -190,19 +190,17 @@ export class DigSystem {
 
     for (let i = 0; i < ants.length; i += 1) {
       const ant = ants[i];
-      if (unavailableIds.has(ant.id)) continue;
-
       const dx = ant.x - front.x;
       const dy = ant.y - front.y;
       const d2 = dx * dx + dy * dy;
 
       // Dig-focus workers get priority among adjacent ants.
       if (ant.workFocus === 'dig') {
-        if (d2 < nearestDiggerDist2) {
+        if (d2 < nearestDiggerDist2 && !unavailableIds.has(ant.id)) {
           nearestDiggerDist2 = d2;
           nearestDigger = ant;
         }
-      } else if (d2 <= 2 && d2 < nearestAnyDist2) {
+      } else if (d2 <= 2 && d2 < nearestAnyDist2 && !unavailableIds.has(ant.id)) {
         // Only dig-focus workers walk to a front, so any other worker counts
         // only when it is already adjacent. Otherwise a non-digger resting in
         // the nest would claim the front (diggerId) without ever digging it.
