@@ -1,4 +1,5 @@
 import { foragerExitNest } from '../src/sim/ant/decisions.js';
+import { tryEatFromNest } from '../src/sim/ant/vitals.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SimulationCore, SAVE_SCHEMA_VERSION } from '../src/sim/SimulationCore.js';
@@ -1074,6 +1075,100 @@ test('a hungry forager leaves the nest when all stored food is sealed off', () =
   const context = { inNest: true, inNestInterior: true, entrance };
   foragerExitNest(ant, sim.world, c, sim.rng, config, context);
   assert.equal(ant.state, 'EXIT_NEST');
+});
+
+// One pellet on a pantry tile with every neighbour filled, the queen outside it.
+function sealedPantry(seed) {
+  const sim = new SimulationCore(seed);
+  const c = sim.colony;
+  c.consumeFromStore(c.foodStored);
+  c.depositPellet(40, c.homeX - 4, c.homeY + 7);
+  const { x, y } = c.nestFoodPellets[0];
+  const [inside, outside] = c.ants.filter((a) => a.role === 'worker');
+  c.ants = [inside, outside];
+  Object.assign(inside, { x, y });
+  Object.assign(outside, { x: x + 3, y });
+  Object.assign(c.queen, { x: x + 3, y });
+  c.rebuildAntGridFromAnts();
+  // Fill skips occupied tiles, so the pantry and both ants keep theirs.
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) if (dx || dy) sim.applyTool('fill', x + dx, y + dy, 0);
+  }
+  return { sim, c, x, y, inside, outside };
+}
+const ledgerGap = (c) => c.foodStored - c._virtualFoodStored
+  - c.getNestPelletNutritionTotal() - c._foodLedgerAdjustment;
+
+test('each ant eats only the stored food it can reach', () => {
+  const { sim, c, x, y, inside, outside } = sealedPantry('ant-reach');
+  const config = getDefaultConfig();
+  for (const ant of [inside, outside]) {
+    Object.assign(ant, { hunger: ant.hungerMax * 0.05, _lastNestEatTick: -1e6 });
+  }
+  assert.equal(c.getAccessibleStoredFood(), 0, 'the queen is cut off from the pantry');
+  assert.equal(c.getAccessibleStoredFood(outside.x, outside.y), 0);
+  assert.equal(c.getAccessibleStoredFood(c.homeX, 5), 0, 'so is an ant out on the surface');
+  assert.equal(c.getAccessibleStoredFood(inside.x, inside.y), 40);
+  assert.equal(tryEatFromNest(outside, c, true, config), false);
+  assert.equal(tryEatFromNest(inside, c, true, config), true);
+  assert.ok(c.foodStored < 40);
+  assert.ok(Math.abs(ledgerGap(c)) < 1e-9);
+
+  sim.applyTool('dig', x, y, 2);
+  assert.equal(c.getAccessibleStoredFood(outside.x, outside.y), c.foodStored, 'reopened');
+  assert.equal(tryEatFromNest(outside, c, true, config), true);
+});
+
+test('an ant sealed in a pocket cannot eat the starting ration or answer the queen', () => {
+  const { c, inside, outside } = sealedPantry('ant-pocket');
+  c.foodStored += 100;
+  c._virtualFoodStored += 100;
+  assert.equal(c.getAccessibleStoredFood(inside.x, inside.y), 40);
+  assert.equal(c.getAccessibleStoredFood(outside.x, outside.y), 100);
+  assert.deepEqual(c.findRationSource(inside.x, inside.y), { x: inside.x, y: inside.y });
+  assert.equal(c.consumeRationAt(60, inside.x, inside.y), 40);
+  assert.equal(c.consumeFromStore(60, inside.x, inside.y), 0);
+  assert.equal(c._virtualFoodStored, 100);
+  assert.ok(Math.abs(ledgerGap(c)) < 1e-9);
+  assert.equal(c.findNearestWorkerTo(inside.x, inside.y), outside, 'the walled-off worker is no courier');
+});
+
+test('a run with sealed food in both colonies continues identically after save and load', () => {
+  const config = sanitizeTickConfig(getDefaultConfig());
+  const sim = new SimulationCore('sealed-reload');
+  const pockets = [sim.colony, sim.rivalColony].map((c) => {
+    c.depositPellet(40, c.homeX - 4, c.homeY + 7);
+    const { x, y } = c.nestFoodPellets[0];
+    // Clear the 5x5 block, because fill skips occupied tiles; shut one hungry
+    // worker in with the pellet.
+    Object.assign(c.queen, { x: x + 3, y });
+    for (const ant of c.ants) {
+      if (Math.max(Math.abs(ant.x - x), Math.abs(ant.y - y)) <= 2) Object.assign(ant, { x: x + 3, y });
+    }
+    const shut = c.ants.find((ant) => ant.role === 'worker');
+    Object.assign(shut, { x, y, hunger: shut.hungerMax * 0.1 });
+    c.rebuildAntGridFromAnts();
+    for (let dy = -2; dy <= 2; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) sim.applyTool('fill', x + dx, y + dy, 0);
+      }
+    }
+    return { c, x, y };
+  });
+  // Save while both pockets are shut: diggers soon tunnel back in.
+  for (let t = 0; t < 4; t += 1) sim.update(config);
+  for (const { c, x, y } of pockets) {
+    const left = c.nestFoodPellets.filter((p) => Math.abs(p.x - x) < 2 && Math.abs(p.y - y) < 2)
+      .reduce((sum, p) => sum + p.amount, 0);
+    assert.ok(left > 0 && left < 40, `the shut-in ant ate from its own pellet (${left} left)`);
+    assert.equal(c.getAccessibleStoredFood(x, y), left, 'the pocket is still sealed');
+    assert.ok(c.getAccessibleStoredFood() <= c.foodStored - left + 1e-9);
+  }
+  const copy = new SimulationCore('other');
+  copy.loadFromSerialized(JSON.parse(JSON.stringify(sim.serialize({}))));
+  for (let t = 0; t < 400; t += 1) { sim.update(config); copy.update(config); }
+  assert.deepEqual(JSON.parse(JSON.stringify(copy.serialize({}))), JSON.parse(JSON.stringify(sim.serialize({}))));
+  for (const c of [sim.colony, sim.rivalColony]) assert.ok(Math.abs(ledgerGap(c)) < 1e-6);
 });
 
 test('finite pellet supply makes no automatic drops and seasonal supply uses its own seeded stream', () => {

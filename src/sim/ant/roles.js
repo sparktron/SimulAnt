@@ -63,7 +63,7 @@ export function runQueenCourierBehavior(ant, world, colony, rng, config, context
   }
 
   if (context.inNest) {
-    const pickupNutrition = colony.reserveQueenFoodRation(config.queenCourierPickupNutrition ?? config.queenEatNutrition ?? 6, config);
+    const pickupNutrition = colony.reserveQueenFoodRation(config.queenCourierPickupNutrition ?? config.queenEatNutrition ?? 6, config, ant.x, ant.y);
     if (pickupNutrition > 0) {
       ant.carrying = {
         type: 'queen-food',
@@ -161,7 +161,7 @@ export function runNurseBehavior(ant, world, colony, rng, config, context) {
   const queenNeedsFood = queen.alive
     && (queen.hunger < queen.hungerMax * (config.queenFoodRequestHungerThreshold ?? 0.2)
       || queen.health < queen.healthMax * 0.6);
-  if (queenNeedsFood && colony.getAccessibleStoredFood() > 0 && colony.countQueenFoodCouriers() < 2
+  if (queenNeedsFood && colony.canReachQueen(ant.x, ant.y) && colony.getAccessibleStoredFood(ant.x, ant.y) > 0 && colony.countQueenFoodCouriers() < 2
       && Math.hypot(ant.x - queen.x, ant.y - queen.y) <= (config.queenBeggingRadius ?? 8)) {
     return runQueenCourierBehavior(ant, world, colony, rng, config, context);
   }
@@ -174,7 +174,7 @@ export function runNurseBehavior(ant, world, colony, rng, config, context) {
     ant._nurseIdleUntil = 0;  // crowded: end the bout and look around
   }
 
-  const nearbyLarva = colony.getAccessibleStoredFood() > 0
+  const nearbyLarva = colony.getAccessibleStoredFood(ant.x, ant.y) > 0
     ? colony.findHungryLarva(ant.x, ant.y, config.nurseBroodSensingRadius, ant)
     : null;
   if (nearbyLarva) {

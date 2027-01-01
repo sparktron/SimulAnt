@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2026-12-31 · **Branch:** `master` · **Release:** `v0.123.0` · **Commit:** see `git log`
+**Updated:** 2026-12-31 · **Branch:** `master` · **Release:** `v0.123.1` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -41,6 +41,13 @@
   ant, less than a winter night uses. 24 seeds: colonies with an empty store in
   the window 75% → 42%, window ants +1.0 ± 2.5, starvation and predation not
   significantly changed. Early empty stores (ticks 1,000–3,000) remain in 88%.
+- **v0.123.1: each ant counts only the food it can reach from where it is.**
+  After a Fill in the nest, every ant used the queen's share, so an ant shut in
+  with a stack starved beside it and one shut in without food could still eat.
+  Cut-off ants are also no longer picked as queen food couriers. Runs without a
+  Fill in the nest are unchanged (identical saved state after 4,000 ticks on
+  3 seeds). A new test saves and reloads with food sealed off in both colonies
+  and checks that the run continues identically.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.

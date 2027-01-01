@@ -465,7 +465,7 @@ export function shouldHealInNest(ant, colony) {
   const recovering = !vitals.isSenescent(ant) && (vitals.isLowHealth(ant)
     || (ant._recoveringInNest && ant.health < ant.healthMax * NEST_HEAL_RESUME_FRACTION));
   // A hungry ant with nothing in the store cannot regen here; it forages.
-  const canHeal = ant.hunger > ant.hungerMax * 0.5 || colony.getAccessibleStoredFood() > 0;
+  const canHeal = ant.hunger > ant.hungerMax * 0.5 || colony.getAccessibleStoredFood(ant.x, ant.y) > 0;
   ant._recoveringInNest = recovering && canHeal;
   return ant._recoveringInNest;
 }
@@ -561,7 +561,7 @@ export function shouldRestForFullStore(ant, colony, rng, config) {
   if (ant.carrying?.type) return false;
   if (ant.state === 'EXIT_NEST') return false;
   const target = Math.max(1, colony.foodStoreTarget);
-  if (colony.getAccessibleStoredFood() < target * ratio) return false;
+  if (colony.getAccessibleStoredFood(ant.x, ant.y) < target * ratio) return false;
   if (ant.state === 'REST_IN_NEST' && rng.chance(config.foragerScoutChance ?? 0.001)) return false;
   return true;
 }
@@ -596,7 +596,7 @@ export function returnFromWeather(ant, world, rng, config, context) {
 export function foragerExitNest(ant, world, colony, rng, config, context) {
   const returnHungerThreshold = vitals.nestMealFraction(config);
   const shouldContinueIntoNestForFood = !context.inNestInterior
-    && colony.getAccessibleStoredFood() > 0
+    && colony.getAccessibleStoredFood(ant.x, ant.y) > 0
     && ant.hunger < ant.hungerMax * returnHungerThreshold;
   if (shouldContinueIntoNestForFood) {
     ant.state = 'RETURN_NEST_TO_EAT';
@@ -609,7 +609,7 @@ export function foragerExitNest(ant, world, colony, rng, config, context) {
   }
 
   if (context.inNestInterior && ant.state === 'RETURN_NEST_TO_EAT'
-      && colony.getAccessibleStoredFood() > 0 && (config.workerEatNutrition ?? 0) > 0
+      && colony.getAccessibleStoredFood(ant.x, ant.y) > 0 && (config.workerEatNutrition ?? 0) > 0
       && ant.hunger < ant.hungerMax * returnHungerThreshold) return STAY_ACTION;
 
   if (shouldHealInNest(ant, colony)) {

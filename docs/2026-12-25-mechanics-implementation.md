@@ -7,7 +7,7 @@ This is the first implementation increment of the December 23 review. It include
 | Review item | Implementation | Remaining work |
 | --- | --- | --- |
 | 1. Interaction ownership | Combat reconciles external casualties and promotes surviving leads before serialization; legacy duel loading recovers valid extras. Pit and haul membership are reconciled and live links restored on load. | More event-phase death and interruption permutations, particularly partner loss and legacy malformed saves. |
-| 2. Terrain and food | Wall, water and fill skip occupied tiles. The editor reports skipped tiles. Erase clears scent and refreshes shared pellet references. Fill activates physical access checks to nest food from the queen's connected component; a sealed stack retains its food and becomes spendable on reopening. | Explicit destructive flooding/collapse action, component-local eating for otherwise isolated ants, full ledger extraction, surface accessibility-aware supply monitoring, spoil/food loss accounting and digging-front validation. |
+| 2. Terrain and food | Wall, water and fill skip occupied tiles. The editor reports skipped tiles. Erase clears scent and refreshes shared pellet references. Fill activates physical access checks to nest food from the queen's connected component; a sealed stack retains its food and becomes spendable on reopening. Since v0.123.1 each ant counts and eats the food it can reach from its own position. | Explicit destructive flooding/collapse action, full ledger extraction, surface accessibility-aware supply monitoring, spoil/food loss accounting and digging-front validation. |
 | 3. Hauling | Overflow corpses scatter their full piece count. Existing valid older items are retained. Body progress is capped to one tile per tick plus fractional progress; movement pays incremental costs and checks hazards immediately. The leader aims at the surface mouth rather than going down the shaft with the item. | Calibrate work costs and steering across seeds; group movement around obstacles, exhaustive cases and explicit lost nutrition. |
 | 4. Config | Runtime/editor share one defaults function. Core computes sanitized settings once before scheduling and passes them to later systems and drop actions; direct micro-engine callers still sanitize. Contradictory minimum/maximum values normalized; a deliberately small team can still disallow heavier prey. | UI explanations for corrected combinations and complete preset/import parity tests. |
 | 5. Experiments | Checkpoint/restore controls keep a separate memory-only snapshot and pause; rolling JSONL/CSV exports label both colonies; rival aggregate counters persist. | Decision-reason timeline with measured cues, ordered intervention log, scope and separate job/caste targets, full checkpoint branch UI and historical events. |
@@ -26,7 +26,7 @@ The prior seeded thermal sorting integration test, with predators and hauling ac
 
 ## Next implementation order
 
-1. Complete component-local food/resource accounting and destructive editor policy; GPT-6 high.
+1. Complete the remaining resource accounting and destructive editor policy (per-ant reachable food done in v0.123.1); GPT-6 high.
 2. Add decision observation, intervention trace, checkpoint branches and scoped work/caste editor; GPT-6 high.
 3. Run paired and held-out habitat and developmental-mode trials, report supply events and survival; GPT-6 high.
 4. Implement finite social crop and persistent feeding-pair ownership with conservation tests; GPT-6 high.

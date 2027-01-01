@@ -472,7 +472,7 @@ export class Colony {
    */
   #broodReversionFocus(ant, config) {
     const triggerTicks = config.nurseReversionUnderfedTicks ?? 40;
-    if (!(triggerTicks > 0) || this.getAccessibleStoredFood() <= 0 || this.larvae.length === 0
+    if (!(triggerTicks > 0) || this.getAccessibleStoredFood(ant.x, ant.y) <= 0 || this.larvae.length === 0
         || !this.world.isUndergroundTile(ant.x, ant.y)) {
       ant._broodReversion = false;
       return null;
@@ -1216,8 +1216,8 @@ export class Colony {
     const clearThreshold = this.queen.healthMax * (config.queenFoodRequestClearThreshold ?? 0.8);
     const hungerWarningThreshold = this.queen.hungerMax * (config.queenFoodRequestHungerThreshold ?? 0.2);
 
-    const assigned1 = this.ants.find((ant) => ant.id === this.queen.foodCourierAntId && ant.alive);
-    const assigned2 = this.ants.find((ant) => ant.id === this.queen.foodCourierAntId2 && ant.alive);
+    const assigned1 = this.ants.find((ant) => ant.id === this.queen.foodCourierAntId && ant.alive && this.canReachQueen(ant.x, ant.y));
+    const assigned2 = this.ants.find((ant) => ant.id === this.queen.foodCourierAntId2 && ant.alive && this.canReachQueen(ant.x, ant.y));
     const assignedCourierIds = new Set();
     if (assigned1) assignedCourierIds.add(assigned1.id);
     if (assigned2) assignedCourierIds.add(assigned2.id);
@@ -1259,7 +1259,7 @@ export class Colony {
       const ant = this.ants[i];
       if (!ant.alive || ant.role !== 'worker' || excludedAntIds.has(ant.id)) continue;
       const d = Math.hypot(ant.x - x, ant.y - y);
-      if (d > maxDistance) continue;
+      if (d > maxDistance || !this.canReachQueen(ant.x, ant.y)) continue;
       if (d < best) {
         best = d;
         nearest = ant;
@@ -1326,13 +1326,13 @@ export class Colony {
     return Math.max(hungerDeficit, healthDeficit);
   }
 
-  reserveQueenFoodRation(amount, config) {
+  reserveQueenFoodRation(amount, config, x, y) {
     const requested = Number.isFinite(amount) ? Math.max(0, amount) : 0;
     const remainingDeficit = Math.max(
       0,
       this.getQueenFoodNutritionDeficit(config) - this.getQueenFoodInFlightNutrition(),
     );
-    const consumed = this.consumeFromStore(Math.min(requested, remainingDeficit));
+    const consumed = this.consumeFromStore(Math.min(requested, remainingDeficit), x, y);
     return Math.max(0, consumed);
   }
 
@@ -1716,28 +1716,69 @@ export class Colony {
   }
 
   /**
+   * What an ant at (x, y) can walk to, or the queen when no position is given.
+   * Null until a fill edit can have cut the nest up: everything is reachable.
+   * `field` covers the pocket: the queen's, one under a nest mouth, or the
+   * ant's own. Off the nest tiles it is the pocket under the nearest mouth.
+   * `loose` is whether food held on no tile (the starting ration, recycled
+   * eggs) counts: everywhere except pockets with neither the queen nor a mouth.
+   * Uses instant topology, not the lagging scent map. The shared fields come
+   * first so ants do not each build, and evict, a field of their own.
+   */
+  #foodReach(x = this.queen.x, y = this.queen.y) {
+    if (!this.trackIsolatedFood) return null;
+    const tx = Math.round(x);
+    const ty = Math.round(y);
+    const queenField = this.getNestDestinationField(Math.round(this.queen.x), Math.round(this.queen.y));
+    if (queenField.distanceAt(tx, ty) >= 0) return { field: queenField, loose: true };
+    if (!this.world.isUndergroundTile(tx, ty)) {
+      const mouth = this.nearestEntrance(tx, ty);
+      return { field: mouth ? this.getNestDestinationField(mouth.x, mouth.y) : queenField, loose: true };
+    }
+    for (const mouth of this.nestEntrances) {
+      const field = this.getNestDestinationField(mouth.x, mouth.y);
+      if (field.distanceAt(tx, ty) >= 0) return { field, loose: true };
+    }
+    return { field: this.getNestDestinationField(tx, ty), loose: false };
+  }
+
+  canReachQueen(x, y) {
+    return !this.trackIsolatedFood
+      || this.getNestDestinationField(Math.round(this.queen.x), Math.round(this.queen.y)).distanceAt(Math.round(x), Math.round(y)) >= 0;
+  }
+
+  /** Stored food an ant at (x, y) can walk to; the queen's share by default. */
+  getAccessibleStoredFood(x, y) {
+    return this.#accessibleFood(this.#foodReach(x, y));
+  }
+
+  #accessibleFood(reach) {
+    if (!reach) return this.foodStored;
+    let reached = 0;
+    let isolated = 0;
+    for (const pellet of this.nestFoodPellets) {
+      if (reach.field.distanceAt(Math.round(pellet.x), Math.round(pellet.y)) < 0) isolated += pellet.amount;
+      else reached += pellet.amount;
+    }
+    return Math.max(0, reach.loose ? this.foodStored - isolated : Math.min(this.foodStored, reached));
+  }
+
+  /**
    * Nearest storage tile to (x, y) a nurse can draw a ration from, by
    * straight line (stacks are only placed on mouth-reachable chamber tiles,
    * see findChamberTile). Falls back to the
    * legacy ration point while bootstrap (virtual) food remains or the store
-   * holds no pellets.
+   * holds no pellets; null when a fill has cut that point off from (x, y).
    */
-  // Enabled after an underground terrain edit. Use an instant topology
-  // query rather than the lagging scent map for physical bookkeeping.
-  getAccessibleStoredFood() {
-    if (!this.trackIsolatedFood || !this.nestFoodPellets.length) return this.foodStored;
-    const field = this.getNestDestinationField(Math.round(this.queen.x), Math.round(this.queen.y));
-    let isolated = 0;
-    for (const pellet of this.nestFoodPellets) {
-      if (field.distanceAt(Math.round(pellet.x), Math.round(pellet.y)) < 0) isolated += pellet.amount;
-    }
-    return Math.max(0, this.foodStored - isolated);
-  }
-
   findRationSource(x, y) {
-    if (this._virtualFoodStored > 0 || this._nestFoodTiles.size === 0) return this.getNestRationPoint();
+    const reach = this.#foodReach(x, y);
+    const field = reach?.field;
+    const fallback = () => {
+      const point = this.getNestRationPoint();
+      return !field || (point && field.distanceAt(point.x, point.y) >= 0) ? point : null;
+    };
+    if ((this._virtualFoodStored > 0 && reach?.loose !== false) || this._nestFoodTiles.size === 0) return fallback();
     const width = this.world.width;
-    const field = this.trackIsolatedFood ? this.getNestDestinationField(x, y) : null;
     let best = null;
     let bestDistance = Infinity;
     for (const idx of this._nestFoodTiles.keys()) {
@@ -1748,7 +1789,7 @@ export class Colony {
       best = { x: tx, y: ty };
       bestDistance = distance;
     }
-    return best ?? this.getNestRationPoint();
+    return best ?? fallback();
   }
 
   /**
@@ -1757,32 +1798,35 @@ export class Colony {
    */
   consumeRationAt(amount, x, y) {
     if (this._virtualFoodStored > 0 || !this.isChamberTile(x, y) || this.#storageStack(x, y) === 0) {
-      return this.consumeFromStore(amount);
+      return this.consumeFromStore(amount, x, y);
     }
     if (amount <= 0 || this.foodStored <= 0) return 0;
-    const consumed = Math.min(amount, this.getAccessibleStoredFood());
+    const reach = this.#foodReach(x, y);
+    const consumed = Math.min(amount, this.#accessibleFood(reach));
     this.foodStored -= consumed;
-    let fromPellets = this.#consumeNestFoodPellets(consumed, x, y);
-    if (fromPellets < consumed) fromPellets += this.#consumeNestFoodPellets(consumed - fromPellets);
+    let fromPellets = this.#consumeNestFoodPellets(consumed, reach, x, y);
+    if (fromPellets < consumed) fromPellets += this.#consumeNestFoodPellets(consumed - fromPellets, reach);
     this._foodLedgerAdjustment -= consumed - fromPellets;
     return consumed;
   }
 
-  consumeFromStore(amount) {
+  /** Eats from the food an ant at (x, y) can reach; the queen's share by default. */
+  consumeFromStore(amount, x, y) {
     if (amount <= 0 || this.foodStored <= 0) return 0;
-    const consumed = Math.min(amount, this.getAccessibleStoredFood());
+    const reach = this.#foodReach(x, y);
+    const consumed = Math.min(amount, this.#accessibleFood(reach));
     this.foodStored -= consumed;
 
     // Drain virtual (bootstrap) food reserve first so that physical pellets deposited
     // by foragers accumulate visibly rather than being immediately consumed.
-    const virtualDrain = Math.min(consumed, this._virtualFoodStored);
+    const virtualDrain = reach?.loose === false ? 0 : Math.min(consumed, this._virtualFoodStored);
     this._virtualFoodStored -= virtualDrain;
     const physicalDrain = consumed - virtualDrain;
     if (physicalDrain > 0) {
       // Whatever the pellets cannot cover was held in the non-pellet
       // adjustment ledger (recycled nutrition, or food kept when pellets were
       // discarded), so debit it there to keep the ledger identity exact.
-      const fromPellets = this.#consumeNestFoodPellets(physicalDrain);
+      const fromPellets = this.#consumeNestFoodPellets(physicalDrain, reach);
       this._foodLedgerAdjustment -= physicalDrain - fromPellets;
     }
 
@@ -1981,13 +2025,12 @@ export class Colony {
   }
 
   // Returns the nutrition actually taken from pellets (≤ amount).
-  // With a tile, only pellets on that tile are eaten.
-  #consumeNestFoodPellets(amount, tileX = null, tileY = null) {
+  // With a reach (#foodReach), only pellets in it; with a tile, only that tile's.
+  #consumeNestFoodPellets(amount, reach, tileX = null, tileY = null) {
     if (amount <= 0 || this.nestFoodPellets.length === 0) return 0;
     const before = this.nestFoodPellets.length;
     let remaining = amount;
-    const field = this.trackIsolatedFood
-      ? this.getNestDestinationField(Math.round(this.queen.x), Math.round(this.queen.y)) : null;
+    const field = reach?.field;
 
     for (let i = this.nestFoodPellets.length - 1; i >= 0 && remaining > 0; i -= 1) {
       const pellet = this.nestFoodPellets[i];

@@ -495,7 +495,7 @@ export class Ant {
       if (action) return action;
     }
 
-    const canHealAtHome = colony.getAccessibleStoredFood() > 0 || this.hunger > this.hungerMax * 0.5;
+    const canHealAtHome = colony.getAccessibleStoredFood(this.x, this.y) > 0 || this.hunger > this.hungerMax * 0.5;
     if (vitals.isLowHealth(this) && !vitals.isSenescent(this) && canHealAtHome && !context.inNest) {
       this.state = 'RETURN_TO_NEST_HEAL';
       if (context.entrance) {
@@ -553,7 +553,7 @@ export class Ant {
         (config.surfaceFoodSearchMaxMissTicks ?? 90) + missThresholdOffset,
       );
       const returnHungerThreshold = vitals.nestMealFraction(config);
-      const shouldReturnToNestForFood = colony.getAccessibleStoredFood() > 0 && (
+      const shouldReturnToNestForFood = colony.getAccessibleStoredFood(this.x, this.y) > 0 && (
         this.hunger < this.hungerMax * returnHungerThreshold && (
           this.hunger < this.hungerMax * 0.15
           || this.state === 'RETURN_NEST_TO_EAT'
