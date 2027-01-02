@@ -121,7 +121,7 @@ Add pause, checkpoint and branch controls alongside the existing step/save tools
 **[Inference]** Extract one responsibility per change. Preserve the order of ant iteration, RNG calls and field updates during mechanical moves. Make intentional behavior changes in separate commits.
 
 1. **Interaction ownership, with item 1.** Keep the combat, pit and haul systems responsible for their own lists. Share release and validation rules for death, interruption, load and editing. Validate reverse links by colony ID and ant ID in diagnostic builds.
-2. **Food and brood, with items 2 and 7.** Extract the existing store operations and ledger invariant from the roughly 2,900-line `colony.js` behind a small API. Then extract brood progression, feeding eligibility and claim accounting. Keep `Colony.update` as the ordered orchestrator. Budget an additional 1–2 days per extraction with GPT-6 / high.
+2. **Food and brood, with items 2 and 7.** Extract the existing store operations and ledger invariant from the roughly 2,900-line `colony.js` behind a small API. Then extract brood progression, feeding eligibility and claim accounting. Keep `Colony.update` as the ordered orchestrator. Budget an additional 1–2 days per extraction with GPT-6 / high. *(Done in v0.123.3: `src/sim/colony/`.)*
 3. **Decision visibility, with item 5.** Preserve the fast return paths in `Ant.#decideAndMove`. Add optional reason codes at those paths and test priority pairs such as cargo versus alarm, healing versus exit, rain versus new prey, and feeding hold versus combat. Reuse the existing action result and occupancy structures. A wholesale state machine rewrite would obscure the change in behavior.
 
 ## Verification record

@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2027-01-02 · **Branch:** `master` · **Release:** `v0.123.2` · **Commit:** see `git log`
+**Updated:** 2027-01-02 · **Branch:** `master` · **Release:** `v0.123.3` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -58,6 +58,12 @@
   ([feeding-rules A/B](feeding-rules-ab.md), 24 seeds). Combat deaths rose by
   21.5 ± 6.5 and 17.3 ± 7.1 per colony and the store fell 10% and 12%; exclusive
   contacts also cost 6.1 ± 2.3 window ants. No queen deaths. No code change.
+- **v0.123.3: `colony.js` is split into modules, with no change in play.** Brood,
+  queen, food store, feeding, nest chores, spawning and saving moved to
+  `src/sim/colony/`; `colony.js` went from 2,958 to about 1,030 lines and keeps
+  the tick order and public methods. Saved state is identical to v0.123.2 on 3
+  seeds × 9,000 ticks, 2 seeds with Fill in the nest × 5,000 and 5 variants ×
+  6,000 (queen death with and without brood, breeders, no food, feeding switches).
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.
@@ -937,12 +943,12 @@ Earlier run on 2026-11-08 with Node v24.16.0:
   `docs/pheromone-strategy.md` §5.
 
 - Pheromone steering is closed as a forward lever — `docs/pheromone-strategy.md`
-  ("What FAILED — do NOT retry"), with `docs/open-items-todo.md` items 12 and 13
+  ("What FAILED — do NOT retry"), with `docs/completed-items.md` items 12 and 13
   recording two-pheromone recruitment (v0.49.1) and the exploration/dispersion
   field (v0.49.3) as measured net-negative across 12 seeds.
 - Breeder caste re-enabled with a nest-resident lifecycle — v0.77.0 (was
   disabled in v0.57.5),
-  `docs/open-items-todo.md` item 33.
+  `docs/completed-items.md` item 33.
 - Tick order fixed as `MacroEngine → MicroPatchEngine`, and inside Micro
   `colony.update() → digSystem.update() → world.updatePheromones()` —
   `docs/core-simulation-architecture.md`.

@@ -27,6 +27,8 @@ Open at http://localhost:8000 after starting the server.
 |---|---|
 | Simulation config (60+ params) | `src/main.js` lines 38–108 |
 | Ant state machine | `src/sim/ant.js` |
+| Colony state, tick order, public methods | `src/sim/colony.js` |
+| Brood, queen, food store, nest chores, saves | `src/sim/colony/` |
 | Tick orchestration | `src/sim/core/TickScheduler.js` |
 | World terrain + pheromones | `src/sim/world.js` |
 | Pheromone foraging strategy + experiment log | `docs/pheromone-strategy.md` |
