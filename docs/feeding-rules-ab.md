@@ -1,6 +1,7 @@
 # Larvae-only feeding and exclusive food contacts: A/B
 
-**Status:** plan written 2027-01-01, before the A/B runs and after a 3-seed pilot.
+**Status:** decided 2027-01-02: both stay off by default. The plan below was
+written 2027-01-01, after a 3-seed pilot and before the A/B runs.
 
 Both switches came from the [mechanics review](2026-12-23-mechanics-review.md)
 and are off by default:
@@ -42,3 +43,31 @@ A passing arm is run again on unused seeds fc1–fc24 with its own `base`, and b
 the default only if it passes there too. If both rules pass alone, both go on only if
 `both` passes on both seed sets; otherwise the one with more window ants on the
 second set goes on.
+
+## Results (v0.123.2, 24 seeds × 2 colonies × 4 arms)
+
+Mean per colony for `base`, then paired differences ± SE by seed. Bold fails the
+plan's limit. Data: `bench/results/feeding-rules-ab-2027-01-02.csv`.
+
+| | `base` | `larval` | `exclusive` | `both` |
+|---|---|---|---|---|
+| window store | 3,584 | −355 ± 148 (−9.9%) | **−427 ± 90 (−11.9%)** | **−539 ± 143 (−15.0%)** |
+| window ants | 256.6 | +3.5 ± 3.7 | **−6.1 ± 2.3** | −2.6 ± 3.2 |
+| ants born in window | 351.3 | +5.3 ± 5.3 (+1.5%) | −3.5 ± 3.3 (−1.0%) | −4.1 ± 5.4 (−1.2%) |
+| empty-store share | 0.0078 | +0.0069 ± 0.0042 | +0.0011 ± 0.0027 | **+0.0084 ± 0.0038** |
+| predation deaths | 52.0 | +0.9 ± 3.7 | −2.9 ± 2.9 | −2.7 ± 3.7 |
+| combat deaths | 204.2 | **+21.5 ± 6.5** | **+17.3 ± 7.1** | **+22.2 ± 8.0** |
+| starvation deaths | 0.27 | +0.15 ± 0.15 | +0.52 ± 0.47 | +0.04 ± 0.17 |
+| queens lost | 0 | 0 | 0 | 0 |
+| colonies ever empty in window | 19/48 | 25/48 | 22/48 | 29/48 |
+
+**Decision: both stay off.** Every arm fails, so the second seed set was not run.
+`larval` fails only on combat deaths, with the store at the edge of its limit.
+No arm collapses a colony (fewest final ants 187, `base` 205), so both remain
+usable as experiments.
+
+## Limits
+
+- Why combat deaths rise in all three arms was not traced. It is the reason
+  `larval` fails, so trace it before trying that rule again.
+- Mode switching during a game, and brood trips, were not measured.

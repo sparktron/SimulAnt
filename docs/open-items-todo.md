@@ -21,6 +21,8 @@ None.
 - By what route do group attacks lower the food store? The store emptying is
   traced to v0.95.0 and v0.96.0 combat changes, but headcount does not explain
   all of it (`docs/queen-egg-rate-experiment.md`).
+- Why do larvae-only feeding and exclusive food contacts both raise combat deaths
+  by 8–11% ([feeding-rules A/B](feeding-rules-ab.md))?
 - Is there a better laying interval between 10 and 15 (e.g. 12)?
 - Does food value per pellet (E5) still matter, now that food does not limit
   population? Probably changes stores, not ant counts.
@@ -33,6 +35,10 @@ None.
 
 ### Decided: not adopted
 
+- **Larvae-only feeding and exclusive food contacts as defaults (decided
+  2027-01-02): keep both off.** On v0.123.2 (ab1..ab24 × 16,000 ticks) each raised
+  combat deaths 8–11% and lowered the mean store 10–12%; together −15%
+  ([feeding-rules A/B](feeding-rules-ab.md)).
 - **`queenEggTicks` 15 as default (decided 2026-12-08): keep 20.** On v0.97.1
   (ab1..ab24 × 16,000 ticks) 15 gave +27.4 ± 3.2 window ants but only
   +6.7 ± 7.1 final ants, cut the mean store 22% (fails the food test) and

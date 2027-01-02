@@ -1,6 +1,6 @@
 # Current Status
 
-**Updated:** 2027-01-01 · **Branch:** `master` · **Release:** `v0.123.2` · **Commit:** see `git log`
+**Updated:** 2027-01-02 · **Branch:** `master` · **Release:** `v0.123.2` · **Commit:** see `git log`
 
 ## Active work and next steps — 2026-12-23
 
@@ -54,6 +54,10 @@
   colony and speed 10, a typical frame went from 625 to 55 ms, for 37 instead
   of 46 ticks per second. Ticks are also ~11% cheaper there, with identical
   saved state. Figures: [performance profile](perf-profile-2026-06-02.md).
+- **Larvae-only feeding and exclusive food contacts stay off**
+  ([feeding-rules A/B](feeding-rules-ab.md), 24 seeds). Combat deaths rose by
+  21.5 ± 6.5 and 17.3 ± 7.1 per colony and the store fell 10% and 12%; exclusive
+  contacts also cost 6.1 ± 2.3 window ants. No queen deaths. No code change.
 - **Tests pin seasons off** in `test/day-night.test.mjs` and
   `test/nest-temperature.test.mjs` (`BASE`) unless a test is about seasons. The
   second also pins larval feedback off.
